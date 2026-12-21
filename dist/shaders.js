@@ -267,6 +267,7 @@ uniform samplerCube probe;
 uniform sampler2D mirrorTex,interiors,rearView,display;
 uniform vec4 pose;
 uniform vec4 headlamp;
+uniform vec4 tailLight; // height, spacing, brake and reverse
 uniform vec4 bowTrail[13];
 uniform float wakeKind;
 uniform float patrol,mirrorPlane,mirrorEnabled;
@@ -443,6 +444,30 @@ vec3 asphalt(vec3 albedo,vec3 dir,vec3 n,float dist,float mode,float shadow,vec3
     vec2 delta=vec2(normal.x*.06,normal.z*.32)+vec2(0,(grain.g-.5)*.021)*wet;
     vec3 image=mirror(ref,delta,mix(2.62,.79,moisture));
     col=mix(col,image,wetness*(.148+.476*angle));
+  }
+  // Reflect the active car's tail lamps about the road plane. Spread each
+  // reflection along the projected eye ray and break it up on rough asphalt.
+  // The lamps are hidden from the cube map with the rest of the player car.
+  if(tailLight.y>.0&&dist<24.&&wet>.012){
+    float h=tailLight.x-world.y,viewer=max(.10,eye.y-world.y);
+    vec2 behind=headlamp.xy-2.389*headlamp.zw;
+    vec2 v=eye.xz-behind;
+    float back=smoothstep(.0,.92,-dot(v,headlamp.zw));
+    float edge=clamp(h/max(.16,h+viewer),0.,.92);
+    vec2 unit=vec2(-headlamp.w,headlamp.z);
+    vec2 center=mix(behind,eye.xz,edge);
+    vec2 sep=tailLight.y*unit*(1.-edge);
+    vec2 view=v/max(.01,length(v));
+    vec2 delta=q-center+vec2(grain.g-.5,grain.b-.5)*.18+t.gb*.108-.054;
+    float intensity=.0;
+    for(int i=-1;i<=1;i+=2){
+      vec2 offset=delta+float(i)*sep;
+      float side=dot(offset,vec2(view.y,-view.x)),along=dot(offset,view);
+      float shape=sq(side/(.124+.137*wetness))+sq(along/(.39+.58*wetness));
+      intensity+=exp(-shape*1.78)+.22*exp(-shape*.246);
+    }
+    vec3 light=vec3(1.,.027,.01)*(.034+.498*nightfall()+tailLight.z*.93)+vec3(.58,.68,.774)*tailLight.w;
+    col+=light*intensity*wetness*back*(.787+1.83*aggregate+stain)*(.81+.19*moisture);
   }
   col+=skyTint(ref)*.057*angle;
   return col;
@@ -641,6 +666,21 @@ void main(){
     bool glass=!enamel&&!chrome;
     vec3 local=world-probePos;
     vec3 sampleDir=normalize(ref+local*.034);
+    // Small droplets catch the sky on enamel and windshield glass. Anchor
+    // the pattern to the body frame so it travels with the vehicle.
+    float beads=.0;
+    if(!chrome&&rain>.01&&dist<10.){
+      vec2 d=world.xz-pose.xy;
+      vec2 uv=vec2(dot(d,vec2(pose.z,-pose.w)),dot(d,pose.wz));
+      uv+=world.y*vec2(.417,.805);
+      vec2 cell=uv*vec2(54.,39.);
+      float seed=hash(floor(cell));
+      vec2 q=fract(cell)-.5+vec2(.22*sin(seed*115.),.19*cos(seed*47.));
+      float diam=.039+.152*seed;
+      beads=rain*(1.-smoothstep(diam*.54,diam+.032,length(q)))*
+        (1.-smoothstep(4.2,10.,dist))*smoothstep(.43,.744,seed);
+      sampleDir=normalize(sampleDir+beads*vec3(q.x,q.y,-q.x)*2.3);
+    }
     vec3 environment=textureLod(probe,sampleDir,glass?.32:chrome?.76:.46).rgb/.69;
     environment=mix(environment,skyTint(ref)*(.44+.38*sat(ref.y+.1)),smoothstep(18.,115.,length(local)));
     float glint=pow(facing,434.)+.21*pow(facing,40.);
@@ -668,6 +708,7 @@ void main(){
       rgb=albedo*lit*.446+environment*(.56+.36*fresnel)*(.081+.91*albedo.r);
     }
     rgb+=vec3(1.22,.96,.649)*specular*(chrome?.48+.52*albedo.r:1.);
+    rgb+=vec3(.191,.21,.233)*beads*(.54+.46*day);
     emission=smoothstep(.72,1.53,specular);
   }else{
     if(mode==7.||mode==5.){

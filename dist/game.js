@@ -703,7 +703,11 @@ function game(city,sound,notify,profile=driverHistory()){
     if(cabin)cam.cockpit={kind:p.kind,speed:p.speed,gear:p.gear,rpm:p.rpm,yaw:p.yaw,
       hour:state.hour,station:state.station,route:state.route};
     if(hood&&car&&!boat&&!cabin)cam.bonnet=true;
-    if(car&&!boat)cam.headlamp=[p.x,p.z,sin(p.yaw),-cos(p.yaw)];
+    if(car&&!boat){
+      cam.headlamp=[p.x,p.z,sin(p.yaw),-cos(p.yaw)];
+      const lamp=p.kind==='suv'?1.02:p.kind==='classic'?.664:p.kind==='sport'?.849:.79;
+      cam.tailLight=[p.y+lamp,p.kind==='classic'?.581:.697,p.braking?1:0,p.speed<-.16?1:0];
+    }
     cam.patrol=pursuit.some(c=>dist(c,p)<16)?1:0;
     if(changeSeat&&changeSeat.from.pos&&!photo){
       const {from,t}=changeSeat,k=t*t*(3-2*t);

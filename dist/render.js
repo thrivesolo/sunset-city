@@ -264,8 +264,9 @@ function renderer(canvas){
          rear?1:.706,rear?.031:.862,rear?.011:1,a);
      }
      if(o.reverse){
-       if(rear)for(let k of [-1,1])dot(o.x+k*.5*cs+z*sn,o.y+.654,o.z+z*cs-k*.5*sn,1.379,.86,.925,1,.47+.33*night);
-       sources.push([o.x+sn*4.058,o.y+.556,o.z+cs*4.058,5.73,.49,.54,.623]);
+       const spread=gt?.81:classic?.396:.465,h=gt?.793:classic?.492:suv?.982:.818;
+       if(rear)for(let k of [-1,1])dot(o.x+k*spread*cs+z*sn,o.y+h,o.z+z*cs-k*spread*sn,1.135,.86,.925,1,.36+.28*night);
+       sources.push([o.x+sn*4.058,o.y+.556,o.z+cs*4.058,5.73,.361,.413,.481]);
      }
      if(o.blink){
        const x=o.blink*(classic?.756:.83);
@@ -452,6 +453,7 @@ function renderer(canvas){
    sampler('nearMap',3,closeShadow.tex);sampler('farMap',4,farShadow.tex);
    sampler('probe',5,probe.tex,C);sampler('mirrorTex',6,plane.tex);sampler('interiors',7,interiors);
    sampler('rearView',8,rear.tex);sampler('display',9,displayTexture);
+   gl.uniform4fv(u.tailLight,cam.tailLight||still);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);
    gl.uniform1f(u.wakeKind,cam.wake?.kind||0);
    if(cam.wake)gl.uniform4fv(u.bowTrail,cam.wake.trail);
