@@ -42,8 +42,8 @@ function worldData(){
  function tree(x,z,y=.12,n=floor(random()*palms.length)){place(palms[n],x,z,random()*TAU,y,5,225);obstacle(x,z,.5,.5,8)}
  const floorG=new Geometry();
  floorG.plane(-300,0,5200,5200,-.42,'~#28abbc');
- floorG.plane(-197,0,420,838,-.034,'@#535164'); // mainland
- floorG.plane(-672,0,258,642,-.034,'@#545568');
+ floorG.plane(-197,0,420,838,-.034,'@#48494e'); // mainland
+ floorG.plane(-672,0,258,642,-.034,'@#48494e');
  floorG.plane(31.5,0,37,838,-.068,'^#f7d69d');
  floorG.quad([49,-.06,-419],[54,-.96,-419],[54,-.96,419],[49,-.06,419],'^#ebce9e');
  floorG.plane(14.8,0,11.6,838,.07,'&#e9c5ab');
@@ -80,7 +80,7 @@ function worldData(){
    g.box(0,.012,0,78,.244,78,'&#ccbdb4');
    for(let i of [-1,1]){g.box(i*39,.05,0,.28,.2,78,'#f3dace');g.box(0,.05,i*39,78,.2,.28,'#f3dace')}
    if(park){
-     g.plane(0,0,68,68,.147,'#71ac66');g.plane(0,0,4,69,.156,'&#f2deaa');g.plane(0,0,69,4,.156,'&#f2deaa');
+     g.plane(0,0,68,68,.147,';#628449');g.plane(0,0,4,69,.156,'&#f2deaa');g.plane(0,0,69,4,.156,'&#f2deaa');
      g.rod([0,.145,0],[0,.52,0],11,11,'#fbe1bd',28);g.rod([0,.52,0],[0,.54,0],10.5,10.5,'~#44bcc6',28);
      for(let j=0;j<16;j++)tree(x+sin(j*2.4)*(18+random()*15),z+cos(j*2.4)*(18+random()*15));
      for(let i of [-1,1])place(geo(kiosk,seed+i),x+24*i,z+i*25,PI*(i+1)/2,.14);
@@ -132,13 +132,13 @@ function worldData(){
  function stripes(x,z,yaw,len){
    let g=new Geometry(),y=-.012;
    for(let s of [-1,1]){
-     g.plane(s*.155,0,.115,len,y,'#ffbc55');
-     g.plane(s*8.15,0,.118,len,y,'#fff0d9');
-     for(let t=-len/2+3;t<len/2-1;t+=8)g.plane(s*4.15,t,.135,3.65,y,'#fff5e8')
+     g.plane(s*.155,0,.115,len,y,':#ffc342');
+     g.plane(s*8.15,0,.118,len,y,':#e2e0d6');
+     for(let t=-len/2+3;t<len/2-1;t+=8)g.plane(s*4.15,t,.135,3.65,y,':#edece2')
    }
    for(let s of [-1,1]){
-    for(let k=0;k<16;k++)g.plane(k-7.5,(len/2-1.9)*s,.53,2.75,y+.001,'#fff1de');
-    g.plane(s*4.05,s*(-len/2+4.25),7.95,.32,y+.002,'#fff1de')
+    for(let k=0;k<16;k++)g.plane(k-7.5,(len/2-1.9)*s,.53,2.75,y+.001,':#e6e5dc');
+    g.plane(s*4.05,s*(-len/2+4.25),7.95,.32,y+.002,':#e6e5dc')
    }
    place(g,x,z,yaw,0,len*.5+5,170).flat=true;
  }

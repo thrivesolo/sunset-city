@@ -3,13 +3,14 @@ function makeCar(g, kind, paint) {
   const gt = kind === 'sport', suv = kind === 'suv', cop = kind === 'police', taxi = kind === 'taxi';
   const base = cop ? '#192439' : taxi ? '#ffb821' : (paint || '#ff391c');
   function body(multiplier) {
-    return '+#' + base.slice(1).match(/../g).map(s =>
+    return '%#' + base.slice(1).match(/../g).map(s =>
       Math.min(255, Math.round(parseInt(s,16) * multiplier)).toString(16).padStart(2,'0')).join('');
   }
   const enamel=body(1), flank=body(.85), under=body(.54), ridge=body(1.18);
+  g.car=true;
   const black='#10121b', rubber='#191a23', edge='#404057', metal='+#b7c5ce', chrome='+#e1edf0';
   const darkGlass='+#0f1c33', glass='+#233a55', sky='+#48607a';
-  const stop='!#ff1535', ember='!#ff6a56', bulb='!#fff6d9', amber='!#ffb648';
+  const stop='>#ff1230', ember='>#ff6048', bulb='<#e6f4ff', amber='!#ffb648';
   const box = (...p) => g.box(...p);
   const panel = (a,b,c,d,col) => g.quad(a,b,c,d,col);
   const both = fn => {
@@ -57,7 +58,7 @@ function makeCar(g, kind, paint) {
     }
     const foot = axle*k;
     station(foot-arch-.018,xPeak-.025,height-.042);
-    const arcs = gt ? 8 : 5;
+    const arcs = gt ? 12 : 7;
     for(let i=0;i<=arcs;i++) {
       const phase = Math.PI*i/arcs;
       station(foot-arch*Math.cos(phase),xPeak-.02*Math.abs(Math.cos(phase)),
@@ -85,7 +86,8 @@ function makeCar(g, kind, paint) {
     }
     // Five spoke forged wheels, with an inset face and separate tyre shoulder.
     for(const z of [-axle,axle]) {
-      const count=gt?14:10, depth=gt?.277:.226, rad=tyre;
+      const count=gt?26:16, depth=gt?.277:.226, rad=tyre;
+      g.animate(1, [sign*(face-depth*.5),rad,z], () => {
       const p=(x,r,a)=>[face+x,rad+rad*r*Math.cos(a),z+rad*r*Math.sin(a)];
       const hub=p(.002,0,0);
       for(let i=0;i<count;i++) {
@@ -110,8 +112,13 @@ function makeCar(g, kind, paint) {
       }
       if(gt) {
         rod([face+.006,rad,z],[face+.015,rad,z],.068,.055,edge,7);
-        b(face-.007,rad,z+.152,.012,.21,.067,'#eb4825');
+        for(let k=0;k<5;k++){
+          const a=k*Math.PI*.4;
+          b(face+.016,rad+.044*Math.sin(a),z+.044*Math.cos(a),.008,.013,.013,chrome);
+        }
       }
+      });
+      if(gt)b(face-.007,rad,z+.152,.012,.21,.067,'#eb4825');
     }
   });
   box(0,sill+.062,0,width*1.53,.139,4.47,black);

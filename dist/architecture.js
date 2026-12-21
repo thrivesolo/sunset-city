@@ -6,7 +6,7 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY') {
   const hotel = style === 'hotel', shop = style === 'shop';
   const variant = Math.floor(random() * 4);
   // Stucco, trim, dark enamel, neon, curtain glass, sunlit reflections.
-  const [wall,trim,ink,neon,glass,sky] = pick(hotel || shop ? [
+  const [wall,trim,ink,neon,glassTint,sky] = pick(hotel || shop ? [
     ['#ffab90','#fff2d9','#833c4e','!#ffec97','+#167d91','#71d3d7'],
     ['#91e4d0','#fff5dd','#106875','!#ff6b86','+#2a6682','#77c9d3'],
     ['#fbe7bb','#fff9ec','#bc4568','!#ff649d','+#19758b','#73c6cf'],
@@ -22,6 +22,8 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY') {
     ['#dbb4ad','#fff2dc','#504069','!#ffc092','+#575579','#987a94'],
     ['#9cbbdf','#eff4ff','#344674','!#ffc8fa','+#3f678e','#6f91bf']
   ]);
+  const glass = '$'+glassTint.slice(1);
+  g.front={w,d,h,name,style,tint:colorInfo(neon).slice(0,3)};
   const box = (...a) => g.box(...a);
   const course = (y,t,over,color) => box(0,y,0,w+2*over,t,d+2*over,color);
   function face(i) {
@@ -54,8 +56,8 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY') {
     for (let j=0;j<n;j++) {
       const x = (j-(n-1)*.5)*pitch, y=.38+H/2, b=pitch-.20;
       const door = i===0 && j===Math.floor(n/2);
-      panel(x,y,-.475,b,H,door?'#10304a':random()<.35?'+#265067':glass);
-      panel(x,base-.84,-.456,b,.47,random()<.2?'!#ffe7b9':sky);
+      panel(x,y,-.475,b,H,door?'#10304a':random()<.35?'}#344c55':'}'+glassTint.slice(1));
+      panel(x,base-.84,-.456,b,.18,random()<.2?'*#ffe7b9':ink);
       if (!door) {
         panel(x,.69,-.45,b,.55,'#20455b');
         if (i!==2) panel(x,y,-.44,.07,H,'#dbebe7');

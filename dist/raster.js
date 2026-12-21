@@ -145,7 +145,7 @@ function softwareRenderer(canvas){
        const clipNear=min(d,e,h)<near;
        let PX=W/2+lens*p/d,PY=H/2-lens*b/d,QX=W/2+lens*q/e,QY=H/2-lens*c/e,TX=W/2+lens*t/h,TY=H/2-lens*v/h;
        if(!clipNear&&(max(PX,QX,TX)<0||min(PX,QX,TX)>=W||max(PY,QY,TY)<0||min(PY,QY,TY)>=H))continue;
-       let red=a[i+3],green=a[i+4],blue=a[i+5],mode=a[i+6],tex=null;
+       let red=a[i+3],green=a[i+4],blue=a[i+5],mode=simpleMode(a[i+6]),tex=null;
        if(mode===1){red*=1.15;green*=1.15;blue*=1.15}
        else if(mode===6){if(clipNear)continue;tex=1}
        else if(mode>=10){

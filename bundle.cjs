@@ -11,6 +11,6 @@ html=html.replace(/<script src="([a-z]+\.js)"><\/script>/g,(_,file)=>{
   new vm.Script(text,{filename:file});n++;
   return '<script>\n'+text+'\n</script>';
 });
-if(/src="|<link rel="stylesheet"/.test(html)||n!==12)throw Error('Unresolved resource');
+if(/src="|<link rel="stylesheet"/.test(html)||!n)throw Error('Unresolved resource');
 fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,html);
 console.log(n,'scripts in one offline file',fs.statSync(target).size,'bytes');

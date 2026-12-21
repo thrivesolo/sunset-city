@@ -8,8 +8,9 @@ function coastRandom(seed) {
 }
 
 function palm(g, seed, height = 10) {
+  g.tree = true;
   const r = coastRandom(seed), tau = Math.PI * 2;
-  const a = tau*r(), lean = .25 + r()*.78;
+  const a = tau*r(), lean = .45 + r()*1.52;
   const dx = Math.cos(a)*lean, dz = Math.sin(a)*lean;
   const scale = .53 + height*.047, y = height - scale*1.81;
   const radius = (.165 + r()*.05)*Math.sqrt(scale);
@@ -26,7 +27,7 @@ function palm(g, seed, height = 10) {
     }
     if (old) for(let i=0; i<6; i++) {
       const n=(i+1)%6;
-      g.quad(old[i],old[n],ring[n],ring[i],bark[j-1]);
+      g.quad(old[i],old[n],ring[n],ring[i],'|'+bark[j-1]);
     }
     if (j===2 || j===3) {
       const ridge=ring.map(([x,h,z])=>[dx*f+(x-dx*f)*1.08,h+.046,dz*f+(z-dz*f)*1.08]);
@@ -45,28 +46,37 @@ function palm(g, seed, height = 10) {
     ['#16593e','#167348','#228446','#33994a','#58a93d'],
     ['#197248','#288844','#469f42','#66b74a','#8ec64b']
   ];
-  for(let j=0; j<12; j++) {
-    const tier=j<5 ? 0 : j<9 ? 1 : 2;
-    const th=a + (j-[0,5,9][tier])*tau/[5,4,3][tier] + tier*1.96 + r()*.45;
+  for(let j=0; j<16; j++) {
+    const tier=j<6 ? 0 : j<12 ? 1 : 2;
+    const th=a + (j-[0,6,12][tier])*tau/[6,6,4][tier] + tier*1.96 + r()*.45;
     const ux=Math.cos(th), uz=Math.sin(th), bend=(r()-.5)*1.36;
-    const len=([2.45,3.14,1.95][tier]+r()*.79)*scale;
-    const width=(.38+r()*.21)*scale, arc=([.92,1.36,1.14][tier]+r()*.31)*scale;
+    const len=([2.62,3.47,2.31][tier]+r()*.95)*scale;
+    const width=(.38+r()*.24)*scale, arc=([.92,1.36,1.14][tier]+r()*.31)*scale;
     const fall=([-2.38,-.93,1.04][tier]+r()*.59)*scale;
     const roll=r()*.58-.29, tint=r()-.55;
     function leaf(t,side=0) {
       const f=len*t, lateral=t*t*bend + side*width;
       return [dx + ux*f - uz*lateral, y-.08+4*arc*t*(1-t)+fall*t-width*(Math.abs(side)*.55 + roll*side), dz+uz*f+ux*lateral];
     }
-    for(let i=0; i<8; i++) {
-      const t=i/8, n=t+.125;
+    // Long arcing midribs and individually tapering pinnae. Broken tips and
+    // overlap give the crown a soft, irregular silhouette in backlight.
+    const steps=17+Math.floor(r()*4);
+    for(let i=0; i<steps; i++){
+      const t=i/steps,n=(i+1)/steps;
       const left=leaf(t),right=leaf(n);
-      for(const side of [-1,1]) {
-        const w = side*Math.pow(Math.sin(Math.PI*(t+.0625)),.66)*(.84+.24*r());
-        const offset=(.09+r()*.046)*(1-t);
-        const edge = leaf(n+offset*.7,w*(i===7 ? .15 : 1));
-        const near = leaf(t+offset+.018,w*(i===0 ? .55 : .88));
-        const index=Math.max(0,Math.min(4,Math.floor(1.25+2.1*t+.55*side+tint+r()*.83)));
-        g.quad(left,right,edge,near,leafColors[tier][index]);
+      const width0=Math.pow(Math.sin(Math.PI*(t+.5/steps)),.57);
+      if(i%2===0)g.quad(leaf(t,-.032),leaf(t,.032),leaf(n+1/steps,.018),leaf(n+1/steps,-.018),'?#596832');
+      for(const side of [-1,1]){
+        const w=side*width0*(.84+.34*r());
+        const drag=(.045+r()*.155)*(1-t);
+        const index=Math.max(0,Math.min(4,Math.floor(.98+2.23*t+.45*side+tint+r()*.85)));
+        const tip=leaf(n+drag,w);
+        tip[1]-=r()*.23;
+        const mid=leaf(n+drag*.69,w*.60);
+        const near=leaf(t+drag*.70,w*.65);
+        const color='?'+leafColors[tier][index];
+        g.quad(left,right,mid,near,color);
+        g.tri(near,mid,tip,color);
       }
     }
   }
@@ -144,7 +154,7 @@ function lifeguard(g,seed) {
   g.rod([-1.64,4.68,-1.64],[-1.64,6.8,-1.64],.042,.032,white,6);
   g.quad([-1.64,6.72,-1.64],[-.84,6.65,-1.44],[-.84,6.06,-1.44],[-1.64,6.1,-1.64],'#2ad585');
   g.quad([-.84,6.65,-1.44],[-.26,6.78,-1.49],[-.26,6.15,-1.49],[-.84,6.06,-1.44],'#21be71');
-  for(let j=0; j<12; j++) {
+  for(let j=0; j<16; j++) {
     const buoy=i=>[1.61+Math.sin(i*Math.PI/6)*.333,2.93+Math.cos(i*Math.PI/6)*.333,2.24];
     g.rod(buoy(j),buoy(j+1),.088,.088,j%3===0?white:'#f6422a',5);
   }
@@ -215,6 +225,7 @@ function yacht(g,seed) {
 }
 
 function streetlight(g) {
+  g.lamp=true;
   const steel='#556577', silver='#99acb5';
   g.box(0,.22,0,.32,.44,.32,steel);
   g.rod([0,.38,0],[0,6.44,0],.119,.07,steel,6);
@@ -222,7 +233,7 @@ function streetlight(g) {
   g.rod([0,6.99,.63],[0,7.16,1.55],.068,.06,silver,5);
   g.rod([0,7.16,1.54],[0,7.16,2.7],.06,.057,silver,5);
   g.box(0,7.13,2.88,.48,.138,1.08,steel);
-  g.box(0,7.03,2.91,.4,.08,.91,'!#ffedc3');
+  g.box(0,7.03,2.91,.4,.08,.91,'*#fff0d6');
 }
 
 function signal(g) {
@@ -237,7 +248,7 @@ function signal(g) {
   g.box(0,5.35,3.96,.555,1.36,.16,'#1e2634');
   for(let i=0;i<3;i++) {
     const y=5.79-i*.44;
-    g.rod([0,y,4.012],[0,y,4.073],.165,.161,['#692836','#6a5018','!#36ff98'][i],8);
+    g.rod([0,y,4.012],[0,y,4.073],.165,.161,['[#ff2b1c',']#ffae21','{#39ffad'][i],8);
     g.quad([-.201,y+.18,4.02],[.201,y+.18,4.02],[.182,y+.142,4.32],[-.182,y+.142,4.32],'#252936');
   }
 }
@@ -286,6 +297,7 @@ function kiosk(g,seed) {
 }
 
 function ferris(g) {
+  g.glow=[32,44,48,96];
   const white='#fff7e4', teal='#1999ac', steel='#637994';
   const lights=['!#ff4471','!#ffd363','!#3be7f4'], paint=['#fc4c62','#ffb43c','#32bfbc','#a46ad7'];
   const angle=Math.PI/24, h=22.95;
@@ -301,6 +313,7 @@ function ferris(g) {
     }
     g.rod([-8.14,4.77,side*4.61],[8.14,4.77,side*4.61],.23,.23,teal,6);
     g.rod([-5.83,9.75,side*4.2],[5.83,9.75,side*4.2],.2,.2,teal,6);
+    g.animate(2,[0,h,0],()=>{
     const z=side*1.61;
     for(let i=0;i<48;i++) {
       const col=lights[Math.floor(i/4)%3];
@@ -313,17 +326,21 @@ function ferris(g) {
         g.quad(p(i+1.945,16.43,z),p(i+2.055,16.43,z),p(i+.37,2.89,z*.73),p(i-.37,2.89,z*.73),steel);
       }
     }
+    });
     g.rod([0,h,side*3.34],[0,h,side*3.79],2.71,2.64,white,24);
     g.rod([0,h,side*3.78],[0,h,side*3.91],2.42,2.39,'!#ff587d',24);
     g.rod([0,h,side*3.89],[0,h,side*4],1.79,1.76,'!#ffbe57',24);
   }
   g.rod([0,h,-3.56],[0,h,3.56],1.42,1.42,teal,16);
+  g.animate(2,[0,h,0],()=>{
   for(let i=0;i<48;i++) {
     for(const s of [-1,1]) g.quad(p(i,18.68,s*1.61),p(i+1,18.68,s*1.61),
       p(i+1,18.68,s*1.36),p(i,18.68,s*1.36),white);
   }
+  });
   for(let i=0; i<48; i+=2) {
     const [x,y]=p(i,18.45,0), col=paint[(i/2)%4];
+    g.animate(3,[x,y-h,0],()=>{
     g.box(x,y,0,.24,.22,3.52,white);
     g.box(x,y-.25,0,.22,.48,.26,steel);
     g.box(x,y-.54,0,2.58,.21,2.85,col);
@@ -331,5 +348,6 @@ function ferris(g) {
     g.box(x,y-1.84,0,2.33,.21,2.63,white);
     g.box(x,y-2.19,0,2.24,.59,2.52,col);
     for(const s of [-1,1])g.box(x,y-1.17,s*1.284,.12,1.17,.08,white);
+    });
   }
 }

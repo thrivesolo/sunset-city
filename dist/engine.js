@@ -4,9 +4,31 @@ const clamp=(x,a=0,b=1)=>min(b,max(a,x)), mix=(x,y,t)=>x+(y-x)*t, nearAngle=(x,y
 const rng=seed=>()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
 const sub=(a,b)=>a.map((p,i)=>p-b[i]), norm=a=>{let m=hypot(...a)||1;return a.map(p=>p/m)},cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x],dot=([a,b,c],[x,y,z])=>a*x+b*y+c*z;
 const labelList=[], labelIDs=new Map(),colors=new Map();
+// Positive modes retain the original geometry and Blender format. The additional
+// WebGL finishes have a simpler equivalent in the CPU renderer and scene export.
+const materialCodes=Object.freeze({
+  '!':1,'+':2,'@':3,'~':4,'^':5,'_':6,'&':7,'*':8,'=':9,
+  '%':-1, // automotive clear coat
+  '$':-2, // curtain wall
+  '?':-3, // living fronds
+  '|':-4, // palm bark
+  ':':-5, // thermoplastic road paint
+  ';':-6, // vegetation
+  '>':-7, // tail lamps
+  '<':-8, // headlamps
+  '[':-9, // traffic signal red, amber, green
+  ']':-10,'{':-11,
+  '}':-12, // retail glazing
+  '-':-13, // tyre marks
+  '/':-14, // unlit light pool
+  ',':-15 // brushed metal
+});
+function simpleMode(n){
+ return n>=0?n:([0,2,2,0,0,0,0,1,1,0,0,1,2,0,0,2][-n]||0);
+}
 function colorInfo(c){
   if(colors.has(c)) return colors.get(c);
-  let mode=({'!':1,'+':2,'@':3,'~':4,'^':5,'_':6,'&':7,'*':8,'=':9})[c[0]]||0;
+  let mode=materialCodes[c[0]]||0;
   let s=c.slice(mode?2:1);if(s.length===3)s=s.replace(/./g,'$&$&');
   let value=parseInt(s,16);
   if(!Number.isFinite(value))throw Error('Bad color '+c);
@@ -16,6 +38,13 @@ function colorInfo(c){
 // Direct interleaved triangle data, with independent per-object transforms.
 class Geometry{
  constructor(n=384){this.raw=new Float32Array(9*n);this.n=0;this.pose()}
+ // Store only the ranges that need an extra vertex attribute (wheel hubs,
+ // wheel spokes and suspended cabins). Static meshes keep their original stride.
+ animate(kind, origin, build){
+   const start=this.n/9;
+   build();
+   (this.parts??=[]).push([start,this.n/9,kind,...origin]);
+ }
  pose(x=0,y=0,z=0,a=0){this.x=x;this.y=y;this.z=z;this.c=cos(a);this.s=sin(a);return this}
  vertex(p,col,u=0,v=0){
   let t=this.n, r=this.raw;

@@ -37,9 +37,9 @@ const pedestrian=(seed,angle,pace)=>{
 };
 const patrol=new Geometry();makeCar(patrol,'police','#172544');
 for(const q of [-1,1])patrol.box(q*.322,1.695,.136,.553,.128,.246,q>0?'!#ff1933':'!#47adff');
-({city,snapshot,camera,pedestrian,patrol,ground,labelList});
+({city,snapshot,camera,pedestrian,patrol,ground,labelList,simpleMode});
 `;
-const {city,snapshot,camera,pedestrian,patrol,ground,labelList} = vm.runInNewContext(source,{}, {timeout:30000});
+const {city,snapshot,camera,pedestrian,patrol,ground,labelList,simpleMode} = vm.runInNewContext(source,{}, {timeout:30000});
 const data={version:1,camera,palette:[],meshes:[],objects:[]};
 const instances=new WeakMap(),sameMesh=new Map(),swatches=new Map();
 const q=n=>Math.round(n*1e5)/1e5;
@@ -67,7 +67,7 @@ function meshID(g) {
       const hex=mode>=10?labelList[mode-10][2]:'#'+[3,4,5].map(j=>Math.round(a[i+j]*255).toString(16).padStart(2,'0')).join('');
       if(mode>=10)face.reverse();
       faces.push(face);
-      colors.push(palette(hex,mode>=10?0:mode));
+      colors.push(palette(hex,mode>=10?0:simpleMode(mode)));
     }
     i+=quad?54:27;
   }
