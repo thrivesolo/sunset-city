@@ -3,7 +3,7 @@
 // Blocked or full storage (including private file viewers) is safe to ignore.
 function localDriver(){
   const prefsKey='sunset-circuit.v4.preferences';
-  const defaults={metric:false,lite:false,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
+  const defaults={metric:false,lite:false,showGhost:true,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
     reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
   const records=new Map();
   let writable=true;
@@ -35,7 +35,7 @@ function localDriver(){
   }
   function saveBest(r){
     if(!r.done||!r.record)return;
-    const value={time:r.time,splits:r.splits,trace:r.trace};
+    const value={time:r.time,splits:r.splits,trace:r.trace,kind:r.kind};
     records.set(r.course.id,value);
     write(recordKey(r.course.id),value);
   }
@@ -73,7 +73,7 @@ function start(){
   const topSpeed=cfg=>round(cfg.top*(options.metric?3.6:2.23694))+(options.metric?' km/h':' mph');
   if(options.model!==starter.kind)sim.changeModel(options.model);
   if(starter.color!==options.paint)sim.repaint(options.paint);
-  s.dayCycle=options.dayCycle;s.enabled=options.enabled;s.reduceMotion=options.reduceMotion;
+  s.showGhost=options.showGhost;s.dayCycle=options.dayCycle;s.enabled=options.enabled;s.reduceMotion=options.reduceMotion;
   document.body.classList.toggle('still',s.reduceMotion);
   function store(){
     options.enabled=s.enabled;options.dayCycle=s.dayCycle;options.reduceMotion=s.reduceMotion;
@@ -219,6 +219,8 @@ function start(){
   function settings(){
     const label=(id,t)=>uiText($(id).querySelector('b'),t);
     label('weather',weatherNames[s.weather]);label('daylight',clockLabel());label('cycle',s.dayCycle?'Running':'Frozen');
+    $('ghostOption').hidden=software;
+    label('ghostOption',options.showGhost?'On':'Off');
     label('graphics',software?'Software':presetLabels[options.quality+1]);$('graphics').disabled=software;
     label('motion',s.reduceMotion?'On':'Off');label('units',options.metric?'km/h · m':'mph · ft');
     label('simple',options.lite?'Minimal':'Full');label('soundBtn',s.enabled?'On':'Off');
@@ -232,6 +234,7 @@ function start(){
     cycle:()=>s.dayCycle=!s.dayCycle,daylight:()=>sim.action('KeyL'),weather:()=>sim.action('KeyG'),
     music:()=>sim.action('KeyR'),soundBtn:muted,units:()=>options.metric=!options.metric,
     motion:()=>s.reduceMotion=!s.reduceMotion,simple:()=>options.lite=!options.lite,
+    ghostOption:()=>s.showGhost=options.showGhost=!options.showGhost,
     showTouch:()=>options.touch=(options.touch+1)%3,
     graphics:()=>{options.quality=(options.quality+2)%4-1;autoScale=autoTier=1;slow=stable=0;resize()},
     fullscreen:async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();
@@ -344,6 +347,12 @@ function start(){
       el.classList.toggle('selected',trial===runCatalog[i]);el.setAttribute('aria-pressed',String(trial===runCatalog[i]));
     });
     set('courseName',trial.name);set('courseTip',trial.description);
+    if(!$('raceBtn').disabled){
+      const personal=records.get(trial.id);
+      set('raceHint',personal&&options.showGhost&&!software?
+        'The blue ghost follows your best drive. You can pass through it.':
+        'Closed roads. Use your current car. Free roam resumes where you left it.');
+    }
     $('medals').replaceChildren();
     trial.targets.forEach((time,i)=>{
       const div=document.createElement('div'),title=document.createElement('b'),label=document.createElement('span');

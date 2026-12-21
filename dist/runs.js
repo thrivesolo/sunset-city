@@ -69,6 +69,8 @@ function crossing(a,b,gate){
 function sampleTrace(trace,t){
   const i=floor(t*10),k=t*10-i,a=i*3;
   if(!trace||a<0||a+5>=trace.length)return null;
+  // Never draw a car crossing buildings during a checkpoint reset.
+  if(abs(trace[a+3]-trace[a])+abs(trace[a+4]-trace[a+1])>202)return null;
   return {x:mix(trace[a],trace[a+3],k)*.05,z:mix(trace[a+1],trace[a+4],k)*.05,
     yaw:trace[a+2]*.001+k*nearAngle(trace[a+2]*.001,trace[a+5]*.001)};
 }
@@ -77,15 +79,18 @@ function timeRun(run,before,p,dt,sound){
   const gate=course.gates[index];
   run.flash=max(0,run.flash-dt);run.penaltyFlash=max(0,run.penaltyFlash-dt);
   const k=crossing(before,p,gate);
-  run.time+=dt*(k>=0?k:1);
+  // A split is measured at the crossing. The remainder of the tick still
+  // belongs to the next sector, except at the final timing line.
+  const splitTime=run.time+dt*k;
+  run.time=k>=0&&gate.finish?splitTime:run.time+dt;
   // Keep at most five minutes of replay data. The timer and split records
   // continue even if the driver stops for longer than the replay window.
   const samples=min(3000,1+floor(run.time*10));
   while(trace.length<samples*3)trace.push(round(p.x*20),round(p.z*20),round(p.yaw*1000));
   if(k>=0){
-    run.splits.push(run.time);
+    run.splits.push(splitTime);
     const last=previous?.splits?.[index];
-    run.delta=last==null?null:run.time-last;
+    run.delta=last==null?null:splitTime-last;
     run.index++;run.flash=1.75;run.missed=run.wrongWay=false;
     if(gate.finish){
       run.done=true;run.progress=course.length;run.ghost=null;

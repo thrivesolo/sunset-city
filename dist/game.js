@@ -25,7 +25,7 @@ function game(city,sound,notify,profile=driverHistory()){
     profile,skill:stunts.meter,trip:null,receipt:null,departure:null,boats,hour:timePresets[2],wet:.57,rain:0,weather:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,
     mode:0,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
     looking:0,offset:0,tilt:0,started:false,shake:0,horn:0,odometer:0,reduceMotion:false,worldTime:0,
-    analog:{throttle:0,brake:0,x:0,y:0},race:null,ride:null
+    analog:{throttle:0,brake:0,x:0,y:0},race:null,ride:null,showGhost:true
   };
   const dispatch=rideDispatch(state,network,sound,notify,setWaypoint);
   let follow=-.27,camHeight=1.899,arm=6.23,impact=0,seatCooldown=0,routeTimer=0,wasJump=false;
@@ -273,7 +273,7 @@ function game(city,sound,notify,profile=driverHistory()){
     state.receipt=state.departure=null;
     if(!state.race)returnTo={x:p.x,y:p.y,z:p.z,yaw:p.yaw,hour:state.hour,elapsed:state.elapsed,
       mode:state.mode,waypoint:state.waypoint,offset:state.offset,tilt:state.tilt,follow};
-    state.started=true;state.race=makeRun(course,previous);
+    state.started=true;state.race=makeRun(course,previous);state.race.kind=p.kind;
     state.waypoint=null;
     gridPosition();sound.cue?.('count');
     return true;
@@ -759,6 +759,21 @@ function game(city,sound,notify,profile=driverHistory()){
    }
    const run=state.race;
    if(run&&!run.done){
+     if(run.ghost&&state.showGhost){
+       const ghost=sampleTrace(run.previous.trace,run.time-(1-k)/90);
+       if(ghost){
+         const gap=dist(p,ghost),[cx,,cz]=state.camera.pos||[p.x,0,p.z];
+         const fade=clamp((gap-3.4)*.208)*clamp((138-gap)*.026)*
+           clamp((hypot(cx-ghost.x,cz-ghost.z)-3.6)*.26);
+         if(fade>0){
+           const kind=Object.hasOwn(chassis,run.previous.kind)?run.previous.kind:'sport';
+           const body=getG(kind+paints[0],g=>makeCar(g,kind,paints[0]));
+           const car=baseObject(body,ghost.x,ghost.z,-ghost.yaw,ground(ghost.x,ghost.z),3,142);
+           car.ghost=fade;car.transparent=true;
+           out.push(car);
+         }
+       }
+     }
      for(let i=run.index;i<min(run.course.gates.length,run.index+2);i++){
        const g=run.course.gates[i];
        if(range2D(g,p)>238)continue;

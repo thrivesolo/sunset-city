@@ -24,6 +24,7 @@ function renderer(canvas){
  }
  const sky=program('Sky',screenVertex,skyFragment);
  const city=program('City',meshVertex,shadedFragment);
+ const replay=program('Personal best',meshVertex,ghostFragment);
  const reflection=program('Reflection',meshVertex,reflectedFragment);
  const depth=program('Sunlight',meshVertex,shadowFragment);
  const lights=program('Lights',lightVertex,lightFragment);
@@ -358,6 +359,7 @@ function renderer(canvas){
      gl.uniform1f(u.time,time);gl.uniformMatrix4fv(u.vp,false,matrix);
    }
    const visible=[],decals=[],casters=[],surroundings=[],planar=[];
+   let ghost=null;
    for(const o of objects){
      if(!o.g.n)continue;
      const dx=o.x-eye[0],dz=o.z-eye[2],ds=dx*dx+dz*dz,r=o.r;
@@ -365,6 +367,7 @@ function renderer(canvas){
      // entire facades instead of leaving gaps behind the hotel roofs.
      const skyline=eye[1]>9&&(o.g.front||r>=44&&o.far>180);
      if(ds>(r+min(487,skyline?481:o.far||487))**2)continue;
+     if(o.ghost){ghost=o;continue}
      if(o.cabin){visible.push(o);continue}
      if(!o.flat&&!o.decal){
        if(ds<(r+267)**2)casters.push(o);
@@ -460,6 +463,15 @@ function renderer(canvas){
    gl.depthMask(false);
    for(let o of decals){gl.uniform1f(u.decalFade,o.alpha??.68);draw(o)}
    gl.depthMask(true);gl.disable(gl.BLEND);
+   if(ghost){
+     // A depth-only draw eliminates overdraw from inner faces and wheels.
+     // The second draw blends just the nearest part of the car.
+     meshes(replay,view);gl.uniform3fv(u.eye,eye);gl.uniform1f(u.opacity,ghost.ghost);
+     gl.colorMask(false,false,false,false);draw(ghost);
+     gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL);
+     gl.enable(gl.BLEND);draw(ghost);
+     gl.disable(gl.BLEND);gl.depthFunc(gl.LEQUAL);
+   }
    drawPoints(view,h/(2*fov));
    gl.disable(gl.DEPTH_TEST);
    use(bloom);

@@ -728,6 +728,29 @@ void main(){
   frag=vec4(max(vec3(0.),rgb*.69),emission*(1.-smoothstep(123.,373.,dist)));
 }`;
 
+// The best run is rendered once at the front surface. A thin contour
+// keeps an open view of the next corner even when both cars are in line.
+const ghostFragment=`#version 300 es
+precision highp float;
+in vec3 world,normalHint;
+in vec4 tint;
+uniform vec3 eye;
+uniform float opacity;
+out vec4 frag;
+void main(){
+  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+  vec3 v=normalize(world-eye);
+  if(dot(normalHint,normalHint)>.01)n=normalize(normalHint);
+  float edge=pow(max(0.,1.-abs(dot(v,n))),2.);
+  float mode=floor(tint.a+.5);
+  float lamp=mode==-7.||mode==-8.?1.:0.;
+  float detail=clamp(dot(tint.rgb,vec3(.26,.68,.06)),0.,1.);
+  float sky=.51+.49*max(0.,n.y);
+  vec3 color=mix(vec3(.022,.286,.607),vec3(.458,.923,1.),clamp(detail*.63+edge,0.,1.))*sky;
+  color+=vec3(.161,.382,.418)*lamp;
+  frag=vec4(color,opacity*(.341+.318*edge+.192*lamp));
+}`;
+
 const bloomFragment=`#version 300 es
 precision highp float;
 uniform sampler2D source;
