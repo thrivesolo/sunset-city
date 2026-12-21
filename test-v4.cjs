@@ -79,7 +79,18 @@ function walks(){
   close(leg.at(-1).x,launch.x);close(leg.at(-1).z,launch.z);
   Object.assign(s.ped,{x:47,z:58});run(.28);
   assert.equal(s.waypoint,null,'Clear only when the player has reached the beach');
-  console.log('Drive-to-walk handoff, beach path and arrival passed');
+  const parked=s.parked;
+  Object.assign(s.ped,{x:53,z:58});run(.49);sim.action('KeyF');run(.58);
+  assert.equal(s.vehicle.kind,'boat');
+  sim.setWaypoint(sim.parkedTarget());
+  assert.equal(s.waypoint.landGoal,parked);
+  assert(s.route.meters>50&&s.route.leg.length>=2);
+  sim.action('KeyF');run(.72);assert(s.ped.swim);
+  Object.assign(s.ped,{x:46,z:58});run(.17);
+  assert.equal(s.waypoint,parked);assert.equal(s.route.turn,'walk');
+  Object.assign(s.ped,{x:parked.x,z:parked.z});run(.39);sim.action('KeyF');
+  assert(s.vehicle===parked.vehicle&&!s.parked&&!s.waypoint);
+  console.log('Beach path, boating, shoreline handoff and return to the parked car passed');
 }
 function rides(){
   const {sim,s,run}=spawn();

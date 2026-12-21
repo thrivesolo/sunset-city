@@ -24,7 +24,7 @@ function game(city,sound,notify,profile=driverHistory()){
   }));
   const state={
     profile,skill:stunts.meter,trip:null,receipt:null,departure:null,boats,hour:timePresets[2],wet:.57,rain:0,weather:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,
-    mode:0,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
+    mode:0,parked:null,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
     looking:0,offset:0,tilt:0,started:false,shake:0,horn:0,odometer:0,reduceMotion:false,worldTime:0,
     analog:{throttle:0,brake:0,x:0,y:0},race:null,ride:null,showGhost:true
   };
@@ -243,6 +243,9 @@ function game(city,sound,notify,profile=driverHistory()){
         const swim=!land(x,z);
         if(state.trip)dispatch.cancel();
         settle(car);
+        // Keep the precise exit point. A GPS pin in the centre of a
+        // parked car would produce a walking route through the bodywork.
+        if(!yacht)state.parked={x,z,name:carTitles[car.kind],kind:car.kind,marine:false,vehicle:car};
         if(!yacht&&abs(side)===1&&!state.reduceMotion)
           changeSeat={car,x,z,side,t:0,entering:false,from:state.camera};
         state.vehicle=null;
@@ -263,6 +266,10 @@ function game(city,sound,notify,profile=driverHistory()){
       changeSeat={car,x,z,side,t:0,entering:true,from:state.camera};
     }
     car.route=null;settle(car);state.vehicle=car;state.ped=null;
+    if(state.parked?.vehicle===car){
+      if(state.waypoint===state.parked||state.waypoint?.landGoal===state.parked)setWaypoint(null);
+      state.parked=null;
+    }
     align(car.yaw);
     if(car.kind!=='boat')sound.door?.();
     notify(carTitles[car.kind]);
@@ -528,21 +535,46 @@ function game(city,sound,notify,profile=driverHistory()){
     if(!dest){notify('The low bridges block this route');return false}
     setWaypoint(dest);return true;
   }
+  function parkedTarget(){
+    const goal=state.parked,p=player();
+    if(!goal||state.race||state.trip)return null;
+    if(!p.swim&&p.kind!=='boat')return goal;
+    const water=navigation.sea;
+    const landing=water.shoreline(goal).find(q=>water.path(p,q));
+    if(!landing)return null;
+    const d=dist(landing,goal);
+    const step=6.3;
+    // Pick the first walkable point inland. When a pier intervenes the
+    // shoreline can be oblique to the car, so try either side as well.
+    let shore=null;
+    for(let angle of [0,.48,-.48,.91,-.91,1.26,-1.26,1.57,-1.57,PI]){
+      const dir=headingTo(landing,goal)+angle;
+      const x=landing.x+sin(dir)*step,z=landing.z-cos(dir)*step;
+      if(physics.clear(x,z,.36,.09)){shore={x,z,yaw:dir};break}
+    }
+    const onward=shore?navigation.describe(shore,goal):null;
+    const leg=onward?[landing,...onward.path]:[landing,goal];
+    return {...landing,marine:true,name:goal.name,landGoal:goal,leg,walk:onward?onward.meters+step:d};
+  }
   function updateRoute(p,dt){
     routeTimer-=dt;
     if(!state.waypoint){state.route=null;return}
     const marine=!!(p.kind==='boat'||p.swim);
     if(marine!==state.waypoint.marine){
       const target=state.waypoint;
-      const next=navigation.destination(target.x,target.z,null,p);
+      const next=target.landGoal||(target===state.parked?parkedTarget():navigation.destination(target.x,target.z,null,p));
       if(!next){setWaypoint(null);notify('No water route through this bridge');return}
-      setWaypoint({...next,name:target.name});
+      setWaypoint(next===state.parked?next:{...next,name:target.name});
     }
-    if(!state.trip&&dist(p,state.waypoint)<(p.kind==='boat'?11:p.kind?7.29:3.1)){
+    if(!state.trip&&!state.waypoint.landGoal&&dist(p,state.waypoint)<(p.kind==='boat'?11:p.kind?7.29:3.1)){
       setWaypoint(null);sound.cue?.('arrive');notify('Destination reached');return;
     }
     if(routeTimer<=0){
       state.route=navigation.describe(p,state.waypoint);
+      if(state.waypoint.landGoal&&dist(p,state.waypoint)<14&&state.route){
+        state.route.street=p.swim?'Swim ashore':'Leave the boat';
+        state.route.turn='walk';
+      }
       routeTimer=.125;
     }
   }
@@ -935,5 +967,5 @@ function game(city,sound,notify,profile=driverHistory()){
     if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
   }
   return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,
-    physics,dispatch,navigate,setWaypoint,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
+    physics,dispatch,navigate,setWaypoint,parkedTarget,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
 }

@@ -242,9 +242,18 @@ function start(){
   }))$(name).onclick=()=>{fn();store();settings();dirty=true};
 
   function selectPin(x,z,site){
-    if(!sim.navigate(x,z,site))return;
+    if(site&&site===s.parked){
+      const target=sim.parkedTarget();
+      if(!target){notify('No route to your car');return}
+      sim.setWaypoint(target);
+    }else if(!sim.navigate(x,z,site))return;
     mapDetails();atlas.refresh();
   }
+  const parkedButton=document.createElement('button');
+  const carTitle=document.createElement('span'),parkedDistance=document.createElement('b');
+  const dot=document.createElement('i');dot.style.setProperty('--dot','#a7efdc');
+  parkedButton.append(dot,carTitle,parkedDistance);$('places').append(parkedButton);
+  parkedButton.onclick=()=>{if(s.parked)selectPin(s.parked.x,s.parked.z,s.parked)};
   for(let item of poi){
     const b=document.createElement('button'),dot=document.createElement('i'),label=document.createElement('b');
     dot.style.setProperty('--dot',item.color);b.append(dot,item.name,label);
@@ -259,10 +268,18 @@ function start(){
       b.textContent=r?r.course.name:w.name;
       const route=s.route,walk=route?.walk;
       const note=s.trip?'Bay Rides  /  Route locked':r?'Remaining  /  Route locked':
-        route?.turn==='park'?'Park here and walk':walk?'Walk the last '+distance(walk):'Follow the amber line';
+        w?.landGoal?'Go ashore and walk to your car':route?.turn==='park'?'Park here and walk':walk?'Walk the last '+distance(walk):'Follow the amber line';
       $('mapHint').append(b,distance(route?.meters||0)+'  ·  '+note);
     }else set('mapHint','Choose a place or tap a street. Drag to pan and scroll or pinch to zoom.');
-    Array.from($('places').children).forEach((el,i)=>{
+    const parked=sim.parkedTarget();
+    parkedButton.hidden=!parked;
+    if(parked){
+      uiText(carTitle,'My '+parked.name);
+      parkedButton.classList.toggle('selected',w===s.parked||w?.landGoal===s.parked);
+      const route=sim.navigation.describe(sim.player(),parked);
+      uiText(parkedDistance,route?distance(route.meters):'—');
+    }
+    Array.from($('places').children).slice(1).forEach((el,i)=>{
       const item=poi[i];el.disabled=!!r||!!s.trip;
       el.classList.toggle('selected',item.name===w?.name);
       const dest=sim.navigation.destination(item.x,item.z,item,sim.player());

@@ -185,6 +185,13 @@ function createAtlas(city,sim,onPin){
         }
       });
     }
+    if(!course&&!run&&s.parked&&s.waypoint!==s.parked&&range2D(s.parked,p)*k>17){
+      mark(s.parked,()=>{
+        const radius=small?9:12;
+        fillCircle(radius+1.4,'#0d2231');fillCircle(radius,'#a7efdc');
+        c.scale(radius/13,radius/13);c.strokeStyle='#122a34';c.lineWidth=2.13;c.stroke(marks.car);
+      });
+    }
     if(!course)for(const unit of s.pursuit)mark(unit,()=>{
       fillCircle(5.5,'white');fillCircle(4,floor(s.elapsed*4)%2?'#fd3f52':'#339af2');
     });
@@ -270,7 +277,8 @@ function createAtlas(city,sim,onPin){
     pointers.delete(e.pointerId);previous=centroid();
     if(e.type!=='pointerup'||pan||s.race||s.trip)return;
     const q=local(e),x=map.x+q.x/scale,z=map.z+q.z/scale;
-    const site=poi.find(v=>hypot(x-v.x,z-v.z)*scale<17);
+    const site=s.parked&&hypot(x-s.parked.x,z-s.parked.z)*scale<13?s.parked:
+      poi.find(v=>hypot(x-v.x,z-v.z)*scale<17);
     onPin(x,z,site);
   };
   return {overview,locate,zoom,refresh:()=>paint(large),radar:()=>paint(mini),course:trial=>paint($('course'),trial)};

@@ -234,7 +234,7 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
       if(d>9.25||path.length===1||stop!==target)path.push(stop);
     }
     const meters=pathLength(path);
-    const walk=stop===target?0:target.walk;
+    const walk=stop!==target||target.landGoal?target.walk:0;
     let turn='finish',distance=meters,streetName=target.name;
     if(path.length>1){
       const [a,b,c]=path;
