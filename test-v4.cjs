@@ -1,0 +1,236 @@
+// Run the same world and simulation scripts as the browser. No browser,
+// packages or local save are needed. Pass --long for ten minutes of traffic.
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const read=file=>fs.readFileSync(__dirname+'/dist/'+file,'utf8');
+const files=[...read('index.html').matchAll(/<script src="(.*?)"/g)].map(m=>m[1]);
+assert.equal(files.pop(),'ui.js');
+const sources=files.map(read).join('\n;\n');
+const api=Function(sources+'\nreturn {worldData,game,runCatalog,rideStops,roadsX,bridges,poi,driverHistory,'+
+  'range2D,carContact,signalState,garageModels,paints,headingTo,nearAngle,clamp,crossing,timeRun,makeRun,'+
+  'sampleTrace,readController,analogAxes};')();
+const {worldData,game,runCatalog,rideStops,range2D,carContact,signalState,clamp}=api;
+const dt=1/90;
+const close=(a,b,epsilon=.00001)=>assert(Math.abs(a-b)<epsilon,a+' differs from '+b);
+const audio={impact(){},door(){},horn(){}};
+function spawn(){
+  const city=worldData();
+  const sim=game(city,audio,()=>{});
+  const run=(seconds,...keys)=>{
+    for(const code of keys)sim.key.add(code);
+    for(let k=0;k<Math.round(seconds/dt);k++)sim.step(dt);
+    for(const code of keys)sim.key.delete(code);
+  };
+  return {sim,city,s:sim.state,p:sim.player(),run};
+}
+function world(){
+  const {sim,city,s,p,run}=spawn();
+  assert.deepEqual(api.roadsX,[-768,-672,-576,-384,-288,-192,-96,0]);
+  assert.deepEqual(api.bridges,[-192,0,192]);
+  assert.deepEqual([city.mapFootprints.length,api.poi.length,city.ramps.length,city.boats.length],[169,8,4,29]);
+  assert.deepEqual([sim.network.nodes.length,sim.network.edges.length],[66,111]);
+  for(const dest of api.poi){
+    assert(sim.navigate(dest.x,dest.z,dest));
+    assert(s.route.meters>0&&s.route.path.length>=2,dest.name);
+  }
+  const sea=sim.navigation.sea,start={x:59,z:58},north={x:59,z:-138};
+  const path=sea.path(start,north);
+  assert(path.length>2&&path.some(pt=>pt.x>103),'A boat must go around the pier');
+  for(let i=1;i<path.length;i++)assert(sea.clear(path[i-1],path[i]));
+  assert.equal(sea.path(start,{x:-477,z:83}),null,'Low bridges divide the water');
+  for(const kind of api.garageModels){
+    assert(sim.changeModel(kind));
+    assert.equal(p.kind,kind);
+    assert(p.body.g.data.every(Number.isFinite));
+  }
+  for(const color of api.paints)assert(sim.repaint(color));
+  assert(!sim.repaint('invalid'));
+  run(.4,'KeyW');
+  assert(!sim.changeModel('classic'),'No changing vehicles at speed');
+  sim.snapshot();sim.step(dt);
+  const before=[p.x,p.z,p.yaw];
+  for(const k of [0,.5,1]){
+    const cam=sim.camera(1/60,1.78,null,k);
+    assert(cam.pos.every(Number.isFinite));
+    assert(sim.scene(k).every(o=>[o.x,o.z,o.y,o.a].every(Number.isFinite)));
+  }
+  assert.deepEqual(before,[p.x,p.z,p.yaw],'Interpolation must leave physics alone');
+  console.log('World, GPS, boat clearances, vehicle changes and interpolation passed');
+}
+function rides(){
+  const {sim,s,run}=spawn();
+  for(const q of rideStops){
+    assert(sim.physics.footprints(q.x,q.z,0,.98,.12),q.name);
+    assert(sim.physics.clear(q.curb,q.z,.33,.12),q.name);
+  }
+  sim.navigate(-719,-50,api.poi[4]);
+  const pin=s.waypoint;
+  assert.equal(sim.dispatch.offers().length,3);
+  assert(sim.dispatch.accept(1));
+  assert(!sim.startRun('ocean'));
+  assert(!sim.navigate(0,300));
+  assert(sim.dispatch.cancel(''));
+  assert.equal(s.waypoint,pin);
+  assert(sim.dispatch.accept(1));
+  run(1.61,'KeyW');run(3.7,'Space');
+  assert.equal(s.trip?.stage,'driving');
+  run(3.11,'KeyW');run(4,'Space');
+  assert.equal(s.receipt?.total,36);
+  assert.equal(s.profile.fares,1);
+  assert.equal(s.waypoint,pin);
+  assert.equal(s.trip,null);
+  console.log('All',rideStops.length,'curbs, a pickup, drop-off, payment and waypoint restore passed');
+}
+function wheel(){
+  const {sim,s,run}=spawn();
+  sim.action('KeyF');
+  Object.assign(s.ped,{x:63,z:-76,y:.14,yaw:Math.PI*.5});
+  run(.5);sim.action('KeyF');
+  assert(s.ride);run(37);
+  assert(sim.camera(1/60,1.78).pos[1]>39);
+  run(41);assert.equal(s.ride,null);
+  close(s.ped.x,63);close(s.ped.z,-76);
+  sim.action('KeyF');run(1);sim.action('KeyF');
+  assert(!s.ride);
+  console.log('Wheel ride, summit, automatic return and early exit passed');
+}
+function stunts(){
+  const {s,p,run}=spawn();
+  // Isolate the plaza from passing traffic.
+  s.roster.splice(1);
+  Object.assign(p,{x:-40,z:241,y:.15,speed:12});
+  run(4.72,'KeyW','KeyD','Space');run(2.9,'Space');
+  assert(s.profile.bestChain>500&&s.profile.bestDrift>40);
+  Object.assign(p,{x:-48,z:262,y:.15,speed:25,yaw:0,drift:0,steer:0,yawRate:0});
+  run(2.3);run(2.94,'Space');
+  assert(s.profile.bestJump>12);
+  Object.assign(p,{x:-48,z:238,y:.15,yaw:Math.PI,speed:18});
+  run(1.2);assert(p.y<.25&&!p.airborne,'The back of the ramp is a wall');
+  console.log('Banking, controlled drift, takeoff, landing and ramp collision passed');
+}
+function timing(){
+  const course=runCatalog[0],r=api.makeRun(course,null);
+  const a=course.gates[0],from={x:a.x,z:a.z+.25},to={x:a.x,z:a.z-.75,yaw:0};
+  close(api.crossing(from,to,a),.25);
+  assert.equal(api.crossing(to,from,a),-1);
+  api.timeRun(r,from,to,dt,audio);
+  close(r.splits[0],dt*.25);close(r.time,dt);
+  assert.equal(api.sampleTrace([0,0,0,800,0,0],.05),null,'Ghost cannot cross a reset');
+  close(api.sampleTrace([0,0,0,20,0,0],.05).x,.5);
+}
+function driveCourses(){
+  const {sim,p,s,run}=spawn();
+  const pos=[p.x,p.z,p.yaw];
+  for(const trial of runCatalog){
+    const {nodes,targets}=trial;
+    assert(sim.startRun(trial.id));
+    const r=s.race;
+    // Follow the street using just analog steering, gas and brakes. There
+    // are no teleports, forced velocities or checkpoint skips in this test.
+    for(let tick=0;!r.done&&tick*dt<targets[2]*1.5;tick++){
+      let i=0;
+      while(nodes[i+1]&&nodes[i+1].arc<=r.progress+.001)i++;
+      const next=nodes[i+1]||nodes[i],gap=next.arc-r.progress;
+      const distance=r.progress+clamp(5.52+Math.abs(p.speed)*.43,6.2,19.75);
+      while(nodes[i+1]&&nodes[i+1].arc<distance)i++;
+      const n=nodes[i],direction=n.dx===undefined?nodes.at(-2):n,d=distance-n.arc;
+      const target={x:n.x+direction.dx*d,z:n.z+direction.dz*d};
+      const delta=api.nearAngle(p.yaw,api.headingTo(p,target));
+      let limit=next===nodes.at(-1)?65:Math.sqrt(144+Math.max(0,gap-15)*2*(20.4-s.wet*2.1));
+      if(Math.abs(delta)>.52)limit=Math.min(limit,12);
+      s.analog.x=clamp(delta*(1.39+clamp(p.speed/44)),-1,1);
+      s.analog.throttle=clamp((limit-p.speed)*.72);
+      s.analog.brake=clamp((p.speed-limit)*1.3);
+      const speed=p.speed;
+      sim.step(dt);
+      assert(speed<5||p.speed>speed-1.78,trial.name+' collision');
+    }
+    assert(r.done&&r.record);
+    assert.equal(r.index,trial.gates.length);
+    assert.equal(r.medal,'Gold');
+    close(r.splits.at(-1),r.time);
+    console.log(trial.name,r.time.toFixed(2)+'s',r.index,'gates',r.medal);
+    Object.assign(s.analog,{x:0,throttle:0,brake:0});
+    sim.startRun(trial.id,r);run(4.5);
+    assert(s.race.ghost,'A timed lap must leave a usable ghost');
+    sim.action('KeyT');
+    assert.equal(s.race.penalty,3);
+    assert(sim.endRun());
+    assert.deepEqual([p.x,p.z,p.yaw],pos);
+  }
+}
+
+function traffic(seconds){
+  const {sim,s}=spawn(),cars=s.roster.filter(c=>c.route);
+  let passed=0,longest=0;
+  const last=new Map();
+  for(let i=0;i<seconds*90;i++){
+    sim.step(dt);
+    for(const c of cars){
+      longest=Math.max(longest,c.blocked);
+      const r=c.route,remaining=r.inlet.l-r.along;
+      const line=13.25+2.302;
+      if(r.signal&&remaining<line&&remaining+c.speed*dt>=line){
+        assert.notEqual(api.signalState(r.signal,s.elapsed),0,'Ran a red light');
+        passed++;
+      }
+    }
+    // The higher-cost checks sample all pairs five times per second.
+    if(i%18)continue;
+    for(let j=0;j<cars.length;j++){
+      const a=cars[j];
+      assert(sim.physics.footprints(a.x,a.z,a.yaw,.93,a.y),'A car cut a corner');
+      for(let k=0;k<j;k++){
+        const b=cars[k];
+        if(Math.abs(a.x-b.x)>5.6||Math.abs(a.z-b.z)>5.6)continue;
+        assert(!carContact(a,b),'Traffic overlap at '+s.elapsed);
+      }
+      for(const w of s.crowd){
+        const dx=w.x-a.x,dz=w.z-a.z;
+        if(Math.abs(dx)>3||Math.abs(dz)>3)continue;
+        const sn=Math.sin(a.yaw),cs=Math.cos(a.yaw);
+        assert(Math.abs(dx*sn-dz*cs)>=2.34||Math.abs(dx*cs+dz*sn)>=1.12,
+          'Pedestrian inside vehicle at '+s.elapsed);
+      }
+    }
+    for(let j=0;j<s.crowd.length;j++){
+      const w=s.crowd[j],p=last.get(w);
+      if(!p||range2D(w,p)>1.8)last.set(w,{x:w.x,z:w.z,t:s.elapsed});
+      else assert(s.elapsed-p.t<37,'Pedestrian unable to proceed');
+      for(let k=0;k<j;k++){
+        const other=s.crowd[k];
+        if(Math.abs(other.x-w.x)>.5||Math.abs(other.z-w.z)>.5)continue;
+        assert(range2D(w,other)>.4,'Overlapping pedestrians');
+      }
+    }
+  }
+  assert(passed>seconds&&longest<50,'Traffic jam');
+  console.log(seconds+'s traffic simulation,',passed,'signal entries, longest wait',longest.toFixed(1)+'s');
+}
+function controls(){
+  assert.deepEqual(api.analogAxes(.03,-.04),{x:0,y:-0});
+  const pad={connected:true,mapping:'standard',axes:[1,-1,0,0],
+    buttons:Array.from({length:16},(_,i)=>({pressed:i===3,value:i===7?.57:0}))};
+  const drive=api.readController(pad,false),walk=api.readController(pad,true);
+  assert(drive.pressed.has(3)&&drive.y===0&&drive.x>.7);
+  close(drive.throttle,.57);
+  assert(walk.y<-.7&&walk.throttle===0);
+  pad.connected=false;assert.equal(api.readController(pad,false),null);
+  const history=api.driverHistory({bestJump:NaN,drive:18,tips:-80,bad:15});
+  assert.equal(history.drive,18);assert.equal(history.tips,0);
+  assert.equal(history.bestJump,0);assert(!('bad' in history));
+  const {sim,s,run}=spawn();
+  for(let i=0;i<3;i++){
+    sim.changeWeather(i);run(.15,'KeyW');
+    assert.equal(s.weather,i);assert.equal(s.rain,+(i===2));
+    for(let j=0;j<4;j++){
+      sim.action('KeyC');
+      const cam=sim.camera(1/60,1.78);
+      assert(cam.pos.every(Number.isFinite));
+      assert.equal(!!cam.cockpit,s.mode===3);
+    }
+  }
+  console.log('Controller mapping, profile validation, weather and cameras passed');
+}
+world();controls();rides();stunts();wheel();timing();driveCourses();
+traffic(process.argv.includes('--long')?600:60);
