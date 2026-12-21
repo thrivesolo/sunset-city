@@ -16,6 +16,9 @@ function distanceLabel(meters,metric=true){
   const feet=meters*3.28084;
   return feet<860?round(feet/5)*5+' ft':(meters/1609.344).toFixed(2)+' mi';
 }
+function precisionDistance(m,metric){
+  return (metric?m:m*3.28084).toFixed(1)+(metric?' m':' ft');
+}
 function localClock(hour){
   const mins=floor(hour*60);
   return (floor(mins/60)%12||12)+':'+String(mins%60).padStart(2,'0')+(mins<720?' AM':' PM');
@@ -84,6 +87,8 @@ function createDashboard(sim,atlas,options){
   const lights=$('startLights'),stage=$('stage'),hints=$('hints');
   const titles=lights.querySelector('b'),subhead=lights.querySelector('small');
   const warning=$('wanted'),bars=warning.querySelector('div i'),gauge=stage.querySelector('i');
+  const skill=$('skill'),skillTitle=skill.querySelector('span'),skillUnits=skill.querySelector('small');
+  const skillPoints=skill.querySelector('strong'),bonus=skill.querySelector('b'),timer=skill.querySelector('i');
   const alertDots=Array.from({length:5},()=>$('stars').appendChild(document.createElement('i')));
   const exit=document.querySelector('#quick [data-action="KeyF"]');
   const slide=document.querySelector('#quick [data-key="Space"]');
@@ -137,7 +142,17 @@ function createDashboard(sim,atlas,options){
       delta.className=displayDelta&&r.delta>0?'positive':'negative';
     }else lights.hidden=true;
     stage.hidden=!r;exit.hidden=!!r;
-    $('wordmark').hidden=!!r||!!s.heat;
+    const f=s.skill;
+    skill.hidden=!!r||!!s.heat||!f.show||!!reduced;
+    $('wordmark').hidden=!!r||!!s.heat||!skill.hidden;
+    if(!skill.hidden){
+      uiText(skillTitle,f.label);
+      uiText(skillUnits,f.meters>0?precisionDistance(f.meters,options.metric):'');
+      uiText(skillPoints,f.score?f.score.toLocaleString('en-US'):f.label==='In flight'?'AIR':'');
+      uiText(bonus,f.combo>1&&f.score?'× '+f.combo:'');
+      skill.classList.toggle('best',f.record);
+      timer.style.transform='scaleX('+f.fill+')';
+    }
     if(now-lastMap<45)return;
     lastMap=now;
     atlas.radar();

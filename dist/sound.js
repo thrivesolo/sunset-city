@@ -184,7 +184,7 @@ function createSound() {
   function cue(id){
     if(!audible())return;
     const now=ctx.currentTime;
-    const notes={count:[60],go:[72,79],gate:[74,81],finish:[64,69,73,76,81],arrive:[71,78]};
+    const notes={count:[60],go:[72,79],gate:[74,81],finish:[64,69,73,76,81],arrive:[71,78],bank:[67,71],best:[67,71,78,83]};
     const seq=notes[id];
     if(!seq)return;
     for(let j=0;j<seq.length;j++){

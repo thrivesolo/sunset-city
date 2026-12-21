@@ -57,7 +57,23 @@ function createCollisionWorld(city){
     return clear(x,z,r,y)&&clear(x+u,z-v,r,y)&&clear(x-u,z+v,r,y);
   }
   function translate(p,dx,dz,r,yaw=p.yaw,vehicle=false){
-    const test=(x,z)=>vehicle?footprints(x,z,yaw,r,p.y):clear(x,z,r,p.y);
+    const axle=vehicle?1.294:0;
+    const rx=r+axle*abs(sin(yaw)),rz=r+axle*abs(cos(yaw));
+    const test=(x,z)=>{
+      if(vehicle?!footprints(x,z,yaw,r,p.y):!clear(x,z,r,p.y))return false;
+      // Test only the high faces. Approaching from the low end, the wheels
+      // can ride the deck. A side impact must never snap up to the lip.
+      if(!p.swim&&p.y<2.14)for(const q of city.ramps){
+        const lateral=abs(x-q.x),along=z-q.z;
+        if(lateral>3.4+rx||along < -5-rz||along>5)continue;
+        const deck=.15+.198*min(10,5-along);
+        if(p.y+.213>=deck)continue;
+        if(z>p.z&&p.z<=q.z-5&&lateral<3.4+r)return false;
+        if(lateral<abs(p.x-q.x)&&abs(p.x-q.x)>=3.4&&along>=-5)return false;
+        if(lateral<=3.4&&along>=-5)return false;
+      }
+      return true;
+    };
     const x=p.x+dx,z=p.z+dz;
     if(test(x,z)){p.x=x;p.z=z;return 1}
     const sx=test(x,p.z),sz=test(p.x,z);
@@ -127,7 +143,8 @@ function driveVehicle(c,control,dt,context){
       const force=pedal<0?8.41:cfg.thrust*(1-.39*(speed/cfg.top)**2);
       c.speed+=pedal*force*(c.shiftTime>0?.53:1)*(rough?.72:1)*dt;
     }
-    const loss=handbrake?(gas>0&&speed>5?16.13:18.2):rough?2.1+speed*.133:pedal?.234+speed*.031:1.77+speed*.064;
+    const powerSlide=handbrake&&gas>.37&&abs(c.steer)>.28&&speed>5;
+    const loss=handbrake?(powerSlide?max(5.8,6.38+.207*speed):gas>0&&speed>5?16.13:18.2):rough?2.1+speed*.133:pedal?.234+speed*.031:1.77+speed*.064;
     c.speed=Math.sign(c.speed)*max(0,abs(c.speed)-dt*loss);
     const limit=surface==='sand'?16:surface==='grass'?26:cfg.top;
     if(c.speed>limit)c.speed=max(limit,c.speed-dt*22);
@@ -176,7 +193,8 @@ function driveVehicle(c,control,dt,context){
   }
   c.airborne=c.y>level+.079;
   c.suspension=approach(c.suspension||0,0,7,dt);
-  const slope=c.airborne?clamp(c.vy*.025,-.219,.195):level>.24?.185*cos(c.yaw):0;
+  const slope=c.airborne?clamp(atan2(c.vy,max(8,speed))*.661,-.239,.195):
+    level>.24?.195*cos(c.yaw):0;
   const acceleration=clamp((c.speed-v0)/dt,-25,15);
   c.pitch=approach(c.pitch||0,slope+.00146*acceleration-(c.suspension||0),7.96,dt);
   c.roll=approach(c.roll||0,clamp((c.yawRate||0)*c.speed*.00175,-.064,.064)*(c.kind==='suv'?1.47:1),7.78,dt);

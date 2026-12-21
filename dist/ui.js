@@ -1,5 +1,5 @@
 'use strict';
-// Only small game preferences and the fastest lap of each course are saved.
+// Preferences, play statistics and each best lap are stored on this device.
 // Blocked or full storage (including private file viewers) is safe to ignore.
 function localDriver(){
   const prefsKey='sunset-circuit.v4.preferences';
@@ -14,6 +14,9 @@ function localDriver(){
     try{localStorage.setItem(key,JSON.stringify(value));writable=true}
     catch(_){writable=false}
   }
+  const logKey='sunset-circuit.v4.log';
+  const profile=driverHistory(read(logKey));
+  function storeLog(){write(logKey,profile)}
   const saved=read(prefsKey);
   for(const key of Object.keys(defaults)){
     const value=saved?.[key];
@@ -36,7 +39,7 @@ function localDriver(){
     records.set(r.course.id,value);
     write(recordKey(r.course.id),value);
   }
-  return {options:defaults,records,saveBest,store:()=>write(prefsKey,defaults),saved:()=>writable};
+  return {options:defaults,profile,storeLog,records,saveBest,store:()=>write(prefsKey,defaults),saved:()=>writable};
 }
 
 function start(){
@@ -53,7 +56,7 @@ function start(){
   function notify(message){
     uiText($('toast'),message);$('toast').classList.add('show');toastUntil=performance.now()+2100;
   }
-  const sim=game(city,audio,notify),s=sim.state,starter=sim.player();
+  const sim=game(city,audio,notify,driver.profile),s=sim.state,starter=sim.player();
   const atlas=createAtlas(city,sim,selectPin),hud=createDashboard(sim,atlas,options);
   const overlay=$('overlay'),panel=$('panel'),photoBar=$('photo');
   const presetLabels=['Auto','Performance','Balanced','Ultra'];
@@ -137,6 +140,7 @@ function start(){
     s.enabled=!s.enabled;if(s.enabled)unlock();store();
     setIcon('audio',s.enabled?'sound':'mute');notify(s.enabled?'Sound on':'Sound off');mixAudio();
   }
+  addEventListener('pagehide',driver.storeLog);
   function sleepInput(){
     input.clear();blurred=true;unlocked=false;
     if(s.started&&!layer)show('pause');
@@ -147,7 +151,7 @@ function start(){
   document.addEventListener('visibilitychange',()=>document.hidden?sleepInput():returnInput());
 
   const headings={
-    pause:'Paused',map:'Coral Bay',runs:'Time trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
+    pause:'Paused',history:'Driver log',map:'Coral Bay',runs:'Time trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
   };
   function show(name=''){
     if(name==='garage'&&(!s.vehicle||!garageModels.includes(s.vehicle.kind)||s.race)){
@@ -170,7 +174,8 @@ function start(){
       set('panelTitle',headings[name]);set('eyebrow',name==='map'?'City map':'Sunset Circuit');
       $('backBtn').hidden=name==='pause'||name==='results';
       $('closeBtn').hidden=name==='results';
-      if(name==='pause')pauseDetails();
+      if(name==='pause'){driver.storeLog();pauseDetails()}
+      if(name==='history')showHistory();
       if(name==='map'){atlas.overview();mapDetails()}
       if(name==='runs'){if(s.race)selected=s.race.course;trialList();selectTrial(selected)}
       if(name==='garage')garage();
@@ -260,6 +265,28 @@ function start(){
   $('zoomIn').onclick=()=>atlas.zoom(1.36);$('zoomOut').onclick=()=>atlas.zoom(1/1.36);
   $('locate').onclick=atlas.locate;$('overview').onclick=atlas.overview;
   $('clearBtn').onclick=()=>{sim.setWaypoint(null);atlas.refresh();mapDetails()};
+
+  function showHistory(){
+    const p=driver.profile,list=$('totals'),precise=m=>precisionDistance(m,options.metric);
+    const format=m=>options.metric?(m/1000).toFixed(2)+' km':(m/1609.344).toFixed(2)+' mi';
+    const values=[['Best chain',p.bestChain.toLocaleString('en-US')+' pts'],['Longest jump',precise(p.bestJump)],
+      ['Longest drift',precise(p.bestDrift)],['Behind the wheel',format(p.drive)],['On foot and swimming',format(p.walk)],
+      ['At sea',format(p.sail)],['Trials completed',records.size+' / '+runCatalog.length]];
+    list.replaceChildren();
+    for(const [title,value] of values){
+      const row=document.createElement('div'),b=document.createElement('b');
+      b.textContent=value;row.append(title,b);list.append(row);
+    }
+    const brake=options.touch===1||input.device()==='touch'?'Slide':input.device()==='gamepad'?'A':'Space';
+    set('chainTip','Hold '+brake+' while turning at speed to drift. Link slides and jumps before the bar runs out. Avoid collisions to bank the points.');
+    $('routePlaza').disabled=$('routeField').disabled=!!s.race;
+  }
+  function goToPlace(index){
+    const loc=poi[index];
+    if(sim.navigate(loc.x,loc.z,loc)){show();notify('Route to '+loc.name)}
+  }
+  $('routePlaza').onclick=()=>goToPlace(5);
+  $('routeField').onclick=()=>goToPlace(6);
 
   function trialList(){
     $('trials').replaceChildren();
@@ -425,7 +452,7 @@ function start(){
     }
     if(code==='KeyB'){muted();return}
     if((code==='KeyP'||code==='Escape')){layer?back():show('pause');return}
-    const section=({KeyM:'map',KeyO:'photo',KeyJ:'runs',KeyK:'garage',Slash:'controls'})[code];
+    const section=({KeyI:'history',KeyM:'map',KeyO:'photo',KeyJ:'runs',KeyK:'garage',Slash:'controls'})[code];
     if(section){show(layer===section?'':section);return}
     if(layer==='photo'){
       if(code==='KeyG')sim.changeWeather((s.weather+1)%3);
@@ -482,6 +509,7 @@ function start(){
             sim.step(step);accumulator-=step;
           }
           renderFrame(dt);hud.instrument(now,input.device());autoResolution(elapsed);
+          if(s.skill.dirty){driver.storeLog();s.skill.dirty=false}
           if(s.race?.done){driver.saveBest(s.race);show('results')}
         }else{
           if(layer==='garage'&&!s.reduceMotion&&now-lastLook>3000){

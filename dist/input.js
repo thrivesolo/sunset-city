@@ -5,7 +5,7 @@ const controlGuide={
     ['Sprint or swim fast','Shift'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
     ['Look behind','V'],['Look left or right','Q / E'],['Horn','H'],['Radio','R'],
     ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City map','M'],
-    ['Time trials','J'],['Garage','K'],['Photo mode','O'],['Reset position','T'],
+    ['Time trials','J'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
     ['Menu or resume','Esc / P'],['Controls','?']
   ],
   gamepad:[
@@ -26,7 +26,7 @@ const padKeys={0:'Space',2:'KeyH',3:'KeyF',4:'ShiftLeft',5:'KeyC',8:'KeyM',9:'Es
   10:'KeyH',11:'KeyV',12:'KeyL',13:'KeyJ',14:'KeyR',15:'KeyG'};
 const continuousKeys=new Set(['Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowRight','ArrowLeft',
   'ArrowDown','KeyQ','KeyE','KeyV','ShiftLeft','ShiftRight']);
-const shortcutKeys=new Set(['Escape','KeyP','Slash',...'FCHRTLGMBJKO'.split('').map(k=>'Key'+k)]);
+const shortcutKeys=new Set(['Escape','KeyP','Slash',...'FCHRTLGMBJKOI'.split('').map(k=>'Key'+k)]);
 function analogAxes(rawX,rawY,dead=.15){
   const d=hypot(rawX,rawY);
   const scale=d>dead?clamp((d-dead)/(1-dead))/d:0;
@@ -83,11 +83,11 @@ function bindInput(canvas,sim,handlers){
       if(code==='KeyU'){action('hide');return true}
       if(code==='KeyG'||code==='KeyL'){action(code);return true}
     }
-    if(layer==='map'&&code==='KeyM'||layer==='garage'&&code==='KeyK'||
+    if(layer==='history'&&code==='KeyI'||layer==='map'&&code==='KeyM'||layer==='garage'&&code==='KeyK'||
        layer==='runs'&&code==='KeyJ'||layer==='controls'&&code==='Slash'){
       action(code);return true;
     }
-    if(layer==='pause'&&['KeyM','KeyJ','KeyK','KeyO','Slash','KeyT'].includes(code)){
+    if(layer==='pause'&&['KeyI','KeyM','KeyJ','KeyK','KeyO','Slash','KeyT'].includes(code)){
       action(code);return true;
     }
     if(document.activeElement.tagName==='INPUT')return false;

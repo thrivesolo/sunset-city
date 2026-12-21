@@ -64,6 +64,11 @@
   <button id="pauseBtn" aria-label="Pause and menu" title="Pause and menu (Esc)"><svg><use href="#pause"/></svg></button>
  </div>
  <div id="wanted" hidden><span id="stars"></span><b id="warning"></b><div><i></i></div></div>
+ <div id="skill" hidden>
+  <div><span></span><small></small></div>
+  <div><strong></strong><b></b></div>
+  <div class="timer"><i></i></div>
+ </div>
  <div id="stage" hidden>
   <div><span id="stageTitle"></span><b id="gateCount"></b></div>
   <div><strong id="splitTime"></strong><span id="delta"></span></div>
@@ -108,6 +113,7 @@
     <button id="resume" class="primary"><svg><use href="#play"/></svg>Resume<kbd>Esc</kbd></button>
     <button data-open="map"><svg><use href="#fold"/></svg>City map<kbd>M</kbd></button>
     <button data-open="runs"><svg><use href="#flag"/></svg>Time trials<kbd>J</kbd></button>
+    <button data-open="history"><svg><use href="#wheel"/></svg>Driver log<kbd>I</kbd></button>
     <button data-open="garage"><svg><use href="#car"/></svg>Garage<kbd>K</kbd></button>
     <button data-open="photo"><svg><use href="#camera"/></svg>Photo mode<kbd>O</kbd></button>
     <button data-open="settings"><svg><use href="#tune"/></svg>Settings</button>
@@ -151,6 +157,11 @@
    <div id="resultTime"></div><p id="resultText"></p>
    <div id="splits"></div>
    <div class="pair"><button id="retry" class="soft">Try again</button><button id="freeRoam" class="primary">Free roam</button></div>
+  </section>
+  <section data-screen="history" hidden>
+   <div id="totals"></div>
+   <p id="chainTip"></p>
+   <div class="pair"><button class="soft" id="routePlaza">Drift Plaza</button><button class="soft" id="routeField">Airfield</button></div>
   </section>
   <section data-screen="garage" hidden>
    <p id="garageTip"></p>
@@ -228,6 +239,7 @@
 <script src="effects.js"></script>
 <script src="runs.js"></script>
 <script src="cockpit.js"></script>
+<script src="freeroam.js"></script>
 <script src="game.js"></script>
 <script src="raster.js"></script>
 <script src="atlas.js"></script>

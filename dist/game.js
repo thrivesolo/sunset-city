@@ -9,7 +9,8 @@ const timeNames=['Morning','Midday','Golden hour','Blue hour','Night'];
 const timePresets=[7.29,12.15,17.61,18.537,22.16];
 const periodOf=hour=>hour<5.8||hour>=18.94?4:hour<10?0:hour<16?1:hour<18.17?2:3;
 const inBay=(x,z)=>x>-960&&x<310&&abs(z)<590;
-function game(city,sound,notify){
+function game(city,sound,notify,profile=driverHistory()){
+  const stunts=stuntMeter(profile,sound);
   const random=rng(987),{objects}=city,roster=[],crowd=[],pursuit=[],cache=new Map();
   const network=makeRoadNetwork(),navigation=createNavigation(network,city);
   const physics=createCollisionWorld(city),traffic=trafficSystem(network,roster,crowd,random);
@@ -18,7 +19,7 @@ function game(city,sound,notify){
     kind:'boat',x:o.x,z:o.z,y:o.y,yaw:PI-o.a,speed:0,steer:0,drift:0,body:o,home:[o.x,o.z,PI-o.a]
   }));
   const state={
-    boats,hour:timePresets[2],wet:.57,rain:0,weather:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,
+    profile,skill:stunts.meter,boats,hour:timePresets[2],wet:.57,rain:0,weather:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,
     mode:0,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
     looking:0,offset:0,tilt:0,started:false,shake:0,horn:0,odometer:0,reduceMotion:false,worldTime:0,
     analog:{throttle:0,brake:0,x:0,y:0},race:null,ride:null
@@ -136,6 +137,7 @@ function game(city,sound,notify){
       limit:x<-500?275:372,yaw:dir===1?PI:0,moving:true});
   }
   function bump(force,other,landed=false){
+    if(!landed&&!state.race)stunts.crash(force);
     if(impact>0||force<1.91)return;
     const p=player();
     impact=landed?.22:.36;
@@ -187,7 +189,7 @@ function game(city,sound,notify){
       shiftTime:0,vy:0,airborne:false,suspension:0,rpm:876});
   }
   function align(yaw){
-    prevTime=-1;glance=0;wake.clear();
+    prevTime=-1;glance=0;wake.clear();stunts.reset();
     state.mode=0;state.offset=0;state.tilt=0;state.looking=0;follow=yaw;
     state.shake=0;seatCooldown=.28;routeTimer=0;
   }
@@ -552,7 +554,12 @@ function game(city,sound,notify){
       moveCrowd(crowd,roster,p,city,physics,dt,state.elapsed,state.horn);
       police(dt);updateRoute(p,dt);
     }
-    state.odometer+=abs(p.speed)*dt;
+    const meters=abs(p.speed)*dt;
+    if(!state.race&&!state.ride){
+      profile[p.kind==='boat'?'sail':p.kind?'drive':'walk']+=meters;
+      stunts.step(p.kind&&p.kind!=='boat'?p:null,dt);
+    }
+    state.odometer+=meters;
     fx.step(dt,p,state,sound);wake.record(p,dt);
     const peek=state.vehicle?(+down('KeyE')-down('KeyQ'))*1.24:0;
     glance=state.reduceMotion?peek:approach(glance,peek,12.4,dt);
@@ -700,6 +707,7 @@ function game(city,sound,notify){
      if(dist(item,p)>195)continue;
      const c=pose(item,k);
      c.body.self=c===p;
+     c.shadow.alpha=c.airborne?clamp(.91-.211*(c.y-ground(c.x,c.z)),.095,.91):.91;
      c.body.vehicle[0]=c.braking?1:0;
      c.body.vehicle[1]=+(!!c.route||c===p||!!c.bar);
      c.body.vehicle[2]=0;

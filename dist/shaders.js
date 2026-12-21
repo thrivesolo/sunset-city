@@ -129,6 +129,8 @@ void main(){
     v.yz=rotate(motion.x)*v.yz;
     if(extra.z<0.)v.xz=rotate(motion.y)*v.xz;
     v+=extra.xyz;
+    float incline=sign(motion.z)*max(0.,abs(motion.z)-.028);
+    v.yz=rotate(incline)*(v.yz-vec2(.48,0.))+vec2(.48,0.);
   }else if(extra.w==5.||extra.w==6.){ // steering column and hands
     float hand=extra.w==6.?smoothstep(.151,.322,-v.z)*.71:1.;
     v.xy=rotate(-motion.y*hand)*(v.xy-extra.xy)+extra.xy;

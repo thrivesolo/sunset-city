@@ -85,7 +85,20 @@ kbd {font:650 11px/1.32 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter
 #toast {position:fixed;top:var(--top);bottom:auto;background:#101923ef;transform:translate(-50%,-8px);opacity:0;color:#f5f8fc;padding:12px 19px;border-radius:5px;white-space:normal;text-align:center;pointer-events:none;max-width:min(440px,78%);box-shadow:0 4px 14px #0002;z-index:12}
 #toast.inPhoto {top:calc(var(--top) + 72px)}
 #toast.show {transform:translateX(-50%);opacity:1}
-#wanted,#stage {position:absolute;left:var(--left);top:var(--top);background:linear-gradient(100deg,#0a111cee,#111924aa);border-radius:5px;padding:11px 15px 12px;min-width:205px}
+#skill,#wanted,#stage {position:absolute;left:var(--left);top:var(--top);background:linear-gradient(100deg,#0a111cee,#111924aa);border-radius:5px;padding:11px 15px 12px;min-width:205px}
+#skill {min-width:213px;pointer-events:none}
+#skill>div {display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+#skill span,#skill small {text-transform:uppercase;font-size:10px;font-weight:770;letter-spacing:.115em}
+#skill span {color:var(--hot)}
+#skill strong {font:italic 900 clamp(21px,3.1vh,32px)/1.36 Arial,sans-serif;letter-spacing:-.04em}
+#skill b {color:var(--hot);font-size:16px}
+#skill .timer {margin-top:3px;background:#ffffff26}
+#skill i {height:3px;width:100%;transform-origin:left;background:var(--hot)}
+#skill.best {--hot:var(--tide)}
+#totals>div {border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;padding:clamp(8px,1.7vh,17px) 0;font-size:14px;color:#d1dcdf}
+#totals b {color:var(--light);font-variant-numeric:tabular-nums}
+#totals>div:first-child b {color:var(--hot)}
+#chainTip {margin:20px 0;font-size:13px}
 #wanted b {display:block;font-size:13px;margin:3px 0 8px}
 #stars {display:flex;gap:5px}
 #stars i {height:8px;width:28px;transform:skewX(-23deg);background:#f1faf841}
@@ -284,8 +297,9 @@ p,#mapHint {font-weight:470;font-size:14px;color:var(--muted);line-height:1.47}
   #guide span {font-size:10.5px}
   #guide svg {width:21px;height:21px}
   #toast {font-size:11px}
-  #stage,#wanted {min-width:157px;padding:8px 10px}
+  #skill,#stage,#wanted {min-width:157px;padding:8px 10px}
   #stage strong {font-size:21px}
+  #skill span,#skill small {font-size:9px;letter-spacing:.06em}
   #stageTitle,#gateCount {font-size:9px}
   .panelHead {margin-bottom:13px}
   h1 {font-size:29px}
@@ -390,7 +404,7 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
 @media (orientation:portrait) and (max-width:700px){
   #hud.touch {--map:clamp(109px,31vw,145px)}
   #hud.touch #location {bottom:auto;top:calc(var(--top) + 44px);flex-direction:column-reverse}
-  #hud.touch.racing #location,#hud.touch #wanted:not([hidden])~#location {top:calc(var(--top) + 79px)}
+  #hud.touch #skill:not([hidden])~#location,#hud.touch.racing #location,#hud.touch #wanted:not([hidden])~#location {top:calc(var(--top) + 79px)}
   #hud.touch #speed {bottom:auto;top:calc(var(--top) + 44px)}
   #hud.touch.racing #speed {top:calc(var(--top) + 73px)}
   #hud.touch #guide {width:calc(var(--map) + 25px);padding:5px 9px}
