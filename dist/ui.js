@@ -43,13 +43,14 @@ function localDriver(){
 }
 
 function start(){
-  let canvas=$('view'),render,software=false;
+  let canvas=$('view'),render,software=false,graphicsLost=false;
   try{render=renderer(canvas)}
   catch(error){
     console.warn('Using simplified graphics.',error.message);
     const copy=canvas.cloneNode(false);canvas.replaceWith(copy);canvas=copy;
     render=softwareRenderer(canvas);software=true;
   }
+  const gpuContext=software?null:canvas.getContext('webgl2');
   let city=worldData(),audio=createSound();
   const driver=localDriver(),{options,records}=driver;
   let toastUntil=0;
@@ -130,7 +131,7 @@ function start(){
       }
     }
     audio.update({speed:abs(p.speed),throttle:c.gas,vehicle:s.vehicle?.kind||null,police:s.heat,
-      distanceToSea:shore,paused:!!layer||document.hidden||blurred,enabled:s.enabled,station:s.station,
+      distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
       weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
       time:s.elapsed,day:s.hour>6.25&&s.hour<18.75,cabin:!!s.camera.cockpit,reduceMotion:s.reduceMotion,
@@ -511,17 +512,32 @@ function start(){
   $('photoTime').onclick=()=>action('KeyL');$('photoWeather').onclick=()=>action('KeyG');
   $('exitPhoto').onclick=()=>show();
   $('savePhoto').onclick=()=>{
-    // WebGL is free to discard a displayed buffer. Draw and capture within
-    // this event so the PNG always contains the scene, without UI or grid.
-    renderFrame(0,true);
+    if(graphicsLost||!orbit||layer!=='photo')return;
+    // Render a fresh high-resolution frame. Keep the same field of view
+    // even on a small screen or when adaptive resolution has kicked in.
+    const w=canvas.width,h=canvas.height;
+    const ultra=options.quality===2;
+    const longSide=ultra?3840:2560;
+    const scale=software?1:max(1,min(longSide/max(w,h),sqrt(longSide*longSide*.5625/(w*h))));
+    const width=round(w*scale),height=round(h*scale);
     const filename='Sunset-Circuit-'+String(++shot).padStart(2,'0')+'.png';
-    canvas.toBlob(blob=>{
+    const save=blob=>{
+      $('savePhoto').disabled=false;
       if(!blob){notify('Unable to capture this frame');return}
       const url=URL.createObjectURL(blob),link=document.createElement('a');
       link.href=url;link.download=filename;link.click();
       setTimeout(()=>URL.revokeObjectURL(url),30000);
-      notify('Photo captured  ·  '+canvas.width+' × '+canvas.height);
-    },'image/png');
+      notify('Photo captured  ·  '+width+' × '+height);
+    };
+    try{
+      $('savePhoto').disabled=true;
+      if(scale>1){canvas.width=width;canvas.height=height}
+      renderFrame(0,true);
+      // toBlob snapshots synchronously. Restore the live display while
+      // the browser encodes, without baking guides or controls into the PNG.
+      canvas.toBlob(save,'image/png');
+    }catch(error){save(null)}
+    finally{if(scale>1){canvas.width=w;canvas.height=h;dirty=true}}
   };
 
   function action(code){
@@ -577,7 +593,7 @@ function start(){
     try{
       let elapsed=max(0,now-last)*.001,dt=min(.106,elapsed);
       last=now;
-      if(!document.hidden&&!blurred){
+      if(!document.hidden&&!blurred&&!graphicsLost&&!gpuContext?.isContextLost()){
         input.gamepad(dt);
         if(!layer){
           // Step by a constant amount regardless of the refresh rate. Never
@@ -600,10 +616,26 @@ function start(){
       }
       if(now>=toastUntil)$('toast').classList.remove('show');
       mixAudio();requestAnimationFrame(frame);
-    }catch(e){failure(e)}
+    }catch(e){
+      if(gpuContext?.isContextLost())requestAnimationFrame(frame);
+      else failure(e);
+    }
   }
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();show('pause');notify('Graphics paused')});
-  canvas.addEventListener('webglcontextrestored',()=>location.reload());
+  // The browser can reclaim a GPU context when switching apps. Keep the
+  // current trip, clock and simulation intact and rebuild GPU objects only.
+  canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault();graphicsLost=true;input.clear();
+    if(!layer)show('pause');
+    $('loading').querySelector('span').textContent='Restoring graphics';
+    $('loading').hidden=false;mixAudio();
+  });
+  canvas.addEventListener('webglcontextrestored',()=>{
+    try{
+      render=renderer(canvas);
+      graphicsLost=false;last=performance.now();accumulator=0;resize();
+      renderFrame(0);$('loading').hidden=true;notify('Graphics restored');
+    }catch(error){failure(error)}
+  });
   $('loading').hidden=true;$('hud').hidden=false;requestAnimationFrame(frame);
 }
 function failure(error){
