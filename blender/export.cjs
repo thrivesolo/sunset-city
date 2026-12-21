@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const vm = require('node:vm'), zlib = require('node:zlib');
 const read = file => fs.readFileSync(path.join(__dirname,'..','dist',file+'.js'),'utf8');
-const scripts = ['engine','roadster','cars','architecture','props','people','gardens','landmarks','streets','world','routes','handling','traffic','effects','runs','cockpit','game'].map(read);
+const scripts = ['engine','roadster','cars','architecture','props','people','gardens','landmarks','west','streets','world','routes','handling','traffic','effects','runs','cockpit','game'].map(read);
 const placements = vm.runInNewContext(read('placements')+'; globalThis.SC_PLACEMENTS || {}', {});
 const source = scripts.join('\n;\n') + `
 function tagged(fn, describe){
@@ -89,7 +89,7 @@ city.objects.forEach((o,i)=>{
   if(!info && o.y===.17 && o.r===8)info=['Props / Aircraft','Airplane',0];
   const [group,name,variant]=info||['Infrastructure',
     o.flat?(o.r>1000?'Terrain and coast':'Lane markings'):
-    o.r===83?'Bridge':o.r===46?'Pier':'City block',0];
+    o.r===85?'Bridge':o.r===46?'Pier':'City block',0];
   const base=transform(o), prior=placements[i];
   let meta={variant},pose=base;
   if(info){

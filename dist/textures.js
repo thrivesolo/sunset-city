@@ -60,6 +60,9 @@ function streetIrradiance(objects){
   }
   for(const o of objects){
     const {x,z,a,g}=o;
+    if(g.pools)for(let [u,v,r,...rgb] of g.pools){
+      stamp(x+cos(a)*u+sin(a)*v,z+cos(a)*v-sin(a)*u,r,rgb);
+    }
     if(g.lamp){
       const X=x+sin(a)*2.9,Z=z+cos(a)*2.9;
       stamp(X,Z,17,[123,93,59]);stamp(X,Z,8,[78,73,52]);

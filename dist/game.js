@@ -653,6 +653,7 @@ function game(city,sound,notify){
      b.body.self=b===active;b.body.x=t.x;b.body.z=t.z;b.body.y=t.y;b.body.a=PI-t.yaw;
    }
    out.push(...fx.stamps);
+   out.push(coastalFlight(getG('flight',g=>airTaxi(g,true)),renderTime(k)));
    if(state.camera.rail){
      const {x,y,z,a}=state.camera.rail;
      const rail=baseObject(getG('rail',wheelRail),x,z,a,y,3.1,12);

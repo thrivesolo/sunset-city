@@ -136,6 +136,8 @@ void main(){
     float a=.016+motion.x*.693*(1.-cos(time*5.09));
     vec2 q=rotate(a)*(v.xy-extra.xy);
     v=extra.xyz+vec3(q.x,.78*q.y,.625*q.y+(v.z-extra.z));
+  }else if(extra.w==11.){
+    v.xz=rotate(time*1.93)*(v.xz-extra.xz)+extra.xz;
   }else if(extra.w==9.){
     float reach=smoothstep(.03,.226,-v.z);
     v.xy=rotate(-motion.y*reach)*(v.xy-extra.xy)+extra.xy;
@@ -149,6 +151,7 @@ void main(){
   }else if(extra.w==3.){ // cabin pivot
     v.xy+=rotate(time*.081)*extra.xy-extra.xy;
   }else{
+    if(extra.w==10.)v.xy=rotate(time*38.)*(v.xy-extra.xy)+extra.xy;
     v.y-=.48;
     v.yz=rotate(motion.z)*v.yz;
     v.xy=rotate(motion.w)*v.xy;

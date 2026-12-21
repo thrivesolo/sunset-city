@@ -243,6 +243,7 @@ function dressCity(objects,place,geo,bounds){
     }
     if(o.g.front){
       const {w,d,style}=o.g.front;
+      if(style==='hangar'||style==='depot')continue;
       const s=sin(o.a),c=cos(o.a),z=d*.5+2.17;
       for(let side of [-1,1]){
         const x=side*(w*.353);
@@ -305,6 +306,7 @@ function dressCity(objects,place,geo,bounds){
   pierDetails(stand,geo,metal,props);
   parkDetails(stand,geo,props,bench,metal);
   landscape(stand,geo,props,bounds);
+  maritimeDistrict(stand,geo,props);
   return props;
 }
 

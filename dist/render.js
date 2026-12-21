@@ -80,7 +80,9 @@ function renderer(canvas){
      const isPlate=text==='SUNDOWN'||text.startsWith('CB ');
      b.fillStyle=fg.replace(/^[!+]/,'');
      b.font=isPlate?'900 40px Arial, sans-serif':text.length<7?'bold 46px Georgia, serif':'bold 42px Arial, sans-serif';
-     if(style==='blade'){
+     if(style==='road'){
+       b.font='bold 43px Arial, sans-serif';b.fillText(text,x+128,y+33,239);
+     }else if(style==='blade'){
        b.save();
        b.translate(x+256,y);b.rotate(PI/2);
        b.strokeStyle=fg;b.lineWidth=2;b.strokeRect(3,3,58,250);

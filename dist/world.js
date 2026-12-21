@@ -57,21 +57,13 @@ function worldData(){
  let towers=['MARINA','SOLIS','AZURE','WAVE','LUMEN','APEX','NORTHERN','SAPPHIRE','TIDE','PORT','TEMPO','ATLAS'];
  function lot(x,z,a,style,w,d,h,title,variant){
    let s=variant??++seed, name=title||(style==='hotel'?names:style==='shop'?shops:towers)[s%11];
+   if(style==='shop'&&x<-576&&z<-100){
+     style='depot';name=['BAY CARGO','TRANSIT','COLD STORAGE','BONDED','FREIGHT'][s%5];
+   }
    let g=geo(building,style,w,d,h,s,name);
    place(g,x,z,a,.14,hypot(w,d)*.5+2,style==='tower'?480:310);
    let W=abs(sin(a))>.5?d:w,D=W===w?d:w;
    obstacle(x,z,W+.34,D+.34,h);mapFootprints.push([x,z,W,D])
- }
- function ramp(g,x,z){
-   let w=3.4,d=5;
-   g.quad([x-w,.14,z+d],[x+w,.14,z+d],[x+w,2.12,z-d],[x-w,2.12,z-d],'#3a3e54');
-   for(let s of [-1,1]){
-    g.tri([x+w*s,.14,z+d],[x+w*s,2.12,z-d],[x+w*s,.14,z-d],'#e95b40');
-    for(let b=0;b<3;b++){
-      let k=z+2-b*2.1,h=.175+(z+5-k)*.198;
-      g.quad([x,h+.22,k-1.1],[x+2.5*s,h,k],[x+2.5*s,h-.11,k+.55],[x,h+.11,k-.55],'!#ffb130');
-    }
-   }
  }
  function block(x,z){
    const g=new Geometry(),island=x<-500,park=(x===-144&&z===144)||(x===-240&&z===-48)||(x===-720&&z===-48);
@@ -93,17 +85,15 @@ function worldData(){
    }else if(plaza||apron){
      g.plane(0,0,73,73,.15,'@#686472');
      for(let i of [-1,1])for(let j=0;j<6;j++)g.plane(i*30,j*10-25,.18,5,.162,'#fff2c9');
-     if(plaza){ramp(g,0,10);ramps.push({x,z:z+10});ramp(g,-18,-14);ramps.push({x:x-18,z:z-14})}
-     if(apron&&x===-720)for(let j of [-1,1])lot(x+8,z+j*18,PI/2,'shop',29,36,9,j===1?'HANGAR':'AIR TAXI');
+     if(plaza){launchRamp(g,0,10);ramps.push({x,z:z+10});launchRamp(g,-18,-14);ramps.push({x:x-18,z:z-14})}
+     if(plaza&&!apron)driftPad(g);
+     if(apron&&x===-720)for(let j of [-1,1])lot(x+8,z+j*18,PI/2,'hangar',29,36,9,
+       z===144?(j===1?'TOWER':'AIR TAXI'):(j===1?'HANGAR 04':'HANGAR 03'));
      if(apron&&x===-624){
-       for(let j=-3;j<=3;j++)g.plane(18,10*j,1,5,.17,'#ffe6c4');
-       for(let j of [-1,1])g.plane(18+10*j,0,.24,72,.17,'#fff2ca');
+       runway(g,z===240);
        // Parked prop plane
        if(z===144){
-         let plane=new Geometry();plane.ball(0,1.42,0,.88,.94,5.5,'#fff3dc',14,14);plane.ball(0,1.82,-1.48,.84,.84,2,'+#134562',12,8);
-         plane.box(0,1.58,.35,14,.21,1.94,'#fff9f0');plane.box(0,1.65,4.6,4,.15,1.2,'#ff4935');
-         plane.tri([0,1.6,3.4],[0,3.9,5.1],[0,1.4,5.1],'#fa523f');
-         for(let s of [-1,1]){plane.box(6.6*s,1.591,.35,.72,.224,1.96,'#ef4d43');plane.rod([s*.8,.32,.4],[s*1.1,.32,.4],.32,.32,'#231f35',12);plane.rod([s*.94,.32,.4],[s*.34,1.5,.4],.077,.077,'#4b5364')}
+         const plane=geo(airTaxi);
          place(plane,x+18,z-.4,0,.17,8);obstacle(x+18,z,12,6)
        }
      }
@@ -162,16 +152,7 @@ function worldData(){
  }
  for(let z of bridges){
    stripes(-480,z,PI/2,174);
-   let g=new Geometry();
-   for(let s of [-1,1]){
-    g.box(0,.25,s*9.4,152,.55,.55,'#92a5b5');g.box(0,1.06,9.4*s,152,.14,.16,'#d1d6dd');
-    for(let j=-73;j<=74;j+=4)g.box(j,.8,s*9.4,.085,.62,.1,'#344969');
-    for(let j of [-1,1]){
-     g.box(36*j,12,s*9.4,2.4,25,1.35,'#e6b899');
-     for(let t=0;t<10;t++)g.rod([36*j,24,s*9.4],[j*(4+t*7),.6,s*9.4],.073,.073,'#ffeccb',5)
-    }
-   }
-   place(g,-480,z,0,0,83)
+   place(geo(bayBridge,z),-480,z,0,0,85);
  }
  function berth(...args){let hull=place(...args);boats.push(hull);return hull}
  for(let k=0;k<16;k++)berth(geo(yacht,k),-420-random()*98,-296+k*39+(k%2)*12+(k===7?-11:k===8?6:0),random()*TAU,-.43,9,260);

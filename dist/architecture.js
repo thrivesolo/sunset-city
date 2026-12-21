@@ -1,5 +1,6 @@
 /* Facades are in metres, in a building-local frame. The entrance faces +Z. */
 function building(g, style, w, d, h, seed = 0, name = 'BAY') {
+  if(style==='hangar'||style==='depot')return depot(g,style,w,d,h,seed,name);
   let state = Math.imul(Math.trunc(seed * 1009) ^ 0x685c335d, 0x4b33d3d);
   const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
   const pick = values => values[Math.floor(random() * values.length)];
