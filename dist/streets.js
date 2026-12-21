@@ -310,4 +310,3 @@ function dressCity(objects,place,geo,bounds){
   const guests=seaside(objects,place,geo,stand,props);
   return {furniture:props,guests};
 }
-

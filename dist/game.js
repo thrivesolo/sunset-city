@@ -143,12 +143,14 @@ function game(city,sound,notify,profile=driverHistory()){
     let x=i<31?i%2?-12.87:14.39:roadsX[floor(random()*8)]+(random()>.5?-12.96:12.92);
     let z=(random()-.5)*(x<-500?510:714);
     if(i===0)z=47;if(i===1)z=54;
-    for(let j=0;j<18&&!physics.clear(x,z,.39);j++)z+=.83;
+    const open=()=>physics.clear(x,z,.39)&&!crowd.some(w=>abs(w.x-x)<.75&&abs(w.z-z)<.923);
+    for(let j=0;j<18&&!open();j++)z+=.941;
     if(!physics.clear(x,z,.31))continue;
     const dir=i%3?1:-1;
     crowd.push({x,z,base:x,seed:1+i%16,motion:random()*TAU,dir,pace:.91+random()*.72,
       limit:x<-500?275:372,yaw:dir===1?PI:0,moving:true});
   }
+  const walkers=pedestrianSystem(crowd,roster,physics);
   function bump(force,other,landed=false){
     if(!landed&&!state.race){stunts.crash(force);dispatch.impact(force)}
     if(impact>0||force<1.91)return;
@@ -582,7 +584,7 @@ function game(city,sound,notify,profile=driverHistory()){
       Object.assign(b.body,{x:b.x,z:b.z,a:PI-b.yaw,y:b.y});
     }
     if(!state.race){
-      moveCrowd(crowd,roster,p,city,physics,dt,state.elapsed,state.horn);
+      walkers(p,dt,state.elapsed,state.horn);
       police(dt);dispatch.step(p,dt);updateRoute(p,dt);
     }
     const meters=abs(p.speed)*dt;

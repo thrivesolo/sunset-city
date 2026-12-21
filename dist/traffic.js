@@ -1,6 +1,10 @@
 'use strict';
 // Traffic travels on directed lanes. Each junction is traversed with a quadratic
 // curve tangent to both lanes, rather than a snap rotation at a corner.
+function crossesWalk(route,column,junction,side){
+  return route.b.x===column&&route.b.z===junction&&
+    (Math.sign(route.a.x-column)===side||Math.sign(route.c.x-column)===side);
+}
 function trafficSystem(network,roster,crowd,random){
   const lane=2.13,corner=9.45,locks=new Map();
   function laneInfo(a,b){
@@ -56,8 +60,15 @@ function trafficSystem(network,roster,crowd,random){
   }
   function reserve(c){
     let r=c.route,other=locks.get(r.b);
+    if(other?.has(c)&&(r.inlet.l-r.along<15.71||c.speed>1.47))return true;
+    // Hold at the entry line, including when the occupied crosswalk is
+    // around the bend at the far end of this car's turn.
+    // The outer edge of the second driving lane is 4.4 m from centre.
+    // Once the pedestrian is past it, a stopped car can start moving.
+    for(let w of crowd){
+      if(w.crossing&&(w.z-w.junction)*w.dir<4.4&&crossesWalk(r,w.column,w.junction,w.side))return false;
+    }
     if(!other)locks.set(r.b,other=new Set());
-    if(other.has(c))return true;
     for(let car of other){
       const route=car.route;
       if(!route)continue;
@@ -73,10 +84,13 @@ function trafficSystem(network,roster,crowd,random){
     let limit=route.v;
     let gap=Infinity;
     const left=route.inlet.l-route.along,stopLine=left-15.82;
+    // The front bumper extends 2.302 m from the origin. Measure the
+    // crossing at the painted line, with 27 cm of stopping clearance.
+    const atLine=13.25+2.302;
     if(left<34&&route.turn)limit=min(limit,7.56+max(0,left-15)*.4);
     if(left>corner&&left<38){
       const phase=route.signal?signalState(route.signal,t):2;
-      if(stopLine>=-.17&&phase!==2&&!(phase===1&&stopLine<c.speed*.61)){
+      if(left>=atLine&&phase!==2&&!(phase===1&&c.speed>.94&&stopLine<c.speed*.61)){
         gap=max(0,stopLine);
       }else if(stopLine<6.6&&!reserve(c)){
         gap=max(0,stopLine);
@@ -84,6 +98,11 @@ function trafficSystem(network,roster,crowd,random){
     }
     const avoid=other=>{
       if(other===c||abs(other.z-c.z)>29||abs(other.x-c.x)>29)return;
+      const following=other.route;
+      if(following?.a===route.a&&following.b===route.b&&following.along>route.along){
+        const g=following.along-route.along;
+        if(g<8.82)gap=min(gap,max(0,g-6.24));
+      }
       const x=other.x-c.x,z=other.z-c.z,long=x*dx+z*dz;
       if(long<=0||long>27)return;
       const side=abs(x*dz-z*dx);
@@ -98,7 +117,13 @@ function trafficSystem(network,roster,crowd,random){
     for(const car of police)avoid(car);
     function pedestrian(w){
       const x=w.x-c.x,z=w.z-c.z,long=x*dx+z*dz;
-      if(long>0&&long<17&&abs(x*dz-z*dx)<1.74)gap=min(gap,max(0,long-3.85));
+      if(long<=0||long>=19.6)return;
+      const side=x*dz-z*dx;
+      // Anticipate people who are about to enter this lane. Testing only
+      // their present position lets vehicles edge onto the crosswalk.
+      const future=side-(w.crossing?w.dir*dx*6.6:0);
+      if(min(side,future)<2.05&&max(side,future)>-2.05)
+        gap=min(gap,max(0,long-3.85));
     }
     if(ped)pedestrian(ped);
     for(const w of crowd)if(w.crossing&&abs(w.x-c.x)<18&&abs(w.z-c.z)<18)pedestrian(w);
@@ -128,55 +153,97 @@ function trafficSystem(network,roster,crowd,random){
 
 // Walkers keep to the sidewalk or the marked crossing and step aside for a
 // fast vehicle. Their path is independent of the player's viewing direction.
-function moveCrowd(crowd,roster,player,city,collision,dt,time,horn){
-  for(let w of crowd){
-    const d=range2D(w,player);
-    w.wait=max(0,(w.wait||0)-dt);
-    const junction=round(w.z/N)*N;
+function pedestrianSystem(crowd,roster,collision){
+  // Group neighbors by pavement, once. Opposite flows keep to their right.
+  const paths=crowd.map(w=>{
     const column=roadsX.reduce((a,b)=>abs(b-w.base)<abs(a-w.base)?b:a);
-    const signal=signalAt(column,junction);
-    const offset=(junction-w.z)*w.dir;
-    const inStreet=abs(offset)<9.72;
-    const alongside=abs(w.base-column)<16.4;
-    let stop=false;
-    if(alongside&&offset>=9.72&&offset<10.94){
-      if(signal&&signalState({x:column,z:junction,axis:'z'},time)!==2)stop=true;
-      for(const c of roster){
-        if(abs(c.z-junction)<8.86&&abs(c.x-w.x)<10&&abs(c.speed)>1.47){stop=true;break}
+    const peers=crowd.filter(q=>q!==w&&abs(q.base-w.base)<4);
+    w.side=Math.sign(w.base-column);w.column=column;
+    return {w,column,peers,side:w.side};
+  });
+  return function moveCrowd(player,dt,time,horn){
+    for(let {w,column,peers,side} of paths){
+      const d=range2D(w,player);
+      w.wait=max(0,(w.wait||0)-dt);
+      const junction=round(w.z/N)*N;
+      const signal=signalAt(column,junction);
+      const offset=(junction-w.z)*w.dir;
+      const inStreet=abs(offset)<9.72;
+      // On the outside of the island and along the sand there is no cross
+      // street. Keep walking past these junctions and the gaps between bridges.
+      const across=column+side*12;
+      const crossing=abs(junction)<w.limit&&across<0&&across>-768&&(across<-576||across>-384||bridges.includes(junction));
+      let stop=false;
+      const atCurb=crossing&&offset>=9.72&&offset<10.94;
+      if(atCurb&&!w.crossing){
+        // Finish crossing before the perpendicular green. Never begin a
+        // full street crossing on the last seconds of a walk phase.
+        if(signal){
+          const lamp={x:column,z:junction,axis:'z'};
+          if(signalState(lamp,time)!==2||signalState(lamp,time+5.11)!==2)stop=true;
+        }
+        for(const c of roster){
+          const r=c.route;
+          if(r&&crossesWalk(r,column,junction,side)){
+            const approach=r.inlet.l-r.along;
+            if(approach<15.71||approach<22.55&&c.speed>1.47){stop=true;break}
+          }
+          if(abs(c.z-junction)<8.86&&abs(c.x-w.x)<(abs(c.speed)>1.47?10:2.89)){stop=true;break}
+        }
+      }
+      const nearCar=player.kind&&d<5.07,urgent=player.kind&&(horn>0&&d<13.74||nearCar&&abs(player.speed)>4.83);
+      const pace=urgent?3.84:crossing&&inStreet?max(1.84,w.pace):w.pace;
+      // Aim through the crosswalk itself. Staying on the sidewalk's center
+      // line would take a pedestrian right through a waiting car's front bumper.
+      const scale=crossing?clamp((20-abs(offset))/8.45):0;
+      const lane=mix(w.base,column+side*11.24,scale)-w.dir*.416;
+      let vz=stop?0:w.dir*pace;
+      let vx=clamp((lane-w.x)*2.13,-1.58,1.58);
+      for(let other of peers){
+        const along=(other.z-w.z)*w.dir;
+        if(along<-.52||along>3.126)continue;
+        const separation=abs(other.x-w.x);
+        if(w.dir===other.dir){
+          if(along>0&&separation<.68)
+            vz=w.dir*min(abs(vz),max(0,(along-.791)*2.55));
+        }else if(along<1.89&&separation<.641){
+          // Separate head-on paths before trying to pass, including at a kerb.
+          const pass=(w.x-other.x)*w.dir>.084?1:-1;
+          vx+=pass*w.dir*(.684-separation)*3.08;
+          if(along>.0&&along<.69&&separation<.469)vz=0;
+        }
+      }
+      if(nearCar||urgent)vx=Math.sign(w.x-player.x||1)*(urgent?3.89:1.68);
+      if(!stop&&!collision.clear(w.x+vx*dt,w.z+w.dir*.658,.29,.12)){
+        // Keep the same side until fully past a planter or bench.
+        if(!w.avoid){
+          w.avoid=collision.clear(w.x-.68,w.z+w.dir*.57,.276,.12)?-1:1;
+        }
+        vx=w.avoid*pace;vz=0;
+        if(!collision.clear(w.x+vx*dt,w.z,.294,.12)){
+          w.dir*=-1;w.avoid=0;
+        }
+      }else if(w.avoid){
+        vx=0;
+        if(collision.clear(w.x-w.avoid*.65,w.z,.29,.12))w.avoid=0;
+      }
+      if(w.wait>0)vz=vx=0;
+      if(d<18&&!player.kind&&d<.97)vx=Math.sign(w.x-player.x||1)*1.7;
+      if(abs(w.z+vz*dt)>w.limit){w.dir=-Math.sign(w.z);vz=0}
+      else if(collision.clear(w.x+vx*dt,w.z+vz*dt,.26,.12)){
+        w.x+=vx*dt;w.z+=vz*dt;
+      }else if(abs(w.x-w.base)>2.1){
+        w.dir=-w.dir;w.avoid=0;
+      }
+      // Reserve the walk from the first step off the curb. A turning car
+      // may have the same green, but must let this person finish first.
+      w.junction=junction;
+      w.crossing=crossing&&(inStreet||atCurb&&!stop&&(w.crossing||abs(vz)>.09));
+      w.moving=abs(vx)+abs(vz)>.053;
+      if(w.moving){
+        w.motion+=dt*hypot(vx,vz)*4.13;
+        w.yaw=smoothTurn(w.yaw??(w.dir>0?PI:0),atan2(vx,-vz),8,dt);
       }
     }
-    const nearCar=player.kind&&d<5.07,urgent=player.kind&&(horn>0&&d<13.74||nearCar&&abs(player.speed)>4.83);
-    const pace=urgent?3.84:inStreet?max(1.65,w.pace):w.pace;
-    let vz=stop?0:w.dir*pace;
-    let vx=clamp((w.base-w.x)*1.54,-1.45,1.45);
-    if(nearCar||urgent)vx=Math.sign(w.x-player.x||1)*(urgent?3.89:1.68);
-    if(!stop&&!collision.clear(w.x+vx*dt,w.z+w.dir*.658,.29,.12)){
-      // Keep the same side until fully past a planter or bench.
-      if(!w.avoid){
-        w.avoid=collision.clear(w.x-.68,w.z+w.dir*.57,.276,.12)?-1:1;
-      }
-      vx=w.avoid*pace;vz=0;
-      if(!collision.clear(w.x+vx*dt,w.z,.294,.12)){
-        w.dir*=-1;w.avoid=0;
-      }
-    }else if(w.avoid){
-      vx=0;
-      if(collision.clear(w.x-w.avoid*.65,w.z,.29,.12))w.avoid=0;
-    }
-    if(w.wait>0)vz=vx=0;
-    if(d<18&&!player.kind&&d<.97)vx=Math.sign(w.x-player.x||1)*1.7;
-    if(abs(w.z+vz*dt)>w.limit)w.dir=-Math.sign(w.z);
-    else if(collision.clear(w.x+vx*dt,w.z+vz*dt,.26,.12)){
-      w.x+=vx*dt;w.z+=vz*dt;
-    }else if(abs(w.x-w.base)>2.1){
-      w.dir=-w.dir;w.avoid=0;
-    }
-    w.crossing=inStreet&&alongside;
-    w.moving=!!(vx||vz);
-    if(w.moving){
-      w.motion+=dt*hypot(vx,vz)*4.13;
-      w.yaw=smoothTurn(w.yaw??(w.dir>0?PI:0),atan2(vx,-vz),8,dt);
-    }
-  }
+  };
 }
-

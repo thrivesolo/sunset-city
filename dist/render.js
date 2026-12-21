@@ -497,4 +497,3 @@ function renderer(canvas){
  }
  return render;
 }
-

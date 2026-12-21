@@ -200,4 +200,3 @@ function driveVehicle(c,control,dt,context){
   c.roll=approach(c.roll||0,clamp((c.yawRate||0)*c.speed*.00175,-.064,.064)*(c.kind==='suv'?1.47:1),7.78,dt);
   c.miles=(c.miles||0)+abs(c.speed)*dt/1609.344;
 }
-
