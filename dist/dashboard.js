@@ -87,6 +87,7 @@ function createDashboard(sim,atlas,options){
   const lights=$('startLights'),stage=$('stage'),hints=$('hints');
   const titles=lights.querySelector('b'),subhead=lights.querySelector('small');
   const warning=$('wanted'),bars=warning.querySelector('div i'),gauge=stage.querySelector('i');
+  const tripCard=$('trip'),comfort=tripCard.querySelector('em');
   const skill=$('skill'),skillTitle=skill.querySelector('span'),skillUnits=skill.querySelector('small');
   const skillPoints=skill.querySelector('strong'),bonus=skill.querySelector('b'),timer=skill.querySelector('i');
   const alertDots=Array.from({length:5},()=>$('stars').appendChild(document.createElement('i')));
@@ -142,9 +143,35 @@ function createDashboard(sim,atlas,options){
       delta.className=displayDelta&&r.delta>0?'positive':'negative';
     }else lights.hidden=true;
     stage.hidden=!r;exit.hidden=!!r;
+    const ticket=s.trip,receipt=s.receipt;
+    tripCard.hidden=!!r||!!s.heat||!ticket&&!receipt;
+    root.classList.toggle('onTrip',!tripCard.hidden);
+    if(!tripCard.hidden){
+      if(ticket){
+        const pickup=ticket.stage==='pickup',drive=ticket.stage==='driving';
+        const stage=pickup?'Pickup':drive?'Drop-off':ticket.stage==='boarding'?'Boarding':'Arriving';
+        uiText($('tripPhase'),stage+'  /  '+ticket.rider);
+        uiText($('tripPay'),'$'+ticket.fare);
+        uiText($('tripName'),s.waypoint?.name||'Bay Rides');
+        const park=touch?'Slide':pad?'A':'Space';
+        const left=Math.ceil(ticket.targetTime-ticket.rideTime);
+        const msg=sim.dispatch.transferring()?'Please wait':ticket.inZone?'Hold '+park+' to stop':ticket.nearby?
+          'Stop in the ring':pickup?'Follow the green line':ticket.delay>0?ticket.caution:
+          (left>0?left+'s':'')+(left>0?'  ·  ':'')+round(ticket.comfort*100)+'% comfort';
+        uiText($('tripHint'),msg);
+        comfort.style.transform='scaleX('+clamp(ticket.pending>0?ticket.pending/.316:ticket.comfort)+')';
+      }else{
+        uiText($('tripPhase'),'Trip complete');
+        uiText($('tripPay'),'+ $'+receipt.total);
+        uiText($('tripName'),receipt.rider+'  ·  '+round(receipt.rating*100)+'%');
+        uiText($('tripHint'),'$'+receipt.base+' fare  ·  $'+receipt.tip+' tip');
+        comfort.style.transform='scaleX('+clamp(receipt.ttl/5)+')';
+      }
+    }
     const f=s.skill;
-    skill.hidden=!!r||!!s.heat||!f.show||!!reduced;
-    $('wordmark').hidden=!!r||!!s.heat||!skill.hidden;
+    skill.hidden=!tripCard.hidden||!!r||!!s.heat||!f.show||!!reduced;
+    root.classList.toggle('scoring',!skill.hidden||!!s.heat);
+    $('wordmark').hidden=!!r||!!s.heat||!skill.hidden||!tripCard.hidden;
     if(!skill.hidden){
       uiText(skillTitle,f.label);
       uiText(skillUnits,f.meters>0?precisionDistance(f.meters,options.metric):'');
@@ -169,11 +196,14 @@ function createDashboard(sim,atlas,options){
     uiText($('district'),district);uiText($('street'),road);
     uiText($('heading'),direction(car?p.yaw:s.camera.yaw));
     const guide=$('guide'),route=s.route;
+    guide.classList.toggle('trip',!!ticket);
     guide.hidden=!route;$('distance').hidden=!route;
     if(route){
       const turn=route.turn;
-      const braking=!!r&&(turn==='left'||turn==='right')&&p.speed>14&&
+      const corner=(!!r||!!ticket)&&(turn==='left'||turn==='right')&&p.speed>14&&
         route.distance<16+max(0,(p.speed*p.speed-146)/39);
+      const slowDown=ticket&&turn==='finish'&&p.speed>3&&route.distance<p.speed*p.speed/36.4+p.speed*.39+1;
+      const braking=corner||slowDown;
       guide.classList.toggle('braking',braking);
       uiIcon(guide,turn==='finish'?r?'flag':'pin':turn);
       uiText($('turnDistance'),braking?'Brake · '+distance(route.distance):turn==='uturn'?'U-turn':distance(route.distance));

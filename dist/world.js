@@ -12,6 +12,7 @@ const poi=[
 ];
 function zone(x,z){
  if(!land(x,z))return x>-400?'Coral Sea':'Azure Bay';
+ if(abs(x+48)<39&&abs(z-240)<39)return 'Drift Plaza';
  if(x<-541)return z>60?'Azure Airfield':'Port Azure';
  if(x<-412)return 'Bay Crossing';
  if(x>22)return abs(z+76)<22?'Sundial Pier':'Coral Beach';
@@ -23,6 +24,7 @@ function zone(x,z){
  return 'Lagoon Park'
 }
 function street(x,z){
+ if(abs(x+48)<39&&abs(z-240)<39)return 'South Palms';
  if(!land(x,z))return x>10?'East Coast':'Open Water';
  const i=roadsX.reduce((a,b)=>abs(b-x)<abs(a-x)?b:a);
  if(abs(z+76)<9&&x>20)return 'Sundial Pier';

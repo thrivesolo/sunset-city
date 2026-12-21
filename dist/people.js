@@ -1,6 +1,7 @@
 // All poses share the same skeleton. The phase advances one turn per full stride.
 function person(g, seed, phase = 0, pace = 0, action = 'walk') {
-  const seated=action==='drive',swimming=action==='swim',jump=action==='jump',idle=action==='idle';
+  const passenger=action==='passenger',wave=action==='wave';
+  const seated=action==='drive'||passenger,swimming=action==='swim',jump=action==='jump',idle=action==='idle';
   const hero = seed === 0;
   let state = (seed + 127) >>> 0;
   const pick = a => {
@@ -181,8 +182,8 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
   for(const s of [-1,1]) {
     const p = swing*s;
     const stroke=phase+(s===1?Math.PI:0);
-    const a = seated?-.683:swimming?stroke:p*(.47+.29*run) - .028 + .27*run+(jump?s*.83-.31:idle?.042*Math.sin(phase+s):0);
-    const b = seated?-1.94:swimming?stroke-.72:a-.17-.299*walk-.83*run-(jump?.721:0);
+    const a = wave&&s>0?-2.462:passenger?-.177:seated?-.683:swimming?stroke:p*(.47+.29*run) - .028 + .27*run+(jump?s*.83-.31:idle?.042*Math.sin(phase+s):0);
+    const b = wave&&s>0?-3.064+.396*sin(phase*2):passenger?-1.073:seated?-1.94:swimming?stroke-.72:a-.17-.299*walk-.83*run-(jump?.721:0);
     const shoulder = body(.221*s,1.445,-.002);
     const elbow = [shoulder[0]+(seated?-.03:jump?.221:swimming?.162:.063)*s*sx,shoulder[1]-.319*sy*Math.cos(a),shoulder[2]+.319*Math.sin(a)];
     const wrist = [elbow[0]-(seated?.024:.012)*s*sx,elbow[1]-.255*sy*Math.cos(b),elbow[2]+.255*Math.sin(b)];
@@ -213,7 +214,7 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
       }
     }
   }
-  if(seated)(g.parts??=[]).push([armsBegin,g.n/9,9,-.401,.827,-.22]);
+  if(seated&&!passenger)(g.parts??=[]).push([armsBegin,g.n/9,9,-.401,.827,-.22]);
   tube(body(0,1.509,-.007),body(0,1.653,-.013),.08,.064,skin);
   const chin = ring(1.577,.064,.075,-.044), cheek = ring(1.683,.096,.108,-.024);
   const temple = ring(1.785,.096,.109,-.02);
@@ -274,7 +275,7 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
   }
   if(seated){
     for(let i=0;i<g.n;i+=9){
-      g.raw[i]-=.401;g.raw[i+1]=g.raw[i+1]/sy-.499;g.raw[i+2]+=.226;
+      g.raw[i]+=passenger?.401:-.401;g.raw[i+1]=g.raw[i+1]/sy-.499;g.raw[i+2]+=.226;
     }
   }
   if(swimming){

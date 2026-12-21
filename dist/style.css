@@ -85,7 +85,26 @@ kbd {font:650 11px/1.32 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter
 #toast {position:fixed;top:var(--top);bottom:auto;background:#101923ef;transform:translate(-50%,-8px);opacity:0;color:#f5f8fc;padding:12px 19px;border-radius:5px;white-space:normal;text-align:center;pointer-events:none;max-width:min(440px,78%);box-shadow:0 4px 14px #0002;z-index:12}
 #toast.inPhoto {top:calc(var(--top) + 72px)}
 #toast.show {transform:translateX(-50%);opacity:1}
-#skill,#wanted,#stage {position:absolute;left:var(--left);top:var(--top);background:linear-gradient(100deg,#0a111cee,#111924aa);border-radius:5px;padding:11px 15px 12px;min-width:205px}
+#trip,#skill,#wanted,#stage {position:absolute;left:var(--left);top:var(--top);background:linear-gradient(100deg,#0a111cee,#111924aa);border-radius:5px;padding:11px 15px 12px;min-width:205px}
+#trip {display:block;text-align:left;color:var(--light);pointer-events:auto;width:clamp(220px,17vw,278px)}
+#trip>span {display:flex;justify-content:space-between;align-items:baseline;gap:9px;color:var(--tide);font-size:10px;text-transform:uppercase;letter-spacing:.1em}
+#trip>strong {display:block;font-size:clamp(18px,1.5vw,27px);letter-spacing:-.04em;margin:3px 0}
+#trip>small {display:block;color:#dbe2e4;font-size:12px}
+#trip i {display:block;height:2px;background:#fff3;margin-top:8px}
+#trip em {display:block;height:100%;background:var(--tide);transform-origin:left}
+#guide.trip:not(.braking) {--hot:var(--tide)}
+#hud.onTrip #hints {display:none}
+#ridesTotal {display:flex;align-items:center;gap:10px;font-size:14px}
+#ridesTotal b {margin-left:auto;font-size:20px;color:var(--tide)}
+#ridesHint,#ratingsTip {margin:17px 0;font-size:13px}
+#fares {display:grid;gap:7px}
+#fares button {background:#d2f6ff12;padding:17px 15px;gap:10px;border:1px solid #ffffff14;border-radius:5px}
+#fares button:focus-visible {outline-color:var(--tide)}
+#fares span {flex:1;text-align:left}
+#fares b {display:block;font-size:17px;letter-spacing:-.02em}
+#fares small {display:block;font-size:12px;color:#bed1dc;margin-top:5px}
+#fares strong {font-size:21px;font-weight:740;color:var(--tide)}
+#fares svg {width:16px}
 #skill {min-width:213px;pointer-events:none}
 #skill>div {display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 #skill span,#skill small {text-transform:uppercase;font-size:10px;font-weight:770;letter-spacing:.115em}
@@ -297,6 +316,11 @@ p,#mapHint {font-weight:470;font-size:14px;color:var(--muted);line-height:1.47}
   #guide span {font-size:10.5px}
   #guide svg {width:21px;height:21px}
   #toast {font-size:11px}
+  #trip {padding:8px 10px;min-width:0;width:174px}
+  #trip>span {font-size:9px;letter-spacing:.04em}
+  #trip>strong {font-size:16px}
+  #trip>small {font-size:11px}
+  #trip i {margin-top:5px}
   #skill,#stage,#wanted {min-width:157px;padding:8px 10px}
   #stage strong {font-size:21px}
   #skill span,#skill small {font-size:9px;letter-spacing:.06em}
@@ -349,7 +373,7 @@ p,#mapHint {font-weight:470;font-size:14px;color:var(--muted);line-height:1.47}
   #hud.touch #location {bottom:calc(var(--bottom) + 166px)}
   #hud.touch #speed {bottom:calc(var(--bottom) + 163px)}
   #hud.touch #stick {height:106px;width:106px}
-  #hud.racing #time {display:none}
+  #hud.racing #time,#hud.scoring #time,#hud.onTrip #time {display:none}
   #stage {max-width:53vw}
   #stage>div {gap:5px}
   #startLights {top:29%}
@@ -406,6 +430,7 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
   #hud.touch #location {bottom:auto;top:calc(var(--top) + 44px);flex-direction:column-reverse}
   #hud.touch #skill:not([hidden])~#location,#hud.touch.racing #location,#hud.touch #wanted:not([hidden])~#location {top:calc(var(--top) + 79px)}
   #hud.touch #speed {bottom:auto;top:calc(var(--top) + 44px)}
+  #hud.touch #trip:not([hidden])~#location {top:calc(var(--top) + 84px)}
   #hud.touch.racing #speed {top:calc(var(--top) + 73px)}
   #hud.touch #guide {width:calc(var(--map) + 25px);padding:5px 9px}
   #hud.touch #startLights {top:35%}
@@ -449,7 +474,7 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
   .identity svg {width:28px}
   #top #time {padding:0 4px}
   #top button {min-width:30px}
-  #hud.racing #time,#time svg {display:none}
+  #hud.racing #time,#hud.onTrip #time,#time svg {display:none}
   #hud.touch #stick {height:86px;width:86px}
 }
 #startLights.alert #restoreGate {margin:12px auto 0;background:#101923eb;color:white;padding:7px 11px;font-size:12px;border-radius:4px;pointer-events:auto}

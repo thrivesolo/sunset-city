@@ -151,11 +151,11 @@ function start(){
   document.addEventListener('visibilitychange',()=>document.hidden?sleepInput():returnInput());
 
   const headings={
-    pause:'Paused',history:'Driver log',map:'Coral Bay',runs:'Time trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
+    pause:'Paused',rides:'Bay Rides',history:'Driver log',map:'Coral Bay',runs:'Time trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
   };
   function show(name=''){
-    if(name==='garage'&&(!s.vehicle||!garageModels.includes(s.vehicle.kind)||s.race)){
-      notify(s.race?'Leave the trial to open the garage':'Enter a civilian car to open the garage');return;
+    if(name==='garage'&&(!s.vehicle||!garageModels.includes(s.vehicle.kind)||s.race||s.trip)){
+      notify(s.trip?'Finish the trip to open the garage':s.race?'Leave the trial to open the garage':'Enter a civilian car to open the garage');return;
     }
     if(layer==='photo'&&beforePhoto){
       s.hour=beforePhoto.hour;sim.changeWeather(beforePhoto.weather);beforePhoto=null;
@@ -176,6 +176,7 @@ function start(){
       $('closeBtn').hidden=name==='results';
       if(name==='pause'){driver.storeLog();pauseDetails()}
       if(name==='history')showHistory();
+      if(name==='rides')showRides();
       if(name==='map'){atlas.overview();mapDetails()}
       if(name==='runs'){if(s.race)selected=s.race.course;trialList();selectTrial(selected)}
       if(name==='garage')garage();
@@ -200,9 +201,10 @@ function start(){
     const p=sim.player(),name=s.ride?'Sundial Wheel':carTitles[p.kind]|| (p.swim?'Swimming':'On foot');
     uiText($('where').querySelector('b'),s.race?.course.name||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
+    set('dispatchName',s.trip?'Current trip':'Bay Rides');
     $('abandon').hidden=!s.race;
-    document.querySelector('nav [data-open=garage]').disabled=!!s.race||!garageModels.includes(p.kind);
-    uiText($('respawn').querySelector('span'),s.race?'Last gate  (+3 s)':'Reset position');
+    document.querySelector('nav [data-open=garage]').disabled=!!s.trip||!!s.race||!garageModels.includes(p.kind);
+    uiText($('respawn').querySelector('span'),s.race?'Last gate  (+3 s)':s.trip?'Reset and end trip':'Reset position');
     $('respawn').disabled=!!s.race?.countdown;
   }
   function controls(type){
@@ -247,15 +249,15 @@ function start(){
   }
   function mapDetails(){
     const w=s.waypoint,r=s.race;
-    $('clearBtn').disabled=!w||!!r;
+    $('clearBtn').disabled=!w||!!r||!!s.trip;
     $('mapHint').replaceChildren();
     if(w||r){
       const b=document.createElement('b');
       b.textContent=r?r.course.name:w.name;
-      $('mapHint').append(b,distance(s.route?.meters||0)+(r?' remaining  ·  Route locked':'  ·  Follow the amber line'));
+      $('mapHint').append(b,distance(s.route?.meters||0)+(s.trip?'  ·  Bay Rides  /  Route locked':r?' remaining  ·  Route locked':'  ·  Follow the amber line'));
     }else set('mapHint','Choose a place or tap a street. Drag to pan and scroll or pinch to zoom.');
     Array.from($('places').children).forEach((el,i)=>{
-      const item=poi[i];el.disabled=!!r;
+      const item=poi[i];el.disabled=!!r||!!s.trip;
       el.classList.toggle('selected',item.name===w?.name);
       const dest=sim.navigation.destination(item.x,item.z,item,sim.player());
       const info=sim.navigation.describe(sim.player(),dest);
@@ -266,12 +268,45 @@ function start(){
   $('locate').onclick=atlas.locate;$('overview').onclick=atlas.overview;
   $('clearBtn').onclick=()=>{sim.setWaypoint(null);atlas.refresh();mapDetails()};
 
+  function showRides(){
+    const choices=sim.dispatch.offers(),r=s.trip,list=$('fares'),log=s.profile;
+    const fareTotal=$('ridesTotal');
+    uiText(fareTotal.querySelector('span'),log.fares+' completed '+(log.fares===1?'trip':'trips'));
+    uiText(fareTotal.querySelector('b'),'$'+log.tips.toLocaleString('en-US'));
+    list.replaceChildren();$('activeTrip').hidden=!r;
+    if(r){
+      set('ridesHint',r.rider+'  ·  '+r.from.name+' to '+r.to.name);
+      set('ratingsTip','Stop inside the green ring and wait for the passenger. Finishing pays $'+r.fare+
+        ', plus up to $'+r.bonus+' for a smooth ride. Ending early restores your previous route.');
+      return;
+    }
+    if(!choices.length){
+      set('ridesHint',s.heat?'Lose the patrol to take a passenger.':s.race?'Leave the trial to take a passenger.':
+        !sim.dispatch.available()?'Get into a road car to pick up a passenger.':'All pickup zones are occupied.');
+      set('ratingsTip','');return;
+    }
+    const pick=choices[0].from;
+    set('ridesHint','Pickup at '+pick.name+'  ·  '+distance(range2D(sim.player(),pick))+' away');
+    for(let fare of choices){
+      const btn=document.createElement('button'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      const symbol=document.createElementNS(svg.namespaceURI,'use');symbol.setAttribute('href','#arrow');svg.append(symbol);
+      const desc=document.createElement('span'),name=document.createElement('b'),details=document.createElement('small');
+      name.textContent=fare.to.name;
+      details.textContent=fare.rider+'  ·  '+distance(fare.length)+'  ·  '+Math.ceil(fare.targetTime)+' s';
+      desc.append(name,details);
+      const pay=document.createElement('strong');pay.textContent='$'+fare.fare;
+      btn.append(desc,pay,svg);list.append(btn);
+      btn.onclick=()=>{if(sim.dispatch.accept(fare.to.id))show()};
+    }
+    set('ratingsTip','Choose a destination. Stop in the green ring to collect your rider. Smooth, timely trips earn tips. There is no time limit.');
+  }
+  $('cancelFare').onclick=()=>{show();sim.dispatch.cancel()};
   function showHistory(){
     const p=driver.profile,list=$('totals'),precise=m=>precisionDistance(m,options.metric);
     const format=m=>options.metric?(m/1000).toFixed(2)+' km':(m/1609.344).toFixed(2)+' mi';
     const values=[['Best chain',p.bestChain.toLocaleString('en-US')+' pts'],['Longest jump',precise(p.bestJump)],
       ['Longest drift',precise(p.bestDrift)],['Behind the wheel',format(p.drive)],['On foot and swimming',format(p.walk)],
-      ['At sea',format(p.sail)],['Trials completed',records.size+' / '+runCatalog.length]];
+      ['At sea',format(p.sail)],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Trials completed',records.size+' / '+runCatalog.length]];
     list.replaceChildren();
     for(const [title,value] of values){
       const row=document.createElement('div'),b=document.createElement('b');
@@ -279,7 +314,7 @@ function start(){
     }
     const brake=options.touch===1||input.device()==='touch'?'Slide':input.device()==='gamepad'?'A':'Space';
     set('chainTip','Hold '+brake+' while turning at speed to drift. Link slides and jumps before the bar runs out. Avoid collisions to bank the points.');
-    $('routePlaza').disabled=$('routeField').disabled=!!s.race;
+    $('routePlaza').disabled=$('routeField').disabled=!!s.race||!!s.trip;
   }
   function goToPlace(index){
     const loc=poi[index];
@@ -298,8 +333,8 @@ function start(){
       button.append(trial.name,badge,best);
       button.onclick=()=>selectTrial(trial);$('trials').append(button);
     }
-    const canStart=s.vehicle&&s.vehicle.kind!=='boat'&&!s.heat;
-    set('raceHint',s.heat?'Lose the patrol before starting a trial.':!canStart?'Get in a road car to start.':
+    const canStart=s.vehicle&&s.vehicle.kind!=='boat'&&!s.heat&&!s.trip;
+    set('raceHint',s.trip?'Finish your passenger trip first.':s.heat?'Lose the patrol before starting a trial.':!canStart?'Get in a road car to start.':
       'Closed roads. Use your current car. Free roam resumes where you left it.');
     $('raceBtn').disabled=!canStart;$('leave').hidden=!s.race;
   }
@@ -452,7 +487,7 @@ function start(){
     }
     if(code==='KeyB'){muted();return}
     if((code==='KeyP'||code==='Escape')){layer?back():show('pause');return}
-    const section=({KeyI:'history',KeyM:'map',KeyO:'photo',KeyJ:'runs',KeyK:'garage',Slash:'controls'})[code];
+    const section=({KeyY:'rides',KeyI:'history',KeyM:'map',KeyO:'photo',KeyJ:'runs',KeyK:'garage',Slash:'controls'})[code];
     if(section){show(layer===section?'':section);return}
     if(layer==='photo'){
       if(code==='KeyG')sim.changeWeather((s.weather+1)%3);
