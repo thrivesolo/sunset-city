@@ -18,7 +18,7 @@ function softwareRenderer(canvas){
  }
  // Store face normal and physical area for subpixel rejection on distant meshes.
  function mesh(g){
-   let m=cache.get(g);if(m)return m;
+   let m=cache.get(g);if(m&&!g.dynamic)return m;
    const a=g.data,n=new Float32Array(a.length*4/27);
    for(let i=0,j=0;i<a.length;i+=27,j+=4){
      let x=a[i+9]-a[i],y=a[i+10]-a[i+1],z=a[i+11]-a[i+2];

@@ -107,7 +107,7 @@ function carContact(a,b){
 function driveVehicle(c,control,dt,context){
   const {collision,wet,impact}=context;
   const cfg=chassis[c.kind],speed=abs(c.speed),v0=c.speed;
-  const here=collision.elevation(c.x,c.z),off=c.y>here+.078&&c.vy!==0;
+  const here=collision.elevation(c.x,c.z),off=c.y>here+.078&&(c.airborne||c.vy!==0);
   const surface=c.surface=roadSurface(c.x,c.z);
   const rough=surface==='sand'||surface==='grass';
   const {steer,gas,brake,handbrake}=control;

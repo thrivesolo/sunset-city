@@ -354,3 +354,21 @@ function makeCar(g, kind, paint) {
     if(cop) box(0,1.588,.136,1.242,.071,.262,black);
   }
 }
+
+// Built in the hinge frame. Keeping the door separate lets entry and exit
+// be interrupted without changing collisions, input ownership or wheel motion.
+function doorGeometry(g,kind,color,side){
+  const sport=kind==='sport',suv=kind==='suv',black='#1b2029',glass='+#203545';
+  const base=kind==='taxi'?'#ffb821':color;
+  const y=suv?1.099:sport?.811:.922,h=suv?1.776:sport?1.227:1.46;
+  const width=sport?1.29:1.063;
+  const a=[0,.247,.025],b=[0,.245,width],c=[.024*side,y,width-.052],d=[.01*side,y,0];
+  const e=[-.031*side,h,.452],f=[-.031*side,h,width-.121];
+  g.quad(a,b,c,d,'%'+base);g.quad(d,c,f,e,glass);
+  g.box(-side*.044,y*.512+.13,width*.501,.079,y-.249,width-.051,'#22272c');
+  g.box(-side*.091,y*.625,width*.593,.044,.081,.51,black);
+  g.box(-side*.119,y*.654,width*.641,.034,.034,.172,',#abaeae');
+  g.box(side*.026,y-.127,width-.157,.038,.038,.174,'%'+base);
+  for(let [from,to] of [[d,e],[e,f],[f,c],[c,d]])g.rod(from,to,.018,.018,black,5);
+}
+

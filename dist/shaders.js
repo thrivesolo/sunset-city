@@ -492,6 +492,12 @@ void main(){
     rgb+=localLighting(n,dir,dist,albedo,mode,lightMap);
     rgb*=1.-occlusion;
   }
+  if(vehicle.z>.006){
+    vec2 d=world.xz-pose.xy;
+    vec2 local=vec2(dot(d,vec2(pose.z,-pose.w)),dot(d,pose.wz));
+    if(local.x*vehicle.w>.57&&local.y>-.79&&local.y<.38&&world.y>.26&&world.y<1.34)
+      rgb=mix(rgb,vec3(.049,.061,.078),min(.91,vehicle.z*2.3));
+  }
   rgb=aerial(rgb,dir,dist);
   frag=vec4(max(vec3(0.),rgb*.69),emission*(1.-smoothstep(123.,373.,dist)));
 }`;

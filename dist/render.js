@@ -142,7 +142,14 @@ function renderer(canvas){
  const gpu=new WeakMap();
  function upload(g){
    let m=gpu.get(g);
-   if(m)return m;
+   if(m){
+     if(g.dynamic&&m.frame!==frame){
+       gl.bindBuffer(gl.ARRAY_BUFFER,m.vertexBuffer);
+       gl.bufferData(gl.ARRAY_BUFFER,g.data,gl.DYNAMIC_DRAW);
+       m.count=g.n/9;m.frame=frame;
+     }
+     return m;
+   }
    const vao=gl.createVertexArray();gl.bindVertexArray(vao);
    const vertexBuffer=gl.createBuffer();
    gl.bindBuffer(gl.ARRAY_BUFFER,vertexBuffer);
@@ -156,7 +163,7 @@ function renderer(canvas){
      gl.bufferData(gl.ARRAY_BUFFER,extra,gl.STATIC_DRAW);
      gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,16,0);
    }
-   m={vao,count:g.n/9};
+   m={vao,count:g.n/9,vertexBuffer,frame};
    gpu.set(g,m);return m;
  }
  const still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
