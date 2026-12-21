@@ -1,10 +1,64 @@
 'use strict';
 // CPU path for displays where a WebGL 2 context cannot be created.
-function softwareRenderer(canvas){
+function softwareRenderer(canvas,mirrorPass=false){
  const ctx=canvas.getContext('2d',{alpha:false}),cache=new WeakMap(),labels=[];
  const near=.08, {ceil,tan}=Math;
  let W,H,image,pixels,depth,lens,roadLight;
- let hazeR,hazeG,hazeB;
+ let hazeR,hazeG,hazeB,dash,instruments,rear,mirrorPixels,nextMirror=-1;
+ function cockpit(objects,cam,hour,time,settings){
+   if(!cam.cockpit||mirrorPass)return;
+   if(!dash){
+     dash=instrumentDisplay();
+     const target=document.createElement('canvas');
+     target.width=248;target.height=70;
+     rear=softwareRenderer(target,true);
+   }
+   if(dash.draw(cam.cockpit,settings,time)){
+     const display=dash.canvas.getContext('2d');
+     instruments=new Uint32Array(display.getImageData(0,0,1024,224).data.buffer);
+   }
+   // Mirror refreshes at 15 Hz. Exclude the dash and the player's own
+   // wheels from the small reverse camera, as on the accelerated path.
+   if(!mirrorPixels||time>=nextMirror||time<nextMirror-.115){
+     const view={pos:cam.pos,yaw:cam.cockpit.yaw+PI,pitch:-.071,fov:.522};
+     mirrorPixels=rear(objects,view,hour,time,settings);
+     nextMirror=time+1/15;
+   }
+ }
+ // Only moving parts near the viewer need transformed vertex buffers.
+ // The shared static normals are a good approximation for these small parts.
+ function deformed(m,o,time,dist){
+   if(!o.g.parts||dist>92||mirrorPass)return m.a;
+   const src=m.a,w=m.posed??=src.slice();
+   for(const [start,end,kind,x,y,z] of o.g.parts){
+     if(kind===4||kind===8)continue;
+     const motion=o.motion,steer=motion?.[1]||0;
+     const angle=kind===1?motion?.[0]||0:kind===2||kind===3?time*.081:
+       kind===7?.016+(motion?.[0]||0)*.693*(1-cos(time*5.09)):
+       kind===10?time*38:kind===11?time*1.93:-steer;
+     const ca=cos(angle),sa=sin(angle);
+     const lock=kind===1&&z<0?steer:0,cl=cos(lock),sl=sin(lock);
+     for(let i=start*9;i<end*9;i+=9){
+       const u=src[i]-x,v=src[i+1]-y,t=src[i+2]-z;
+       if(kind===1){
+         const q=v*sa+t*ca;
+         w[i]=x+u*cl-q*sl;w[i+1]=y+v*ca-t*sa;w[i+2]=z+u*sl+q*cl;
+       }else if(kind===3){
+         w[i]=u+x*ca-y*sa;w[i+1]=v+x*sa+y*ca;
+       }else if(kind===11){
+         w[i]=x+u*ca-t*sa;w[i+2]=z+u*sa+t*ca;
+       }else{
+         const f=kind===6?.71*soft(.151,.322,-src[i+2]):kind===9?soft(.03,.226,-src[i+2]):1;
+         const c=f===1?ca:cos(angle*f),r=f===1?sa:sin(angle*f);
+         const q=u*r+v*c;
+         w[i]=x+u*c-v*r;
+         w[i+1]=y+(kind===7?.78:1)*q;
+         if(kind===7)w[i+2]=src[i+2]+.625*q;
+       }
+     }
+   }
+   return w;
+ }
  const pack=(r,g,b)=>0xff000000|min(255,r)|(min(255,g)<<8)|(min(255,b)<<16);
  const soft=(a,b,t)=>{let k=clamp((t-a)/(b-a));return k*k*(3-2*k)};
  function resize(){
@@ -75,6 +129,10 @@ function softwareRenderer(canvas){
          if(tex===1){
            const k=1-.57*clamp(1.5-5.7*((a-.5)**2+(b-.5)**2)),c=pixels[j];
            pixels[j]=pack((c&255)*k,((c>>>8)&255)*k,((c>>>16)&255)*k)
+         }else if(tex===3){
+           pixels[j]=instruments[(clamp(b*224,0,223)|0)*1024+(clamp(a*1024,0,1023)|0)];depth[j]=d;
+         }else if(tex===4){
+           pixels[j]=mirrorPixels[(clamp(b*70,0,69)|0)*248+(clamp((1-a)*248,0,247)|0)];depth[j]=d;
          }else{
            pixels[j]=tex[(clamp(b*32,0,31)|0)*128+(clamp(a*128,0,127)|0)];depth[j]=d
          }
@@ -95,7 +153,8 @@ function softwareRenderer(canvas){
    }
    for(let j=2;j<out.length;j++)fill(...out[0],...out[j-1],...out[j],color,tex===2?2:null,null,0)
  }
- function draw(objects,cam,hour,time){
+ function draw(objects,cam,hour,time,settings={}){
+   cockpit(objects,cam,hour,time,settings);
    resize();depth.fill(0);lens=H*.5/tan(cam.fov*.5);
    const [r,u,f]=lightBasis(cam.yaw,cam.pitch),eye=cam.pos,alt=sin((hour-6.25)*PI/12);
    const day=clamp((alt+.14)*6),dusk=1-clamp((alt-.115)*2.65);
@@ -123,13 +182,13 @@ function softwareRenderer(canvas){
    }
    const frustum=W*.5/lens*(1+abs(f[1])*.7),bound=sqrt(1+frustum*frustum);
    for(let o of objects){
-     if(o.transparent)continue;
+     if(o.transparent||mirrorPass&&(o.cabin||o.self||o.decal))continue;
      const ex=o.x-eye[0],ey=o.y-eye[1],ez=o.z-eye[2],dist=sqrt(ex*ex+ez*ez);
      const radius=o.r||5,far=min(o.far||380,radius<4?105:radius<7?155:radius<18?200:485);
-     if(dist>far+radius)continue;
+     if(dist>far+radius||mirrorPass&&dist>radius+92)continue;
      const lateral=ex*r[0]+ez*r[2],along=ex*r[2]-ez*r[0];
      if(dist>radius+4&&(along < -radius-3||abs(lateral)>along*frustum+radius*bound+4))continue;
-     const {a,n}=mesh(o.g),cs=cos(o.a),sn=sin(o.a),tx=ex*cs-ez*sn,tz=ez*cs+ex*sn;
+     const m=mesh(o.g),a=deformed(m,o,time,dist),n=m.n,cs=cos(o.a),sn=sin(o.a),tx=ex*cs-ez*sn,tz=ez*cs+ex*sn;
      const rx=r[0]*cs-r[2]*sn,rz=r[0]*sn+r[2]*cs;
      const ux=u[0]*cs-u[2]*sn,uz=u[0]*sn+u[2]*cs,uy=u[1],up=ex*u[0]+ey*u[1]+ez*u[2];
      const fx=f[0]*cs-f[2]*sn,fz=f[0]*sn+f[2]*cs,fy=f[1],front=ex*f[0]+ey*f[1]+ez*f[2];
@@ -147,7 +206,17 @@ function softwareRenderer(canvas){
        let PX=W/2+lens*p/d,PY=H/2-lens*b/d,QX=W/2+lens*q/e,QY=H/2-lens*c/e,TX=W/2+lens*t/h,TY=H/2-lens*v/h;
        if(!clipNear&&(max(PX,QX,TX)<0||min(PX,QX,TX)>=W||max(PY,QY,TY)<0||min(PY,QY,TY)>=H))continue;
        let red=a[i+3],green=a[i+4],blue=a[i+5],mode=simpleMode(a[i+6]),tex=null;
-       if(mode===1){red*=1.15;green*=1.15;blue*=1.15}
+       const raw=a[i+6];
+       if(raw===-17&&instruments)tex=3;
+       else if(raw===-16&&mirrorPixels)tex=4;
+       else if(raw<=-9&&raw>=-11){
+         const active=o.signal&&signalState(o.signal,time)===-raw-9;
+         const brightness=active?1.21:.16;red*=brightness;green*=brightness;blue*=brightness;
+       }else if(raw===-24||raw===-25){
+         const lit=raw===-24?o.reverse:o.blink*x>0;
+         const brightness=lit?1.43:.19;red*=brightness;green*=brightness;blue*=brightness;
+       }else if(raw===-7){const high=.756+.968*(o.vehicle?.[0]||0);red*=high;green*=high;blue*=high}
+       else if(mode===1){red*=1.15;green*=1.15;blue*=1.15}
        else if(mode===6){if(clipNear)continue;tex=1}
        else if(mode>=10){
          tex=label(mode-10);
@@ -157,6 +226,13 @@ function softwareRenderer(canvas){
          const nx=n[j],ny=n[j+1],nz=n[j+2],face=nx*(x+tx)+ny*(y+ey)+nz*(z+tz);
          const sign=face<0?1:-1,inc=max(0,(nx*lx+ny*ly+nz*lz)*sign),sky=.87+.135*ny*sign;
          red*=ar*sky+sr*inc;green*=ag*sky+sg*inc;blue*=ab*sky+sb*inc;
+         if(raw===-1&&o.finish){
+           const flip=soft(.12,.91,1-abs(face)/sqrt((x+tx)**2+(y+ey)**2+(z+tz)**2+.001));
+           const val=o.finish;
+           red=mix(red,val===1?.083:val===2?1:.677,flip);
+           green=mix(green,val===1?.214:val===2?.524:.116,flip);
+           blue=mix(blue,val===1?.603:val===2?.054:.579,flip);
+         }
          if(mode===2){
            const inv=1/sqrt((x+tx)**2+(y+ey)**2+(z+tz)**2+.001);
            const upReflect=(y+ey-2*face*ny)*inv;
@@ -172,7 +248,18 @@ function softwareRenderer(canvas){
        else fill(PX,PY,1/d,QX,QY,1/e,TX,TY,1/h,color,tex,a,i)
      }
    }
-   ctx.putImageData(image,0,0)
+   if(mirrorPass)return pixels;
+   ctx.putImageData(image,0,0);
+   if(settings.rain>.02){
+     ctx.fillStyle='rgba(20,39,62,.18)';ctx.fillRect(0,0,W,H);
+     ctx.beginPath();ctx.strokeStyle='rgba(216,237,247,.25)';ctx.lineWidth=.65;
+     for(let i=0;i<140;i++){
+       const x=(i*39.743+time*12.17)%(W+2);
+       const y=(i*8.278+time*(222+i%5*16))%(H+12);
+       ctx.moveTo(x,y);ctx.lineTo(x-1.41,y+6.65);
+     }
+     ctx.stroke();
+   }
  }
  return draw
 }
