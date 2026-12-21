@@ -29,6 +29,12 @@ function world(){
   assert.deepEqual(api.bridges,[-192,0,192]);
   assert.deepEqual([city.mapFootprints.length,api.poi.length,city.ramps.length,city.boats.length],[169,8,4,29]);
   assert.deepEqual([sim.network.nodes.length,sim.network.edges.length],[66,111]);
+  // Fingerprint of the original map from 5f1debc. A count alone would
+  // miss moved landmarks or changes to the size of an existing building.
+  const layout={roadsX:api.roadsX,bridges:api.bridges,poi:api.poi,ramps:city.ramps,buildings:city.mapFootprints};
+  const digest=require('node:crypto').createHash('sha256').update(JSON.stringify(layout)).digest('hex');
+  assert.equal(digest,'b00f2b5368677b774db621bb482d8683794770b5777d8474a037fbd4bffa6874',
+    'The original streets, sites, ramps or building footprints changed');
   for(const dest of api.poi){
     assert(sim.navigate(dest.x,dest.z,dest));
     assert(s.route.meters>0&&(s.route.path.length>=2||s.route.leg?.length>=2),dest.name);
@@ -267,5 +273,31 @@ function controls(){
   }
   console.log('Controller mapping, profile validation, weather and cameras passed');
 }
-world();controls();walks();rides();stunts();wheel();timing();driveCourses();
+function localRecords(){
+  // Use the normal storage code with an in-memory stand-in, never a player's data.
+  const profileCode=read('ui.js').split('function start(){')[0];
+  const init=Function('localStorage','matchMedia',sources+'\n;'+profileCode+'\nreturn localDriver();');
+  const load=storage=>init(storage,()=>({matches:false}));
+  const values=new Map();
+  const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+  let d=load(storage);
+  d.options.model='classic';d.options.metric=true;d.store();
+  d.profile.fares=4;d.storeLog();
+  const trial={course:runCatalog[0],done:true,record:true,time:16,kind:'classic',
+    splits:[4,8,12,16],trace:[42,0,0,42,-7,0]};
+  d.saveBest(trial);
+  d=load(storage);
+  assert.equal(d.options.model,'classic');assert(d.options.metric);
+  assert.equal(d.profile.fares,4);assert.equal(d.records.get('ocean').time,16);
+  values.set('sunset-circuit.v4.log','incomplete');
+  values.set('sunset-circuit.v4.trial.ocean','{"time":-7}');
+  assert.equal(load(storage).records.size,0);
+  assert.equal(load(storage).profile.fares,0);
+  const blocked=()=>{throw Error('Unavailable')};
+  d=load({getItem:blocked,setItem:blocked});
+  assert(!d.saved());d.store();d.storeLog();d.saveBest(trial);
+  assert(!d.saved());assert.equal(d.records.get('ocean').time,16);
+  console.log('Local save, reload, malformed data and session-only records passed');
+}
+localRecords();world();controls();walks();rides();stunts();wheel();timing();driveCourses();
 traffic(process.argv.includes('--long')?600:60);

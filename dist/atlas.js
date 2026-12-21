@@ -181,7 +181,9 @@ function createAtlas(city,sim,onPin){
         if(full&&k>.46){
           const edge=item.x< -670||item.x>0;
           const right=edge&&cx+(item.x-origin.x)*k+r+item.name.length*7.6+10>W;
-          label(item.name,right?-r-5:edge?r+5:0,right||edge?0:r+10,clamp(k*17,11,13),right?'right':edge?'left':'center');
+          const playerOverlaps=edge&&abs(p.z-item.z)*k<16&&abs(p.x-item.x)*k<99;
+          const offset=playerOverlaps?(p.z>=item.z?-20:20):0;
+          label(item.name,right?-r-5:edge?r+5:0,edge?offset:r+10,clamp(k*17,11,13),right?'right':edge?'left':'center');
         }
       });
     }

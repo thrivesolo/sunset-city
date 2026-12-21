@@ -8,7 +8,9 @@ function localDriver(){
   const records=new Map();
   let writable=true;
   function read(key){
-    try{return JSON.parse(localStorage.getItem(key))}catch(_){return null}
+    let raw;
+    try{raw=localStorage.getItem(key)}catch(_){writable=false;return null}
+    try{return JSON.parse(raw)}catch(_){return null}
   }
   function write(key,value){
     try{localStorage.setItem(key,JSON.stringify(value));writable=true}
