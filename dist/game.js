@@ -461,7 +461,7 @@ function game(city,sound,notify){
       setWaypoint({...next,name:target.name});
     }
     if(dist(p,state.waypoint)<(p.kind==='boat'?11:p.kind?7.29:3.1)){
-      setWaypoint(null);notify('Destination reached');return;
+      setWaypoint(null);sound.cue?.('arrive');notify('Destination reached');return;
     }
     if(routeTimer<=0){
       state.route=navigation.describe(p,state.waypoint);

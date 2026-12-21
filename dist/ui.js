@@ -107,20 +107,29 @@ function start(){
   function mixAudio(){
     const p=sim.player(),c=sim.controls();
     const shore=p.kind==='boat'||p.swim?0:min(abs(p.x-50),abs(p.x+410),abs(p.x+543),abs(p.x+801),abs(abs(p.z)-(p.x< -500?321:419)));
-    let nearest=Infinity,pan=0,relative=0;
+    let nearest=Infinity,pan=0,relative=0,closing=0,patrolDistance=Infinity,patrolPan=0;
+    const yaw=s.camera.yaw??p.yaw;
+    const side=(car,d)=>clamp(((car.x-p.x)*cos(yaw)+(car.z-p.z)*sin(yaw))/max(d,1),-1,1);
+    for(let unit of s.pursuit){
+      let d=range2D(p,unit);
+      if(d<patrolDistance){patrolDistance=d;patrolPan=side(unit,d)}
+    }
     if(!s.race)for(let other of s.roster){
       if(!other.route||other===p||abs(other.z-p.z)>26||abs(other.x-p.x)>26)continue;
       const d=range2D(p,other);
       if(d<nearest){
-        const yaw=s.camera.yaw??p.yaw;
-        pan=clamp(((other.x-p.x)*cos(yaw)+(other.z-p.z)*sin(yaw))/max(d,1),-1,1);
+        pan=side(other,d);
+        closing=((other.x-p.x)*(p.speed*sin(p.yaw)-other.speed*sin(other.yaw))-
+          (other.z-p.z)*(p.speed*cos(p.yaw)-other.speed*cos(other.yaw)))/max(d,1);
         relative=abs(p.speed-other.speed*cos(p.yaw-other.yaw));nearest=d;
       }
     }
     audio.update({speed:abs(p.speed),throttle:c.gas,vehicle:s.vehicle?.kind||null,police:s.heat,
       distanceToSea:shore,paused:!!layer||document.hidden||blurred,enabled:s.enabled,station:s.station,
       weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
-      shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,swim:!!p.swim});
+      shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
+      time:s.elapsed,day:s.hour>6.25&&s.hour<18.75,cabin:!!s.camera.cockpit,reduceMotion:s.reduceMotion,
+      hidden:document.hidden||blurred});
   }
   function muted(){
     s.enabled=!s.enabled;if(s.enabled)unlock();store();

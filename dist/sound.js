@@ -1,5 +1,9 @@
 // Sunset Circuit • procedural audio. The game clock pumps the radio scheduler.
 function createSound() {
+  const random=rng(566236);
+  let intake,throat,contact,wind,squeal,skidTone,skidBand,passing,passGain,passNote;
+  let rainfall,roof,patrol,uiBus;
+  let nextRain=0,nextBird=7,lastBlade=-1,lastStep=-1;
   let ctx, out, motor, rumble, tires, ocean, gust, siren, alarm, overtone, noise;
   let enabled = true, paused = false, vehicle = null, lastMix = -1, radio = null;
   let gear = 0, previousCar, shiftAt = -1, lastImpact = -1, lastHorn = -1;
@@ -45,30 +49,68 @@ function createSound() {
     radio = null;
     suspended = true;
     lastImpact = lastHorn = lastDoor = shiftAt = -1;
-    out = gain(ctx.destination);
-    noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+    const limiter=ctx.createDynamicsCompressor();
+    limiter.threshold.value=-10;limiter.knee.value=8;limiter.ratio.value=4.75;
+    limiter.attack.value=.004;limiter.release.value=.16;
+    limiter.connect(ctx.destination);
+    out = gain(limiter);uiBus=gain(limiter,.45);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
     const samples = noise.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = 2 * Math.random() - 1;
+    for (let i = 0; i < samples.length; i++) samples[i] = 2 * random() - 1;
     const now = ctx.currentTime;
     motor = gain(out);
     const pipes = filter(motor, 'lowpass', 440);
-    // Alternating firing pulses, intake whine and a low exhaust fundamental.
-    rumble = [
-      source(gain(pipes, .5), 'triangle', 39, now),
-      source(gain(pipes, .29), 'sawtooth', 78, now),
-      source(gain(pipes, .17), 'triangle', 118, now),
-      source(gain(pipes, .09), 'sawtooth', 156, now)
-    ];
-    rumble.filterNode = pipes;
-    tires = gain(out);
-    source(filter(tires, 'bandpass', 710, .47), 'noise', .97, now);
-    ocean = gain(out);
-    gust = filter(ocean, 'lowpass', 980);
-    source(gust, 'noise', .71, now);
-    source(filter(ocean, 'bandpass', 2480, .8), 'noise', 1.17, now);
-    siren = gain(out);
-    alarm = source(siren, 'sine', 620, now);
-    overtone = source(gain(siren, .13), 'sine', 1240, now);
+    // A slightly irregular pulse train gives a low exhaust note, with the
+    // firing harmonics opening up as load climbs. No sample downloads.
+    function exhaust(bank){
+      const re=new Float32Array(29),im=new Float32Array(29);
+      const pulses=bank?[0,.251,.626,.874]:[0,.129,.497,.75];
+      for(let k=1;k<re.length;k++){
+        for(let j=0;j<pulses.length;j++){
+          const phase=2*Math.PI*k*(pulses[j]+.009*j);
+          const strength=(j===0?1:.79)*Math.exp(-k*.114);
+          re[k]+=Math.cos(phase)*strength;im[k]+=Math.sin(phase)*strength;
+        }
+      }
+      const node=ctx.createOscillator();
+      node.setPeriodicWave(ctx.createPeriodicWave(re,im));
+      node.frequency.value=25;node.connect(gain(pipes,.59));node.start(now);return node;
+    }
+    rumble=[exhaust(0),exhaust(1),source(gain(pipes,.31),'sine',59,now),
+      source(gain(pipes,.091),'triangle',119,now),source(gain(pipes,.036),'sine',314,now)];
+    rumble.filterNode=pipes;
+    intake=gain(out);
+    throat=filter(intake,'bandpass',340,.91);source(throat,'noise',.57,now);
+    tires=gain(out);
+    contact=filter(tires,'bandpass',710,.51);
+    source(contact,'noise',.97,now);
+    wind=gain(out);source(filter(wind,'lowpass',772),'noise',.86,now);
+    squeal=gain(out);
+    skidTone=source(gain(squeal,.168),'sine',712,now);
+    skidBand=filter(squeal,'bandpass',1715,3.7);source(skidBand,'noise',1.27,now);
+    const stereo=dest=>{
+      if(!ctx.createStereoPanner)return {input:dest,pan:null};
+      const input=ctx.createStereoPanner();input.connect(dest);
+      return {input,pan:input.pan};
+    };
+    passing=stereo(out);passGain=gain(passing.input);
+    source(filter(passGain,'bandpass',981,.64),'noise',1.48,now);
+    passNote=source(gain(filter(passGain,'lowpass',400),.24),'triangle',67,now);
+    ocean=gain(out);
+    gust=filter(ocean,'lowpass',980);
+    source(gust,'noise',.71,now);
+    source(filter(ocean,'bandpass',2480,.8),'noise',1.17,now);
+    rainfall=gain(out);
+    for(const side of [-1,1]){
+      const rainChannel=stereo(rainfall);
+      if(rainChannel.pan)rainChannel.pan.value=side*.76;
+      source(filter(rainChannel.input,'highpass',1180),'noise',side<0?.85:1.19,now);
+    }
+    roof=filter(gain(rainfall,.69),'bandpass',710,1.26);
+    source(roof,'noise',.611,now);
+    patrol=stereo(out);siren=gain(patrol.input);
+    alarm=source(siren,'sine',620,now);
+    overtone=source(gain(siren,.13),'sine',1240,now);
   }
   function unlock() {
     try {
@@ -105,7 +147,7 @@ function createSound() {
   function horn() {
     if (!audible() || !vehicle || ctx.currentTime - lastHorn < .18) return;
     const now = lastHorn = ctx.currentTime;
-    const low = vehicle === 'suv' ? 303 : 353;
+    const low=vehicle==='boat'?132:vehicle==='suv'?303:353;
     voice(out, now, 'sawtooth', low, .125, .47, .045, low - 4, 1600);
     voice(out, now + .012, 'sawtooth', low * 1.245, .1, .44, .045, low * 1.23, 1850);
   }
@@ -122,6 +164,65 @@ function createSound() {
     voice(out, now, 'noise', 1.3, .1, .046, .001, null, 3200);
     voice(out, now + .092, 'sine', 143, .22, .18, .003, 51);
     voice(out, now + .096, 'noise', .79, .18, .12, .002, null, 1300);
+  }
+  function footstep(surface,run){
+    if(!audible()||ctx.currentTime-lastStep<.098)return;
+    const now=lastStep=ctx.currentTime;
+    const f=.91+random()*.18,v=run?.215:.137;
+    if(surface==='swim'){
+      voice(out,now,'noise',.53*f,.16,.44,.037,null,2140);
+      voice(out,now+.041,'noise',1.04,.086,.225,.034,null,4920);
+      voice(out,now+.038,'sine',202*f,.043,.131,.011,81);
+      return;
+    }
+    const soft=surface==='sand'||surface==='grass';
+    const cut=surface==='sand'?1604:soft?3076:surface==='paving'?4050:2687;
+    voice(out,now,'sine',f*(soft?88:135),v*.51,.085,.004,54*f);
+    voice(out,now+.006,'noise',f,v,soft?.261:.109,.002,null,cut);
+    voice(out,now+(run?.041:.074),'noise',f*1.13,v*.473,.2,.003,null,cut*1.49);
+  }
+  function cue(id){
+    if(!audible())return;
+    const now=ctx.currentTime;
+    const notes={count:[60],go:[72,79],gate:[74,81],finish:[64,69,73,76,81],arrive:[71,78]};
+    const seq=notes[id];
+    if(!seq)return;
+    for(let j=0;j<seq.length;j++){
+      const freq=hz(seq[j]),t=now+j*(id==='finish'?.093:.062);
+      voice(uiBus,t,'sine',freq,id==='gate'?.076:.108,id==='count'?.385:.62,.007);
+      voice(uiBus,t+.003,'sine',freq*2.008,.019,.3,.011);
+    }
+  }
+  function edgeSounds(now,state,shore,rev){
+    if(vehicle&&vehicle===previousCar&&state.gear>1&&state.gear>gear&&now-shiftAt>.167){
+      shiftAt=now;
+      // Transmission clunk and a brief overrun as the throttle closes.
+      voice(out,now,'sine',118,.109,.141,.005,55);
+      voice(out,now+.018,'noise',.713,.12,.151,.003,null,950);
+      if(vehicle==='sport'&&state.throttle>.69){
+        voice(out,now+.072,'noise',.53,.095,.099,.002,null,1300);
+        voice(out,now+.067,'sine',85,.104,.125,.006,32);
+      }
+    }
+    gear=state.gear;previousCar=vehicle;
+    const blade=Math.floor((state.time||0)*5.09/Math.PI);
+    if(state.cabin&&state.rain&&blade!==lastBlade&&lastBlade>=0&&!state.reduceMotion){
+      voice(out,now,'noise',.617,.045,.438,.067,null,956);
+      voice(out,now,'sine',202,.011,.178,.018,114);
+    }
+    lastBlade=blade;
+    if(state.rain&&now>=nextRain){
+      nextRain=now+.067+random()*.26;
+      voice(out,now,'noise',.93+random(),.019+random()*.029,.055,.003,null,3207);
+    }
+    if(now>=nextBird&&shore>.53&&!state.rain&&state.day&&rev<.39){
+      nextBird=now+8+random()*18;
+      const f=670+random()*160;
+      const v=shore*(vehicle?.012:.027);
+      voice(out,now,'sine',f,v,.521,.069,f*1.57);
+      voice(out,now+.176,'sine',f*1.42,.91*v,.667,.066,f*.84);
+      voice(out,now+.217,'triangle',f*2.86,.18*v,.58,.092,f*1.68);
+    }
   }
   // Each row contains bass, three chord tones and an eight-bar melodic motif.
   const sunset = [
@@ -187,6 +288,8 @@ function createSound() {
     paused = !!state.paused;
     if (!ctx || !out || ctx.state !== 'running') return;
     const now = ctx.currentTime;
+    if(state.hidden||!enabled){if(uiBus.gain.value!==0)uiBus.gain.value=0}
+    else if(uiBus.gain.value===0)uiBus.gain.value=.45;
     if (suspended !== (!enabled || paused)) {
       suspended = !enabled || paused;
       glide(out.gain, suspended ? 0 : .51, suspended ? .009 : .045);
@@ -194,35 +297,44 @@ function createSound() {
     }
     if (suspended || now - lastMix < .024) return;
     lastMix = now;
-    const speed = bound(state.speed || 0, 0, 60);
-    const power = state.throttle ? 1 : 0, wanted = bound(state.police || 0, 0, 5);
-    const shifts = [0, 11, 21, 32, 44, 56];
-    if (vehicle !== previousCar) {
-      gear = 0;
-      previousCar = vehicle;
-    }
-    if (speed > shifts[gear + 1]) {
-      gear++;
-      shiftAt = now;
-    } else if (gear && speed < shifts[gear] - 3) gear--;
-    const rev = bound(speed / (shifts[gear + 1] || 70), 0, 1);
-    const changing = now - shiftAt < .095;
-    const factor = vehicle === 'sport' ? 1.12 : vehicle === 'suv' ? .82 : 1;
-    const pitch = factor * (36 + rev * 97 + power * 7 + .8 * Math.sin(now * 18));
-    const ratios = [1, 2.01, 3.007, 3.982];
-    rumble.forEach((node, i) => glide(node.frequency, pitch * ratios[i], .062));
-    glide(rumble.filterNode.frequency, 245 + rev * 358 + power * 406);
-    glide(motor.gain, vehicle ? (.085 + rev * .062 + power * .075) * (changing ? .49 : 1) : 0);
-    glide(tires.gain, vehicle ? speed * .0022 : 0);
-    const wave = Math.sin(now * .79) * .32 + Math.sin(now * 1.18) * .13;
-    const shore = bound(1 - (state.distanceToSea ?? 300) / 140, 0, 1);
-    glide(gust.frequency, 1020 + 760 * wave, .19);
-    glide(ocean.gain, shore * (.7 + wave) * (vehicle ? .085 : .16), .25);
-    const wail = 756 + 252 * Math.sin(now * (wanted > 2 ? 5.6 : 3.3));
-    glide(alarm.frequency, wail, .025);
-    glide(overtone.frequency, wail * 2, .025);
-    glide(siren.gain, wanted ? .016 + wanted * .004 : 0, .25);
-    schedule(vehicle && (state.station === 1 || state.station === 2) ? state.station : 0, now);
+    const speed=bound(state.speed||0,0,60);
+    const power=bound(Number(state.throttle)||0,0,1),wanted=bound(state.police||0,0,5);
+    const boat=vehicle==='boat',cabin=state.cabin,wet=state.wet||0;
+    const rev=boat?speed/34:bound(((state.rpm||876)-876)/6494,0,1);
+    const factor=boat?.77:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
+    const pitch=factor*(27.1+rev*87.3+power*1.41+.43*Math.sin(now*21.6)+.23*Math.sin(now*13.8));
+    const shore=bound(1-(state.distanceToSea??300)/138,0,1);
+    edgeSounds(now,state,shore,rev);
+    const shifting=state.shift>0||now-shiftAt<.09;
+    const ratios=[1,1.004,2.002,3.01,8.003];
+    rumble.forEach((node,i)=>glide(node.frequency,pitch*ratios[i],shifting?.033:.047));
+    glide(rumble.filterNode.frequency,(239+rev*459+power*657)*(cabin?.72:1));
+    glide(motor.gain,vehicle?(.118+rev*.083+power*.112)*(shifting?.51:1)*(cabin?.775:1):0,.031);
+    glide(throat.frequency,274+rev*1003);
+    glide(intake.gain,vehicle&&!boat?rev*.055+power*.061:0);
+    const rough=state.surface==='sand'||state.surface==='grass';
+    const slip=boat?0:bound(state.slip||0,0,1);
+    glide(contact.frequency,rough?459:boat?2457:855+speed*15+wet*884,.17);
+    glide(tires.gain,vehicle?Math.min(1,speed/35)*(boat?.24:rough?.198:.084+wet*.075)*(cabin?.56:1):0);
+    glide(wind.gain,Math.pow(speed/60,1.75)*(cabin?.071:.133),.143);
+    glide(squeal.gain,vehicle&&!rough?slip*.174*bound(speed/8,0,1):0,.036);
+    glide(skidBand.frequency,1560+Math.sin(now*22)*118-slip*328,.041);
+    glide(skidTone.frequency,691+speed*6.34+Math.sin(now*12.2)*22+Math.sin(now*29.4)*26,.025);
+    const proximity=Math.pow(bound(1-(state.nearest??60)/26,0,1),2);
+    if(passing.pan)glide(passing.pan,state.pan||0,.069);
+    glide(passGain.gain,proximity*(.057+.137*bound((state.relative||0)/36,0,1))*(cabin?.47:1),.077);
+    glide(passNote.frequency,86+bound((state.closing||0)*1.09,-46,46),.086);
+    const wave=Math.sin(now*.79)*.32+Math.sin(now*1.18)*.13;
+    glide(gust.frequency,1020+760*wave,.19);
+    glide(ocean.gain,shore*(.7+wave)*(vehicle?.068:.159)*(cabin?.39:1),.25);
+    glide(rainfall.gain,(state.rain||0)*(cabin?.024:.054),.28);
+    glide(roof.frequency,cabin?621:1770,.22);
+    const wail=756+252*Math.sin(now*(wanted>2?5.6:3.3));
+    glide(alarm.frequency,wail,.025);glide(overtone.frequency,wail*2,.025);
+    const closeness=bound(1-(state.patrolDistance??90)/113,0,1);
+    glide(siren.gain,wanted?(.006+.039*closeness)*(cabin?.68:1):0,.2);
+    if(patrol.pan)glide(patrol.pan,state.patrolPan||0,.113);
+    schedule(vehicle&&(state.station===1||state.station===2)?state.station:0,now);
   }
-  return {unlock, update, horn, impact, door};
+  return {unlock,update,horn,impact,door,step:footstep,cue};
 }
