@@ -1,6 +1,6 @@
 // All poses share the same skeleton. The phase advances one turn per full stride.
 function person(g, seed, phase = 0, pace = 0, action = 'walk') {
-  const swimming=action==='swim',jump=action==='jump',idle=action==='idle';
+  const seated=action==='drive',swimming=action==='swim',jump=action==='jump',idle=action==='idle';
   const hero = seed === 0;
   let state = (seed + 127) >>> 0;
   const pick = a => {
@@ -22,7 +22,7 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
   const swing = Math.sin(phase)*walk, lift = Math.cos(phase)*walk;
   const breath=idle?.009*Math.cos(phase*2):0;
   const drop = (.049 + .056*run)*swing*swing-breath+(jump?.057:0);
-  const lean = .048*walk + .139*run+(jump?.142:0);
+  const lean = (seated?-.066:0)+.048*walk + .139*run+(jump?.142:0);
   const turn = swing*(.16 + .12*run);
   const sway = -.026*lift+(idle?.013*Math.sin(phase):0), res = hero ? 10 : 5;
   // Local coordinates follow the pelvis, the chest twists opposite the hips.
@@ -51,6 +51,10 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
 
   // Two-link leg IK keeps the supporting sneaker flat. Swing leg folds at the knee.
   for(const s of [-1,1]) {
+    if(seated){
+      const hip=[s*.117,.947,0],knee=[s*.132,1.04,-.362],ankle=[s*.127,.813,-.69];
+      tube(hip,knee,.107,.079,pants);tube(knee,ankle,.079,.054,pants);continue;
+    }
     const p = s*swing, free = Math.max(0,s*lift);
     const hipZ = -.042*p, footZ = -(.29+.135*run)*p;
     const hipY = .937-drop, footY = .1+free*(.067+.206*run)+(jump?(s<0?.315:.167):0);
@@ -173,14 +177,15 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
   } else if(style===4 || style===6) {
     join(ring(1.302,.212,.142,-.004),ring(1.351,.217,.148,-.005),accent);
   }
+  const armsBegin=g.n/9;
   for(const s of [-1,1]) {
     const p = swing*s;
     const stroke=phase+(s===1?Math.PI:0);
-    const a = swimming?stroke:p*(.47+.29*run) - .028 + .27*run+(jump?s*.83-.31:idle?.042*Math.sin(phase+s):0);
-    const b = swimming?stroke-.72:a-.17-.299*walk-.83*run-(jump?.721:0);
+    const a = seated?-.683:swimming?stroke:p*(.47+.29*run) - .028 + .27*run+(jump?s*.83-.31:idle?.042*Math.sin(phase+s):0);
+    const b = seated?-1.94:swimming?stroke-.72:a-.17-.299*walk-.83*run-(jump?.721:0);
     const shoulder = body(.221*s,1.445,-.002);
-    const elbow = [shoulder[0]+(jump?.221:swimming?.162:.063)*s*sx,shoulder[1]-.319*sy*Math.cos(a),shoulder[2]+.319*Math.sin(a)];
-    const wrist = [elbow[0]-.012*s*sx,elbow[1]-.255*sy*Math.cos(b),elbow[2]+.255*Math.sin(b)];
+    const elbow = [shoulder[0]+(seated?-.03:jump?.221:swimming?.162:.063)*s*sx,shoulder[1]-.319*sy*Math.cos(a),shoulder[2]+.319*Math.sin(a)];
+    const wrist = [elbow[0]-(seated?.024:.012)*s*sx,elbow[1]-.255*sy*Math.cos(b),elbow[2]+.255*Math.sin(b)];
     tube(mix(shoulder,elbow,-.124),mix(shoulder,elbow,.62),.093,.079,shirt);
     if(hero)g.ball(...shoulder,.092,.091,.097,shirt,9,6);
     if(hero) tube(mix(shoulder,elbow,-.173),mix(shoulder,elbow,-.10),.046,.085,shirt);
@@ -208,6 +213,7 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
       }
     }
   }
+  if(seated)(g.parts??=[]).push([armsBegin,g.n/9,9,-.401,.827,-.22]);
   tube(body(0,1.509,-.007),body(0,1.653,-.013),.08,.064,skin);
   const chin = ring(1.577,.064,.075,-.044), cheek = ring(1.683,.096,.108,-.024);
   const temple = ring(1.785,.096,.109,-.02);
@@ -250,8 +256,9 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
   const shades = hero || style===2 || style===3 || style===6;
   for (const s of [-1,1]) {
     if(shades) {
-      face([.005*s,1.74,-.132],[.086*s,1.74,-.115],[.071*s,1.691,-.117],[.019*s,1.692,-.132],dark);
-      face([.087*s,1.74,-.118],[.101*s,1.735,-.014],[.101*s,1.723,-.014],[.087*s,1.726,-.118],dark);
+      face([.005*s,1.745,-.153],[.096*s,1.745,-.131],[.081*s,1.684,-.136],[.016*s,1.687,-.157],'#101729');
+      face([.009*s,1.741,-.156],[.092*s,1.743,-.134],[.085*s,1.725,-.138],[.011*s,1.732,-.158],'#365562');
+      face([.087*s,1.744,-.132],[.105*s,1.735,-.014],[.105*s,1.723,-.014],[.087*s,1.726,-.132],dark);
     } else {
       face([s*.022,1.725,-.129],[s*.052,1.725,-.129],[s*.052,1.714,-.129],[s*.022,1.714,-.129],dark);
     }
@@ -260,7 +267,16 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
       tri([0,1.729,-.13],[s*.019,1.673,-.129],[0,1.672,-.15],skin);
     }
   }
-  if(shades) face([-.015,1.73,-.134],[.015,1.73,-.134],[.015,1.718,-.134],[-.015,1.718,-.134],dark);
+  if(shades) face([-.015,1.73,-.158],[.015,1.73,-.158],[.015,1.718,-.158],[-.015,1.718,-.158],dark);
+  if(hero){
+    face([-.031,1.639,-.131],[.031,1.639,-.131],[.022,1.631,-.13],[-.022,1.631,-.13],'#763d31');
+    tri([-.023,1.661,-.139],[.019,1.661,-.139],[0,1.693,-.154],'#a56240');
+  }
+  if(seated){
+    for(let i=0;i<g.n;i+=9){
+      g.raw[i]-=.401;g.raw[i+1]=g.raw[i+1]/sy-.499;g.raw[i+2]+=.226;
+    }
+  }
   if(swimming){
     // Pitch about the shoulders to keep the head above the water. A rolling
     // torso and alternating reach are independent of the overland gait.

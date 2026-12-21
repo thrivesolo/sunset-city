@@ -93,7 +93,7 @@ function renderer(canvas){
        b.fillStyle='#224363';b.fillRect(x,y,256,14);
        b.font='bold 12px Arial';b.fillStyle='#fff4e1';b.fillText('C O R A L   B A Y',x+128,y+7,159);
        b.fillStyle='#bc5f32';b.fillRect(x+7,y+58,242,2);
-       b.fillStyle='#152734';b.font='bold 38px Arial';b.fillText(text,x+128,y+38,206);
+       b.fillStyle=text==='CB  1972'?'#ffdf86':'#152734';b.font='bold 38px Arial';b.fillText(text,x+128,y+38,206);
      }else{
        const tracking=text.length<9?'\u2009':'';
        b.fillText(text.split('').join(tracking),x+128,y+34,231);
@@ -247,10 +247,10 @@ function renderer(canvas){
      const cs=cos(o.a),sn=sin(o.a),car=o.car,brake=o.vehicle?.[0]||0;
      const rear=(eye[0]-o.x)*sn+(eye[2]-o.z)*cs>0;
      const sign=rear?1:-1,z=sign*(rear&&car?.kind==='sport'?2.421:2.38);
-     const gt=car?.kind==='sport',suv=car?.kind==='suv';
+     const gt=car?.kind==='sport',suv=car?.kind==='suv',classic=car?.kind==='classic';
      for(let s of [-1,1]){
-       const x=(rear?.695:.61)*s;
-       const h=rear?(suv?1.02:gt?.849:.79):suv?.87:gt?.533:.67;
+       const x=(classic?.581:rear?.695:.61)*s;
+       const h=classic?.664:rear?(suv?1.02:gt?.849:.79):suv?.87:gt?.533:.67;
        const a=rear?.068+brake*.66+night*.48:night*.99*(o.vehicle?.[1]??1);
        dot(o.x+x*cs+z*sn,o.y+h,o.z+z*cs-x*sn,rear?1.65:2.45,
          rear?1:.706,rear?.031:.862,rear?.011:1,a);

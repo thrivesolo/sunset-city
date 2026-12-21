@@ -1,5 +1,6 @@
 'use strict';
-const carTitles={sport:'Vela GT',boat:'Marlin 42',sedan:'Aero S',taxi:'City Cab',suv:'Ridge LX',police:'Patrol'};
+const garageModels=['sport','classic','sedan','suv'];
+const carTitles={classic:'Cielo 72',sport:'Vela GT',boat:'Marlin 42',sedan:'Aero S',taxi:'City Cab',suv:'Ridge LX',police:'Patrol'};
 const paints=['#e72a15','#f3ecdb','#078c88','#953042','#2356ad','#e4a720','#151b25','#93acbf','#6c3ea4'];
 const paintNames=['Vermilion','Porcelain','Laguna','Merlot','Cobalt','Saffron','Obsidian','Titanium','Iris'];
 const HOME={x:5.9,z:61.64,yaw:0};
@@ -92,15 +93,27 @@ function game(city,sound,notify){
   }
   function repaint(color){
     const car=state.vehicle;
-    if(!car||!paints.includes(color)||!['sport','sedan','suv'].includes(car.kind))return false;
+    if(!car||!paints.includes(color)||!garageModels.includes(car.kind))return false;
     car.color=color;car.body.g=getG(car.kind+color,g=>makeCar(g,car.kind,color));
     return true;
+  }
+  function changeModel(kind){
+    const car=state.vehicle;
+    if(!car||state.race||!garageModels.includes(car.kind)||!garageModels.includes(kind))return false;
+    if(car.kind===kind)return true;
+    if(state.heat||car.airborne||abs(car.speed)>.31||changeSeat)return false;
+    if(!physics.footprints(car.x,car.z,car.yaw,chassis[kind].width*.946,car.y))return false;
+    const pose={...car,kind};
+    if(roster.some(other=>other!==car&&carContact(pose,other)))return false;
+    car.kind=kind;car.top=chassis[kind].top;
+    return repaint(car.color);
   }
   function park(kind,paint,x,z,yaw){
     if(roster.every(c=>hypot(x-c.x,z-c.z)>6))roster.push(auto(kind,paint,x,z,yaw));
   }
   state.vehicle=auto('sport',paints[0],HOME.x,HOME.z,HOME.yaw);roster.push(state.vehicle);
   park('sedan',paints[1],-6.85,41,PI);park('sport',paints[2],-6.88,18.6,PI);
+  park('classic',paints[1],-6.79,-54.28,PI);
   park('suv',paints[6],-6.8,-25,PI);park('taxi','#ffd136',-6.7,74,PI);
   for(let x of roadsX)for(let z=-244;z<=270;z+=96)if(x!==0||abs(z)>105){
     park(['sedan','suv','sport','taxi'][floor(random()*4)],paints[floor(random()*paints.length)],x===0?-6.91:x+6.91,z,x===0?PI:0);
@@ -109,7 +122,7 @@ function game(city,sound,notify){
   for(let i=0;i<79;i++){
     const {x,z,yaw,route}=traffic.spawn(i);
     if(roster.some(c=>hypot(c.x-x,c.z-z)<8.1))continue;
-    const c=auto(['sedan','taxi','suv','sport','sedan'][i%5],paints[(i+1)%9],x,z,yaw,route);
+    const c=auto(i%16===11?'classic':['sedan','taxi','suv','sport','sedan'][i%5],paints[(i+1)%9],x,z,yaw,route);
     c.speed=route.v*.625;roster.push(c);
   }
   for(let i=0;i<146;i++){
@@ -691,13 +704,26 @@ function game(city,sound,notify){
      c.body.vehicle[2]=0;
      if(changeSeat?.car===item&&!hidden){
        const {side,t}=changeSeat;
-       const open=sin(PI*t),x=side*chassis[c.kind].width,z=-.827;
+       const open=sin(PI*t),x=side*chassis[c.kind].width,z=c.kind==='classic'?-.719:-.827;
        c.body.vehicle[2]=open;c.body.vehicle[3]=side;
        const door=getG('door'+c.kind+c.color+side,g=>doorGeometry(g,c.kind,c.color,side));
        out.push(baseObject(door,c.x+x*cos(c.yaw)-z*sin(c.yaw),c.z+x*sin(c.yaw)+z*cos(c.yaw),
          -c.yaw+side*open*1.041,c.y,2.12,64));
      }
      c.body.motion.set([c.spin||0,(c.steer||0)*.43,c.pitch||0,c.roll||0]);
+     if(c.kind==='classic'&&(item!==active||!hidden)){
+       const detail=g=>{
+         const o=baseObject(g,c.x,c.z,-c.yaw,c.y,3,155);
+         o.self=c.body.self;o.motion=c.body.motion;out.push(o);
+         return o;
+       };
+       const glass=detail(getG('Cielo glass',cieloGlass));
+       glass.decal=glass.transparent=true;
+       if(item===active&&!changeSeat||item.route){
+         const seed=item===active?0:9;
+         detail(getG('Convertible driver '+seed,g=>person(g,seed,0,0,'drive')));
+       }
+     }
      for(let o of [c.body,c.shadow,c.bar]){
       if(!o)continue;
       o.x=c.x;o.z=c.z;o.a=-c.yaw;o.y=o===c.shadow?ground(c.x,c.z)+.035:c.y;
@@ -777,5 +803,5 @@ function game(city,sound,notify){
     if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
   }
   return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,
-    physics,navigate,setWaypoint,repaint,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
+    physics,navigate,setWaypoint,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
 }

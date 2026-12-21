@@ -136,6 +136,9 @@ void main(){
     float a=.016+motion.x*.693*(1.-cos(time*5.09));
     vec2 q=rotate(a)*(v.xy-extra.xy);
     v=extra.xyz+vec3(q.x,.78*q.y,.625*q.y+(v.z-extra.z));
+  }else if(extra.w==9.){
+    float reach=smoothstep(.03,.226,-v.z);
+    v.xy=rotate(-motion.y*reach)*(v.xy-extra.xy)+extra.xy;
   }else if(extra.w==8.){ // periodic pump pressure along a stream
     float t=clamp((length(v.xz)-extra.y)/(extra.z-extra.y),0.,1.);
     float pulse=sin(time*2.69+extra.x*3.-t*3.1);
@@ -509,6 +512,14 @@ void main(){
   float mode=floor(tint.a+.5);
   vec3 albedo=tint.rgb, rgb=albedo;
   float emission=0.;
+  if(mode==-23.){
+    float edge=pow(1.-sat(abs(dot(n,dir))),3.);
+    vec3 ref=reflect(dir,n);
+    vec3 shine=textureLod(probe,ref,.86).rgb/.69;
+    shine+=vec3(1.,.814,.554)*day*(1.-rain)*pow(sat(dot(ref,sun)),273.);
+    frag=vec4((shine*.88+albedo*.125)*.69,.203+.47*edge);
+    return;
+  }
   if(mode==-16.){
     vec2 uv=vec2(1.-tex.x,1.-tex.y);
     frag=vec4(texture(rearView,uv).rgb*vec3(.83,.91,.94)+vec3(.018,.031,.038),.04);

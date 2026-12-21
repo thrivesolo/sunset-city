@@ -3,7 +3,7 @@
 // Blocked or full storage (including private file viewers) is safe to ignore.
 function localDriver(){
   const prefsKey='sunset-circuit.v4.preferences';
-  const defaults={metric:false,lite:false,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],
+  const defaults={metric:false,lite:false,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
     reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
   const records=new Map();
   let writable=true;
@@ -19,6 +19,7 @@ function localDriver(){
     const value=saved?.[key];
     if(typeof defaults[key]==='boolean'&&typeof value==='boolean')defaults[key]=value;
   }
+  if(garageModels.includes(saved?.model))defaults.model=saved.model;
   if(paints.includes(saved?.paint))defaults.paint=saved.paint;
   if([-1,0,1,2].includes(saved?.quality))defaults.quality=saved.quality;
   if([0,1,2].includes(saved?.touch))defaults.touch=saved.touch;
@@ -58,7 +59,7 @@ function start(){
   const presetLabels=['Auto','Performance','Balanced','Ultra'];
   let layer='',last=performance.now(),accumulator=0,unlocked=false,dirty=true;
   let slow=0,stable=0,autoScale=1,autoTier=1,blurred=false;
-  let orbit=null,oldColor=null,beforePhoto=null,shot=0,selected=runCatalog[0],lastLook=0;
+  let orbit=null,originalCar=null,beforePhoto=null,shot=0,selected=runCatalog[0],lastLook=0;
   const input=bindInput(canvas,sim,{panel:()=>layer,action,unlock,photo:()=>orbit,
     zoom:amount=>{if(orbit){setDistance(orbit.distance+amount);dirty=true}},
     changed:()=>{lastLook=performance.now();dirty=true},back});
@@ -67,6 +68,7 @@ function start(){
   const setIcon=(id,name)=>uiIcon($(id),name);
   const set=(id,text)=>uiText($(id),text);
   const topSpeed=cfg=>round(cfg.top*(options.metric?3.6:2.23694))+(options.metric?' km/h':' mph');
+  if(options.model!==starter.kind)sim.changeModel(options.model);
   if(starter.color!==options.paint)sim.repaint(options.paint);
   s.dayCycle=options.dayCycle;s.enabled=options.enabled;s.reduceMotion=options.reduceMotion;
   document.body.classList.toggle('still',s.reduceMotion);
@@ -148,14 +150,14 @@ function start(){
     pause:'Paused',map:'Coral Bay',runs:'Time trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
   };
   function show(name=''){
-    if(name==='garage'&&(!s.vehicle||!['sport','suv','sedan'].includes(s.vehicle.kind)||s.race)){
-      notify(s.race?'Leave the trial to change paint':'Enter a Vela GT, Aero S or Ridge LX');return;
+    if(name==='garage'&&(!s.vehicle||!garageModels.includes(s.vehicle.kind)||s.race)){
+      notify(s.race?'Leave the trial to open the garage':'Enter a civilian car to open the garage');return;
     }
     if(layer==='photo'&&beforePhoto){
       s.hour=beforePhoto.hour;sim.changeWeather(beforePhoto.weather);beforePhoto=null;
     }
-    if(layer==='garage'&&oldColor)sim.repaint(oldColor);
-    orbit=null;oldColor=null;
+    if(layer==='garage'&&originalCar)restorePreview();
+    orbit=null;originalCar=null;
     input.clear();accumulator=0;last=performance.now();dirty=true;
     toastUntil=0;$('toast').classList.remove('show');
     $('toast').classList.toggle('inPhoto',name==='photo');
@@ -194,7 +196,7 @@ function start(){
     uiText($('where').querySelector('b'),s.race?.course.name||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
     $('abandon').hidden=!s.race;
-    document.querySelector('nav [data-open=garage]').disabled=!!s.race||!['sport','sedan','suv'].includes(p.kind);
+    document.querySelector('nav [data-open=garage]').disabled=!!s.race||!garageModels.includes(p.kind);
     uiText($('respawn').querySelector('span'),s.race?'Last gate  (+3 s)':'Reset position');
     $('respawn').disabled=!!s.race?.countdown;
   }
@@ -216,7 +218,7 @@ function start(){
     label('music',stationNames[s.station]);label('showTouch',['Auto','On','Off'][options.touch]);
     $('fullscreen').hidden=!document.fullscreenEnabled;label('fullscreen',document.fullscreenElement?'On':'Off');
     $('cycle').disabled=!!s.race;$('weather').disabled=!!s.race;
-    set('saveNote',driver.saved()?'Best times, paint and preferences stay on this device.':'Storage is unavailable. This session will still work.');
+    set('saveNote',driver.saved()?'Best times, car and preferences stay on this device.':'Storage is unavailable. This session will still work.');
   }
   document.addEventListener('fullscreenchange',()=>{resize();settings()});
   for(let [name,fn] of Object.entries({
@@ -325,7 +327,7 @@ function start(){
     Array.from($('swatches').children).forEach((el,i)=>{
       el.classList.toggle('selected',i===index);el.setAttribute('aria-pressed',String(i===index));
     });
-    $('revert').disabled=paints[index]===oldColor;
+    $('revert').disabled=paints[index]===originalCar.color&&s.vehicle.kind===originalCar.kind;
   }
   paints.forEach((paint,j)=>{
     const button=document.createElement('button');button.setAttribute('aria-label',paintNames[j]);
@@ -333,12 +335,28 @@ function start(){
     button.onclick=()=>choosePaint(j);$('swatches').append(button);
   });
   function garage(){
-    const p=sim.player(),spec=chassis[p.kind];
-    oldColor=p.color;
+    const p=sim.player();
+    originalCar={kind:p.kind,color:p.color,model:p.body.g,top:p.top};
     orbit={yaw:p.yaw-.93,tilt:-.031,height:.23,distance:7.28,fov:.83};
     lastLook=performance.now();
-    set('garageTip','Drag the view to rotate. Apply a colour to keep it.');
-    set('carClass',({sport:'Sports coupe',sedan:'Sedan',suv:'SUV'})[p.kind]+'  /  '+topSpeed(spec));
+    refreshCar();
+  }
+  function restorePreview(){
+    const p=sim.player();
+    p.kind=originalCar.kind;p.color=originalCar.color;
+    p.body.g=originalCar.model;p.top=originalCar.top;
+  }
+  function cycleCar(direction){
+    const index=(garageModels.indexOf(s.vehicle.kind)+direction+garageModels.length)%garageModels.length;
+    if(sim.changeModel(garageModels[index]))refreshCar();
+    else notify(s.heat?'Lose the patrol to switch cars':abs(s.vehicle.speed)>.31||s.vehicle.airborne?
+      'Stop before switching cars':'Find a little more space');
+  }
+  function refreshCar(){
+    const p=sim.player(),spec=chassis[p.kind];
+    const type={sport:'Sports coupe',classic:'Convertible',sedan:'Sedan',suv:'SUV'}[p.kind];
+    set('garageTip',abs(p.speed)>.31?'Stop to switch cars. Paint is available.':'Drag to rotate the view. Apply to keep your changes.');
+    set('carClass',type+'  /  '+topSpeed(spec));
     set('carName',carTitles[p.kind]);$('stats').replaceChildren();
     for(const [label,value] of [['Acceleration',spec.thrust/15],['Braking',spec.braking/28],['Grip',spec.grip/1.2]]){
       const row=document.createElement('div'),bar=document.createElement('i'),fill=document.createElement('b');
@@ -346,12 +364,14 @@ function start(){
     }
     choosePaint(paints.indexOf(p.color));
   }
-  $('revert').onclick=()=>choosePaint(paints.indexOf(oldColor));
+  $('prevCar').onclick=()=>cycleCar(-1);
+  $('nextCar').onclick=()=>cycleCar(1);
+  $('revert').onclick=()=>{restorePreview();refreshCar()};
   $('saveCar').onclick=()=>{
-    oldColor=null;
-    if(s.vehicle===starter){options.paint=s.vehicle.color;store()}
+    originalCar=null;
+    if(s.vehicle===starter){options.paint=s.vehicle.color;options.model=s.vehicle.kind;store()}
     const title=paintNames[paints.indexOf(s.vehicle.color)];
-    show();notify(title+' applied');
+    show();notify(carTitles[s.vehicle.kind]+'  ·  '+title);
   };
 
   function beginPhoto(){

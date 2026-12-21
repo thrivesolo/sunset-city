@@ -123,6 +123,7 @@ function softwareRenderer(canvas){
    }
    const frustum=W*.5/lens*(1+abs(f[1])*.7),bound=sqrt(1+frustum*frustum);
    for(let o of objects){
+     if(o.transparent)continue;
      const ex=o.x-eye[0],ey=o.y-eye[1],ez=o.z-eye[2],dist=sqrt(ex*ex+ez*ez);
      const radius=o.r||5,far=min(o.far||380,radius<4?105:radius<7?155:radius<18?200:485);
      if(dist>far+radius)continue;

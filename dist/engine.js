@@ -26,7 +26,8 @@ const materialCodes=Object.freeze({
   ')':-17, // instrument panel
   'w':-18, // teak planks
   'f':-19,'g':-20,'y':-21, // foliage, red and yellow blossom
-  'j':-22 // fountain jets
+  'j':-22, // fountain jets
+  'h':-23 // transparent safety glass
 });
 function simpleMode(n){
  return n>=0?n:([0,2,2,0,0,0,0,1,1,0,0,1,2,0,0,2,2,0][-n]||0);

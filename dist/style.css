@@ -163,6 +163,11 @@ p,#mapHint {font-weight:470;font-size:14px;color:var(--muted);line-height:1.47}
 #overlay[data-mode=garage] {background:linear-gradient(90deg,#071222f2,#081321d9 23%,transparent 55%);pointer-events:none}
 #overlay[data-mode=garage] #panel {width:clamp(296px,26vw,406px)}
 #garageTip {margin:0 0 20px}
+.modelRow {display:flex;gap:9px;align-items:center;justify-content:space-between;text-align:center}
+.modelRow button {border-radius:5px;background:#fff2;width:40px;height:44px;flex:none}
+#prevCar svg {transform:rotate(180deg)}
+#carClass {margin-top:4px;font-size:9px;letter-spacing:.09em}
+#carName {font-size:clamp(22px,2.22vw,36px);line-height:1.1}
 #carClass,#paintName {color:#cdd7db}
 #stats {margin:12px 0 25px}
 .stat {display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:13px;padding:4px 0}
@@ -342,7 +347,10 @@ p,#mapHint {font-weight:470;font-size:14px;color:var(--muted);line-height:1.47}
   #overlay[data-mode=garage] #panel {width:100%;max-height:47vh}
   #overlay[data-mode=garage] .panelHead {margin-bottom:8px}
   #overlay[data-mode=garage] #stats,#overlay[data-mode=garage] #carClass {display:none}
-  #overlay[data-mode=garage] #garageTip {margin-bottom:8px}
+  #overlay[data-mode=garage] #garageTip {display:none}
+  .modelRow {margin-bottom:8px}
+  .modelRow button {height:37px}
+  #paintName {margin-bottom:7px}
   #panel {padding:3px;width:100%}
   #bindings {grid-template-columns:1fr;gap:0}
   #bindings div {min-height:34px}
@@ -409,6 +417,7 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
   #stats {margin:5px 0 12px}
   .stat {font-size:12px;padding:2px 0}
   #carClass,#garageTip {display:none}
+  .modelRow {margin-bottom:9px}
   #paintName {margin-bottom:7px}
   #swatches {margin-bottom:12px;gap:8px}
   #swatches button {width:40px;height:29px}

@@ -154,12 +154,15 @@
   </section>
   <section data-screen="garage" hidden>
    <p id="garageTip"></p>
-   <div id="carClass"></div>
-   <h2 id="carName"></h2>
+   <div class="modelRow">
+    <button id="prevCar" aria-label="Previous car"><svg><use href="#arrow"/></svg></button>
+    <div aria-live="polite"><h2 id="carName"></h2><div id="carClass"></div></div>
+    <button id="nextCar" aria-label="Next car"><svg><use href="#arrow"/></svg></button>
+   </div>
    <div id="stats"></div>
    <div id="paintName"></div>
    <div id="swatches"></div>
-   <div class="pair"><button id="revert" class="soft">Revert</button><button id="saveCar" class="primary">Apply paint</button></div>
+   <div class="pair"><button id="revert" class="soft">Revert</button><button id="saveCar" class="primary">Apply</button></div>
   </section>
   <section data-screen="controls" hidden>
    <div id="devices" class="segments"><button data-device="keys">Keyboard</button><button data-device="gamepad">Controller</button><button data-device="touch">Touch</button></div>
@@ -207,6 +210,7 @@
 <script src="textures.js"></script>
 <script src="shaders.js"></script>
 <script src="render.js"></script>
+<script src="roadster.js"></script>
 <script src="cars.js"></script>
 <script src="architecture.js"></script>
 <script src="people.js"></script>

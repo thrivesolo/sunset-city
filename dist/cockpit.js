@@ -6,14 +6,14 @@ function cabinHeight(kind){
   return kind==='sport'?1.135:kind==='suv'?1.535:kind==='classic'?1.173:1.307;
 }
 function bonnet(g,kind,paint,eye,side=.34){
-  const suv=kind==='suv',gt=kind==='sport';
-  const y=(gt?.811:suv?1.112:.943)-eye;
+  const suv=kind==='suv',gt=kind==='sport',classic=kind==='classic';
+  const y=(gt?.811:suv?1.112:classic?.856:.943)-eye;
   const co=kind==='taxi'?'#ffb821':kind==='police'?'#192439':paint;
   const colour='%'+co,black='#191c24';
   const width=gt?1.04:.94;
   const tip=(u,k)=>{
     const lift=.074*expLine(abs(u)-.741,.159)+.019*(1-u*u);
-    return [side+width*u*(1.-.133*k*k),y+lift-.062*k-(gt?.166:.076)*k*k,
+    return [side+width*u*(1.-.133*k*k),y+lift-.062*k-(gt?.166:classic?.024:.076)*k*k,
       -.976-k*(1.527-.213*u*u)];
   };
   for(let j=-14;j<14;j++)for(let i=0;i<6;i++){
@@ -36,6 +36,14 @@ function bonnet(g,kind,paint,eye,side=.34){
       const a=tip(.631*s,j/7),b=tip(.631*s,(j+1)/7);
       g.rod(a,b,.003,.003,black,4);
     }
+    if(classic){
+      const line=(u,v)=>{let p=tip(s*u,v);p[1]+=.01;return p};
+      for(let j=0;j<9;j++){
+        const t=.043+j*.025;
+        g.rod(line(.262,t),line(.558,t),.008,.008,black,4);
+      }
+      for(let j=0;j<6;j++)g.rod(line(.847,j/6),line(.847,(j+1)/6),.007,.008,',#e8d7aa',5);
+    }
     if(gt){
       const point=(u,v)=>{let a=tip(s*u,v);a[1]+=.008;return a};
       g.quad(point(.235,.365),point(.434,.365),point(.42,.527),point(.274,.527),black);
@@ -48,9 +56,9 @@ function bonnet(g,kind,paint,eye,side=.34){
   function expLine(x,w){return Math.exp(-x*x/(w*w))}
 }
 function driverCabin(g,kind,paint){
-  const gt=kind==='sport',suv=kind==='suv';
-  const trim=gt?'#d09559':suv?'#876756':',#949ba4';
-  const dash='#1b2028',hide='#2a2e35',seam='#646767',carbon='#10141a',rubber='#11141a';
+  const gt=kind==='sport',suv=kind==='suv',classic=kind==='classic';
+  const trim=classic?',#e5bc76':gt?'#d09559':suv?'#876756':',#949ba4';
+  const dash=classic?'#572f1d':'#1b2028',hide=classic?'#b76f3b':'#2a2e35',seam=classic?'#f4d397':'#646767',carbon='#10141a',rubber='#11141a';
   const silver=',#939ca8',black='#090d12',cloth='#222b31',lit='!#a7e6e0';
   const box=(...args)=>g.box(...args),rod=(a,b,r,t,col,n=7)=>g.rod(a,b,r,t,col,n);
   const plate=(x,y,z,w,h,d,col)=>box(x,y,z,w,h,d,col);
@@ -110,8 +118,15 @@ function driverCabin(g,kind,paint){
     });
   }
   // Roof lining, sun visors, rear view mirror and its short mounting arm.
-  box(.351,.371,-.096,1.683,.119,.792,cloth);
-  for(let s of [-1,1])box(.351+s*.414,.303,-.377,.536,.032,.196,dash);
+  if(classic){
+    rod([-.42,.302,-.452],[1.103,.302,-.452],.029,.028,silver,10);
+    box(.344,.288,-.457,1.482,.013,.011,black);
+    box(.337,.281,-.434,.021,.084,.019,silver);
+    for(let s of [-1,1])box(.351+s*.414,.277,-.436,.341,.054,.029,hide);
+  }else{
+    box(.351,.371,-.096,1.683,.119,.792,cloth);
+    for(let s of [-1,1])box(.351+s*.414,.303,-.377,.536,.032,.196,dash);
+  }
   const mx=.351,my=.207,mz=-.558;
   rod([mx,.34,-.423],[mx,.234,-.615],.019,.016,rubber);
   box(mx,my,mz-.014,.309,.101,.033,black,-.058);
@@ -160,16 +175,16 @@ function driverCabin(g,kind,paint){
       for(let j=0;j<10;j++){
         let b=TAU*j/10,B=TAU*(j+1)/10;
         const hand=abs(sin(a))>.71;
-        const col=i===0||i===63?trim:hand?(j===0||j===1?cloth:rubber):j===3?'#353b41':dash;
+        const col=classic?(j===0||j===7?'#d89158':'#89411c'):i===0||i===63?trim:hand?(j===0||j===1?cloth:rubber):j===3?'#353b41':dash;
         g.quad(rim(a,b),rim(A,b),rim(A,B),rim(a,B),col);
       }
       if(i%2===0)strip(rim(a,2.57),rim(a+.049,2.57),.00085,trim);
     }
     for(let s of [-1,1]){
       const inner=[.036*s,hub[1]+.014,hub[2]-.021],outer=[.154*s,hub[1]+.009,hub[2]-.007];
-      rod(inner,outer,.032,.014,carbon);
+      rod(inner,outer,.032,.014,classic?silver:carbon);
       strip([s*.044,hub[1]-.022,hub[2]+.002],[s*.142,hub[1]-.005,hub[2]+.002],.0048,silver);
-      for(let j=0;j<3;j++)box((.073+j*.018)*s,hub[1]+.01,hub[2]+.007,.013,.014,.006,hide);
+      if(!classic)for(let j=0;j<3;j++)box((.073+j*.018)*s,hub[1]+.01,hub[2]+.007,.013,.014,.006,hide);
       rod([s*.018,hub[1]-.03,hub[2]],[s*.029,hub[1]-.137,hub[2]+.03],.012,.007,silver);
     }
     g.ball(0,hub[1],hub[2],.066,.058,.021,hide,20,10);
@@ -214,7 +229,7 @@ function instrumentDisplay(){
     const identifier=[kind,value,gear,station,floor(hour*60),route?.turn,units].join('-');
     if(lastTime>=0&&abs(t-lastTime)<.052&&identifier===key)return false;
     key=identifier;lastTime=t;
-    const white='#eff4f6',ice='#93e9e6',amber='#ffbf66',red='#ff6859';
+    const vintage=kind==='classic',white=vintage?'#fff0cc':'#eff4f6',ice=vintage?'#f7c47a':'#93e9e6',amber='#ffbf66',red='#ff6859';
     const write=(str,x,y,size,color=white,align='center')=>{
       c.font='bold '+size+'px Arial';c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(str,x,y);
     };
@@ -222,10 +237,14 @@ function instrumentDisplay(){
     const arc=(x,y,r,a,b,width,color)=>{
       c.beginPath();c.arc(x,y,r,a,b);c.strokeStyle=color;c.lineWidth=width;c.stroke();
     };
-    c.fillStyle='#0b1420';c.fillRect(0,0,1024,224);
+    c.fillStyle=vintage?'#1b1512':'#0b1420';c.fillRect(0,0,1024,224);
     function instrument(x,v,amount,step,label){
       const angle=n=>PI*(.737+n*1.526);
-      arc(x,111,88,angle(0),angle(1),5,'#354352');
+      if(vintage){
+        arc(x,111,99,0,TAU,6,'#c9b596');arc(x,111,94,0,TAU,2,'#966633');
+        arc(x,111,88,0,TAU,3,'#69432c');
+      }
+      arc(x,111,88,angle(0),angle(1),5,vintage?'#332f2b':'#354352');
       arc(x,111,88,angle(0),angle(v),5,v>.85?red:ice);
       for(let j=0;j<=amount*4;j++){
         const pos=j/(amount*4),a=angle(pos);
@@ -246,7 +265,7 @@ function instrumentDisplay(){
     const minutes=floor(hour*60);
     const clock=String(floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
     c.save();c.translate(512,0);
-    rect(0,0,512,224,'#101a26');
+    rect(0,0,512,224,vintage?'#1c1513':'#101a26');
     write(route?'NAVIGATION':'CORAL BAY',28,25,17,ice,'left');write(clock,485,25,19,white,'right');
     rect(26,45,461,2,'#3c4856');
     if(route&&settings.radar?.width){
