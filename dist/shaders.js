@@ -161,6 +161,12 @@ void main(){
     if(extra.w==4.)normalHint=vec3(dot(extra.xz,pose.zw),extra.y,dot(extra.zx,vec2(pose.z,-pose.w)));
   }
   world=vec3(dot(v.xz,pose.zw)+pose.x,v.y+base,dot(v.zx,vec2(pose.z,-pose.w))+pose.y);
+  if(color.a==4.&&world.y<-.2&&world.x>49.&&world.x<97.){
+    float surf=smoothstep(49.,54.,world.x)*(1.-smoothstep(78.,97.,world.x))*
+      (1.-smoothstep(418.,432.,abs(world.z)));
+    world.y+=surf*(.172*sin(world.x*.822+time*1.707+.53*sin(world.z*.143))+
+      .056*sin(world.x*1.649+time*3.414+world.z*.161)+.061*sin(world.x*.315+time*1.12-world.z*.111));
+  }
   if(color.a==-3.||color.a==-4.){
     world.x+=smoothstep(1.,11.,v.y)*.128*sin(time*1.42+pose.x*.32+pose.y*.13);
     if(color.a==-3.) world.y+=.072*sin(time*2.4+world.x*.84+world.z*.57)*smoothstep(.8,3.7,length(pos.xz));
@@ -300,8 +306,8 @@ vec3 mirror(vec3 ref,vec2 warp,float level){
 // Signed distance to the froth band. The same wave crosses the wet
 // sand and the shallows, keeping their shared edge free of a painted seam.
 float tide(vec2 q){
-  return q.x-51.95+.91*sin(q.y*.381+time*1.44)+.37*sin(q.y*2.13+time*.68)
-    +.24*sin(q.y*.58+time*2.59)+.18*sin(q.y*1.46-time*.94);
+  float edge=49.46+1.142*sin(time*1.17+q.y*.097)+.621*sin(q.y*.387+time*.931);
+  return q.x-edge+.217*sin(q.y*2.14+time*.797)+.144*sin(q.y*1.226-time*1.937);
 }
 float turbulence(vec2 q,vec2 grain,inout vec2 slope){
   float best=1e6,along=0.,lengthSoFar=0.,speed=0.,age=1.;
@@ -358,6 +364,11 @@ vec3 sea(vec3 dir,float dist,float shade){
   float wake=0.;
   if(wakeKind>.5&&distance(q,bowTrail[0].xy)<(wakeKind>1.5?14.:74.))
     wake=turbulence(q,vec2(t.g,b.r),slope);
+  float surf=smoothstep(49.,54.,q.x)*(1.-smoothstep(78.,97.,q.x))*(1.-smoothstep(418.,432.,abs(q.y)));
+  float swell=q.x*.822+time*1.707+.53*sin(q.y*.143);
+  float smallWave=q.x*1.649+time*3.414+q.y*.161;
+  slope.x-=surf*(.46*cos(swell)+.23*cos(smallWave));
+  slope.y+=surf*.087*sin(q.y*.221+time);
   bool pond=world.y>.25;
   vec3 n=normalize(vec3(slope.x,(4.69-nearWater-rain)*(pond?2.:1.),slope.y));
   vec3 ref=reflect(dir,n);
@@ -379,9 +390,18 @@ vec3 sea(vec3 dir,float dist,float shade){
     col+=vec3(.137,.151,.162)*sat(1.-abs(r-4.45)*.47)*sat(1.6*(b.g+t.b-.83));
     return col;
   }
-  float shore=tide(q)+t.g*.98;
-  float foam=(1.-smoothstep(.24,1.31,abs(shore)))*smoothstep(.35,.61,salt);
-  foam+=max(0.,1.-abs(shore-3.8-b.r*1.5)*1.32)*sat((t.g+salt-1.03)*3.);
+  float shore=tide(q)+(t.g-.5)*1.031;
+  float foam=0.;
+  if(shore>-2.&&shore<29.){
+    vec2 beachUV=vec2(q.x+time*.313,q.y);
+    vec3 lace=texture(surface,beachUV*vec2(.56,.343)).rgb;
+    float crest=(1.-smoothstep(.113,.59,abs(shore+(lace.r-.5)*.83)));
+    foam=crest*(.52+lace.g)+smoothstep(.461,.685,lace.g*.65+salt*.35)*
+      (1.-smoothstep(.11,2.53,abs(shore-.64)));
+    foam+=surf*(1.-smoothstep(2.,17.,shore))*smoothstep(.625,.938,sin(swell)+.22*sin(smallWave))
+      *smoothstep(.314,.662,.43*salt+.57*lace.b);
+    col+=surf*vec3(.006,.11,.096)*day*sat(sin(swell));
+  }
   foam*=1.-smoothstep(411.,419.,abs(q.y));
   vec3 spray=vec3(.831,.961,.972)*(.25+day*.78)*(.75+.25*shade);
   return mix(col,spray,sat(foam*.95+wake));
@@ -646,14 +666,18 @@ void main(){
         rgb*=1.+tile*.069+.088*detail.r+.17*grain-.27*smoothstep(.491,.499,joint)*(1.-smoothstep(14.,43.,dist));
         rgb=mix(rgb*lit,mirror(ref,detail.gb*.031,2.4),wet*.22*fresnel);
       }else{
-        float ripple=sin((s.x+detail.r*.126)*32.6+s.y*1.5)*.021;
-        float swash=smoothstep(45.,51.,world.x+detail.g*.85);
-        rgb*=(1.+ripple+detail.g*.109+grain*.24-swash*.24)*lit;
+        float dune=texture(surface,s*.041).g-.5;
+        float ripple=sin(s.x*16.16+dune*17.8+detail.r*4.45+s.y*1.5)*.034;
+        float swash=smoothstep(44.2,48.62,world.x+detail.g*.85+1.484*dune+.32*sin(.8*time+.81*s.y));
+        vec3 speckle=texture(surface,s*vec2(1.18,1.04)).rgb;
+        rgb*=(.929+ripple+detail.g*.18+grain*.37+dune*.211-swash*.251)*lit;
+        rgb*=1.-.21*smoothstep(.86,1.,speckle.b)*(1.-smoothstep(3.,24.,dist));
+        rgb=mix(rgb,mirror(ref,detail.rg*.062,2.38),swash*(.115+.311*fresnel)*shadow);
         rgb+=pow(facing,26.)*vec3(.43,.32,.211)*swash*shadow;
-        if(world.x>48.){
-          float surf=tide(world.xz)+detail.g*.62;
+        if(world.x>45.71){
+          float edge=tide(world.xz)+detail.g*.47;
           vec3 coast=sea(dir,dist,shadow);
-          rgb=mix(rgb,coast,max(smoothstep(-.84,.14,surf),smoothstep(50.2,51.,world.x)));
+          rgb=mix(rgb,coast,max(smoothstep(-.63,.05,edge),smoothstep(49.9,50.81,world.x)));
         }
       }
     }else if(foliage(mode)){

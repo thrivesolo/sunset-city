@@ -43,7 +43,7 @@ function worldData(){
  const umbrellas=Array.from({length:6},(_,i)=>geo(umbrella,i)),lamp=geo(streetlight),light=geo(signal);
  function tree(x,z,y=.12,n=floor(random()*palms.length)){place(palms[n],x,z,random()*TAU,y,5,225);obstacle(x,z,.5,.5,8)}
  const floorG=new Geometry();
- floorG.plane(-300,0,5200,5200,-.42,'~#28abbc');
+ openSea(floorG);
  floorG.plane(-197,0,420,838,-.034,'@#48494e'); // mainland
  floorG.plane(-672,0,258,642,-.034,'@#48494e');
  floorG.plane(31.5,0,37,838,-.068,'^#f7d69d');
@@ -196,8 +196,8 @@ function worldData(){
    }
    Object.assign(o,{x,y,z,a})
  }
- const furniture=dressCity(objects,place,geo,bounds);
- return {objects,bounds,ramps,mapFootprints,boats,furniture}
+ const {furniture,guests}=dressCity(objects,place,geo,bounds);
+ return {objects,bounds,ramps,mapFootprints,boats,furniture,guests}
 }
 function land(x,z,r=0){
  if(x>=-407+r&&x<=49-r&&abs(z)<419-r)return true;

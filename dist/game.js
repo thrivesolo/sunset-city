@@ -408,7 +408,16 @@ function game(city,sound,notify,profile=driverHistory()){
     let water=!land(p.x,p.z);
     if(water&&!p.swim){notify('Swim close to a boat to board');sound.step?.('swim',true)}
     p.swim=water;
-    if(water){wasJump=handbrake;p.y=-1.79+.039*sin(state.elapsed*3.6);p.vy=0;return}
+    if(water){
+      wasJump=handbrake;
+      // Wade down the exposed shelf before switching to a front crawl.
+      const depth=abs(p.z)<419&&abs(p.z+76)>7.1?clamp((p.x-49)/2.967):1;
+      p.wading=p.x>49&&depth<.787;
+      const y=-1.783+.039*sin(state.elapsed*3.6)+swell(p.x,p.z,state.elapsed);
+      p.y=p.x>49?mix(-.06,y,depth):y;
+      p.vy=0;return;
+    }
+    p.wading=false;
     const y=physics.elevation(p.x,p.z);
     if(handbrake&&!wasJump&&p.y<=y+.045)p.vy=5.72;
     wasJump=handbrake;
@@ -557,7 +566,7 @@ function game(city,sound,notify,profile=driverHistory()){
     }
     for(let b of boats){
       const phase=state.elapsed*1.586+b.x*.034+b.z*.093;
-      b.y=-.422+(.048+state.rain*.057)*sin(phase);
+      b.y=-.422+(.048+state.rain*.057)*sin(phase)+swell(b.x,b.z,state.elapsed);
       const motion=b.body.motion??=new Float32Array(4);
       motion[2]=(b.pitch||0)+.012*sin(phase+.37);
       motion[3]=(b.roll||0)+.019*sin(phase*.82);
@@ -797,10 +806,11 @@ function game(city,sound,notify,profile=driverHistory()){
        z:mix(car.z+side*.724*sin(car.yaw),entering?z:p.z,k)};
      if(k>.17)human(personAt,0,car.yaw-side*(1-k)*1.18,k*PI,1,car.y-.516*(1-k));
    }else if(state.ped&&!hidden){
-     const action=p.swim?'swim':abs(p.vy)>.12?'jump':p.pace?'walk':'idle';
+     const action=p.swim&&!p.wading?'swim':abs(p.vy)>.12?'jump':p.pace?'walk':'idle';
      const phase=action==='idle'?(state.elapsed*1.27)%TAU:p.phase;
      human(p,0,p.yaw,phase,p.pace,p.y,action);
    }
+   if(!run)coastalVisitors(p,renderTime(k),city.guests,boats,human);
    if(state.trip){
      const ticket=state.trip,marker=state.waypoint,passenger=ticket.person;
      if(marker&&!ticket.transfer&&dist(marker,p)<109){

@@ -1,6 +1,6 @@
 // All poses share the same skeleton. The phase advances one turn per full stride.
 function person(g, seed, phase = 0, pace = 0, action = 'walk') {
-  const passenger=action==='passenger',wave=action==='wave';
+  const rest=action==='rest',passenger=action==='passenger'||rest,wave=action==='wave';
   const seated=action==='drive'||passenger,swimming=action==='swim',jump=action==='jump',idle=action==='idle';
   const hero = seed === 0;
   let state = (seed + 127) >>> 0;
@@ -53,7 +53,7 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
   // Two-link leg IK keeps the supporting sneaker flat. Swing leg folds at the knee.
   for(const s of [-1,1]) {
     if(seated){
-      const hip=[s*.117,.947,0],knee=[s*.132,1.04,-.362],ankle=[s*.127,.813,-.69];
+      const hip=[s*.117,.947,0],knee=[s*.132,rest?.976:1.04,rest?-.442:-.362],ankle=[s*.127,rest?.914:.813,rest?-.835:-.69];
       tube(hip,knee,.107,.079,pants);tube(knee,ankle,.079,.054,pants);continue;
     }
     const p = s*swing, free = Math.max(0,s*lift);
@@ -275,7 +275,12 @@ function person(g, seed, phase = 0, pace = 0, action = 'walk') {
   }
   if(seated){
     for(let i=0;i<g.n;i+=9){
-      g.raw[i]+=passenger?.401:-.401;g.raw[i+1]=g.raw[i+1]/sy-.499;g.raw[i+2]+=.226;
+      if(rest){
+        const v=(g.raw[i+1]-.947)*.72;
+        g.raw[i+1]=.364+v;g.raw[i+2]+=max(0,v)*.74-.102;
+      }else{
+        g.raw[i]+=passenger?.401:-.401;g.raw[i+1]=g.raw[i+1]/sy-.499;g.raw[i+2]+=.226;
+      }
     }
   }
   if(swimming){

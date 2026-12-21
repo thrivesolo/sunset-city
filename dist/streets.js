@@ -307,6 +307,7 @@ function dressCity(objects,place,geo,bounds){
   parkDetails(stand,geo,props,bench,metal);
   landscape(stand,geo,props,bounds);
   maritimeDistrict(stand,geo,props);
-  return props;
+  const guests=seaside(objects,place,geo,stand,props);
+  return {furniture:props,guests};
 }
 

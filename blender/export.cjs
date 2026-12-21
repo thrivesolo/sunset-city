@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const vm = require('node:vm'), zlib = require('node:zlib');
 const read = file => fs.readFileSync(path.join(__dirname,'..','dist',file+'.js'),'utf8');
-const scripts = ['engine','roadster','cars','architecture','props','people','gardens','landmarks','west','streets','world','routes','handling','traffic','effects','runs','cockpit','rides','freeroam','game'].map(read);
+const scripts = ['engine','roadster','cars','architecture','props','people','gardens','landmarks','coast','west','streets','world','routes','handling','traffic','effects','runs','cockpit','rides','freeroam','game'].map(read);
 const placements = vm.runInNewContext(read('placements')+'; globalThis.SC_PLACEMENTS || {}', {});
 const source = scripts.join('\n;\n') + `
 function tagged(fn, describe){

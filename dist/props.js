@@ -87,6 +87,7 @@ function palm(g, seed, height = 10) {
 }
 
 function umbrella(g,seed) {
+  g.parasol=true;
   const r=coastRandom(seed), hue=['#f34b50','#00a8b0','#ff9b29','#4084e5','#fa5e85'][Math.floor(r()*5)];
   const ivory='#fff4d5', z=-.45;
   g.rod([0,0,z],[0,2.59,z],.055,.038,'#e8c28a',6);
