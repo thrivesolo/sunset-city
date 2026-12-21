@@ -273,7 +273,7 @@ function game(city,sound,notify){
     p.steer=approach(p.steer,steer,4.27,dt);
     const yaw=p.yaw+p.steer*dt*(p.speed<0?-1:1)*(1.21-abs(p.speed)*.016)*clamp(abs(p.speed)*.4);
     const x=p.x+sin(yaw)*p.speed*dt,z=p.z-cos(yaw)*p.speed*dt;
-    const afloat=inBay(x,z)&&[-6,0,6].every(l=>!land(x+l*sin(yaw),z-l*cos(yaw),-1.82));
+    const afloat=inBay(x,z)&&[-6,0,6].every(l=>inWater(x+l*sin(yaw),z-l*cos(yaw),1.82));
     if(!afloat||boats.some(b=>b!==p&&hypot(b.x-x,b.z-z)<8.39)){
       if(abs(p.speed)>5)bump(abs(p.speed)*.63,null);
       p.speed*=-.253;
@@ -405,11 +405,21 @@ function game(city,sound,notify){
     state.route=navigation.describe(player(),point);
   }
   function navigate(x,z,site){
-    setWaypoint(navigation.destination(x,z,site,player()));
+    if(state.race)return false;
+    const dest=navigation.destination(x,z,site,player());
+    if(!dest){notify('The low bridges block this route');return false}
+    setWaypoint(dest);return true;
   }
   function updateRoute(p,dt){
     routeTimer-=dt;
     if(!state.waypoint){state.route=null;return}
+    const marine=!!(p.kind==='boat'||p.swim);
+    if(marine!==state.waypoint.marine){
+      const target=state.waypoint;
+      const next=navigation.destination(target.x,target.z,null,p);
+      if(!next){setWaypoint(null);notify('No water route through this bridge');return}
+      setWaypoint({...next,name:target.name});
+    }
     if(dist(p,state.waypoint)<(p.kind==='boat'?11:p.kind?7.29:3.1)){
       setWaypoint(null);notify('Destination reached');return;
     }

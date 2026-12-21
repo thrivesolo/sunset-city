@@ -73,19 +73,18 @@ function makeRoadNetwork(){
 }
 
 function createNavigation(network,world){
+  const sea=waterGraph();
   // The marker may be in a plaza or on the beach. Pick a legal stopping
   // point on the facing street when the pin falls inside a building.
   function destination(x,z,site,player){
     let target=site?{x:site.x,z:site.z}:{x,z};
     const marine=player.swim||player.kind==='boat';
     if(marine){
-      target.x=clamp(target.x,-947,298);target.z=clamp(target.z,-578,578);
-      if(land(target.x,target.z)){
-        const dock=world.boats.reduce((a,b)=>range2D(a,target)<range2D(b,target)?a:b);
-        target={x:dock.x,z:dock.z};
-        return {...target,name:'Mooring',marine:true};
-      }
-      return {...target,name:street(target.x,target.z),marine:true};
+      const closest=sea.point(target);
+      if(!sea.path(player,closest))return null;
+      const nearLand=!inWater(target.x,target.z,4.25);
+      const label=site?site.name+' shore':nearLand?'Shoreline':zone(closest.x,closest.z);
+      return {...closest,name:label,marine:true};
     }
     const q=network.project(target);
     const blocked=world.bounds.some(b=>abs(target.x-b.x)<b.w+1.25&&abs(target.z-b.z)<b.d+1.25);
@@ -100,7 +99,8 @@ function createNavigation(network,world){
   function describe(player,target,customPath=null){
     if(!target)return null;
     const direct=target.marine||player.kind==='boat'||player.swim;
-    const path=customPath?customPath.slice():direct?[player,target]:network.path(player,target);
+    const path=customPath?customPath.slice():direct?sea.path(player,target):network.path(player,target);
+    if(!path)return null;
     if(!direct&&!customPath){
       // Only show the off-road connector when actually off the roadway.
       if(range2D(path[0],player)>9.25)path.unshift({x:player.x,z:player.z});
@@ -122,11 +122,85 @@ function createNavigation(network,world){
         distance=range2D(a,b);streetName=roadName(b,c);
         if(abs(delta)<.31)turn='straight';
       }else if(direct){
-        turn='water';
+        turn='water';distance=range2D(a,b);
+        if(c)streetName='Follow the coast';
       }
     }
     return {path,turn,distance,meters:max(meters,range2D(player,target)),street:streetName};
   }
-  return {destination,describe};
+  return {destination,describe,sea};
 }
 
+
+// Navigable water lies inside the existing world bounds. The three low
+// bridges divide the channel into basins. Skirt the *wide* part of the pier
+// too, even where the deck extends beyond the walking strip.
+const waterBarriers=[
+  [-407,49,-419,419],[-801,-543,-321,321],[22,103,-84,-68],[61,99,-96,-56],
+  ...bridges.map(z=>[-546,-403,z-10,z+10])
+];
+function inWater(x,z,pad=0){
+  return inBay(x,z)&&!waterBarriers.some(b=>x>=b[0]-pad&&x<=b[1]+pad&&z>=b[2]-pad&&z<=b[3]+pad);
+}
+function waterGraph(){
+  const radius=4.25,pad=radius+.82;
+  const rects=waterBarriers.map(([l,r,t,b])=>[l-radius,r+radius,t-radius,b+radius]);
+  const ready=p=>inWater(p.x,p.z,radius);
+  function clear(a,b){
+    for(const box of rects){
+      let near=0,far=1;
+      for(let i=0;i<4;i+=2){
+        const key=i?'z':'x',d=b[key]-a[key];
+        if(abs(d)<1e-8){
+          if(a[key]<box[i]||a[key]>box[i+1]){near=2;break}
+        }else{
+          const t0=(box[i]-a[key])/d,t1=(box[i+1]-a[key])/d;
+          near=max(near,min(t0,t1));far=min(far,max(t0,t1));
+        }
+      }
+      if(near<=far)return false;
+    }
+    return true;
+  }
+  const corners=[];
+  for(let [l,r,t,b] of waterBarriers)for(let x of [l-pad,r+pad])for(let z of [t-pad,b+pad]){
+    if(ready({x,z}))corners.push({x,z});
+  }
+  const edges=corners.map(a=>corners.map(b=>clear(a,b)?range2D(a,b):Infinity));
+  function shoreline(p){
+    const options=corners.slice();
+    for(let [l,r,t,b] of waterBarriers){
+      for(let x of [l-pad,r+pad])options.push({x,z:clamp(p.z,t-pad,b+pad)});
+      for(let z of [t-pad,b+pad])options.push({x:clamp(p.x,l-pad,r+pad),z});
+    }
+    return options.filter(ready).sort((a,b)=>range2D(a,p)-range2D(b,p));
+  }
+  function point(p){
+    const q={x:clamp(p.x,-948,298),z:clamp(p.z,-578,578)};
+    return ready(q)?q:shoreline(q)[0];
+  }
+  function path(from,to){
+    const a=point(from),b=point(to);
+    if(clear(a,b))return [a,b];
+    const costs=corners.map(c=>clear(a,c)?range2D(a,c):Infinity);
+    const back=corners.map(()=>-1),open=new Set(corners.keys());
+    let best=Infinity,end=-1;
+    while(open.size){
+      let node=-1,d=Infinity;
+      for(const k of open)if(costs[k]<d){d=costs[k];node=k}
+      if(node===-1||d>best)break;
+      open.delete(node);
+      const candidate=d+range2D(corners[node],b);
+      if(candidate<best&&clear(corners[node],b)){end=node;best=candidate}
+      for(let j of open){
+        const next=d+edges[node][j];
+        if(next<costs[j]){costs[j]=next;back[j]=node}
+      }
+    }
+    if(end<0)return null;
+    const line=[b];
+    for(let j=end;j>=0;j=back[j])line.unshift(corners[j]);
+    return [a,...line];
+  }
+  return {point,path,shoreline,clear};
+}

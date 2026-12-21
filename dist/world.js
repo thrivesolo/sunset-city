@@ -168,7 +168,7 @@ function worldData(){
    place(g,-480,z,0,0,83)
  }
  function berth(...args){let hull=place(...args);boats.push(hull);return hull}
- for(let k=0;k<16;k++)berth(geo(yacht,k),-420-random()*98,-296+k*39+(k%2)*12,random()*TAU,-.43,9,260);
+ for(let k=0;k<16;k++)berth(geo(yacht,k),-420-random()*98,-296+k*39+(k%2)*12+(k===7?-11:k===8?6:0),random()*TAU,-.43,9,260);
  for(let z=-370;z<384;z+=12){
    if(abs(z+76)<10)continue;
    let r=random(),x=10.64+r*.89;
@@ -192,7 +192,7 @@ function worldData(){
  place(pier,63,-76,0,0,46);
  place(geo(ferris),82,-76,-.43,.16,31);obstacle(82,-76,27,15,42);
  berth(geo(yacht,44),59,58,2.77,-.43,9,315);
- berth(geo(yacht,13),61,-61,PI/2,-.43,9,315);
+ berth(geo(yacht,13),61,-48,PI/2,-.43,9,315);
  for(let [id,transform] of Object.entries(globalThis.SC_PLACEMENTS||{})){
    let o=objects[id]; if(!o)continue;
    const {x,y,z,a,bound,footprint}=transform;
