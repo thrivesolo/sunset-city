@@ -257,7 +257,7 @@ function start(){
     if(!modal&&!document.hidden){
       let n=max(1,Math.ceil(dt*80));for(let i=0;i<n;i++)sim.step(dt/n);
       let cam=sim.camera(dt,canvas.width/canvas.height);
-      render(sim.scene(),cam,s.hour,s.elapsed);hud(now);
+      render(sim.scene(),cam,s.hour,s.elapsed,{wet:s.wet,rain:s.rain});hud(now);
       slow=delta>.031?slow+1:max(0,slow-2);if(!software&&slow>45&&quality>.65){quality*=.84;resize();slow=0}
     }
     mixAudio();requestAnimationFrame(frame)

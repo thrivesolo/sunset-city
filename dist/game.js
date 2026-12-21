@@ -1,12 +1,12 @@
 'use strict';
 const carTitles={sport:'Vela GT',boat:'Marlin 42',sedan:'Aero S',taxi:'City Cab',suv:'Ridge LX',police:'Patrol'};
-const paints=['#ff391c','#f2e8ca','#069d9c','#c2307c','#4378b8','#eeaf2d','#222f43','#b6d6e6','#823ed1'];
+const paints=['#e72a15','#f2e8ca','#069d9c','#c2307c','#4378b8','#eeaf2d','#222f43','#b6d6e6','#823ed1'];
 const HOME={x:5.9,z:61.64,yaw:0};
 function game(city,sound,notify){
  const random=rng(987),{objects,bounds,ramps}=city,roster=[],crowd=[],pursuit=[],cache=new Map();
  const boats=city.boats.map(o=>({kind:'boat',x:o.x,z:o.z,y:o.y,yaw:PI-o.a,speed:0,steer:0,drift:0,body:o,home:[o.x,o.z,PI-o.a]}));
- const state={boats,hour:17.78,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,mode:0,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,dayCycle:true,looking:0,offset:0,tilt:0,started:false};
- let follow=-.113,camHeight=2.27,impact=0,brake=0,seatCooldown=0;
+ const state={boats,hour:17.61,wet:.64,rain:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,mode:0,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,dayCycle:true,looking:0,offset:0,tilt:0,started:false};
+ let follow=-.27,camHeight=1.87,impact=0,brake=0,seatCooldown=0;
  const key=new Set(),down=(...codes)=>codes.some(k=>key.has(k)),dist=(p,q)=>hypot(p.x-q.x,p.z-q.z);
  function getG(name,fn){
   if(!cache.has(name)){let g=new Geometry();fn(g);cache.set(name,g)}
@@ -14,8 +14,10 @@ function game(city,sound,notify){
  }
  function auto(kind,color,x,z,yaw,route=null){
   let g=getG(kind+color,g=>makeCar(g,kind,color)),body=baseObject(g,x,z,-yaw,ground(x,z),3,182);
-  let shadow=baseObject(getG('carShadow',g=>g.plane(0,0,3.21,6.46,0,'_#170e29')),x,z,-yaw,.006,3,85);shadow.flat=shadow.decal=true;
+  let shadow=baseObject(getG('carShadow',g=>g.plane(0,0,3.63,7.42,0,'_#0a0811')),x,z,-yaw,.006,3,85);shadow.flat=shadow.decal=true;shadow.alpha=.91;
   let car={kind,color,x,z,yaw,y:ground(x,z),body,shadow,speed:0,steer:0,drift:0,vy:0,route,top:kind==='sport'?59:kind==='suv'?39:kind==='police'?53:46,blocked:0};
+  body.car=car;
+  body.motion=new Float32Array(4);body.vehicle=new Float32Array([0,1,0,0]);
   if(kind==='police'){
    car.bar=baseObject(getG('bar0',g=>bar(g,0)),x,z,0,0,3,175)
   }
@@ -230,6 +232,7 @@ function game(city,sound,notify){
    let p=player();
    if(p.kind==='boat')sail(p,dt);else if(state.vehicle)drive(p,dt);else walk(p,dt);
    for(let c of roster)if(c.route)ai(c,dt);
+   for(let c of roster)c.spin=((c.spin||0)+dt*c.speed/(c.kind==='sport'?.363:c.kind==='suv'?.396:.337))%TAU;
    for(let w of crowd){
     w.z+=w.dir*w.pace*dt;if(abs(w.z)>w.limit)w.dir=-Math.sign(w.z);
     w.motion+=dt*w.pace*4.3;
@@ -250,8 +253,8 @@ function game(city,sound,notify){
    let p=player(),car=state.vehicle,far=state.mode===1,hood=state.mode===2;
    let yaw=(hood?p.yaw:follow)+state.offset+(down('KeyV')?PI:0);
    let zoom=clamp((1.48-aspect)*.65,0,.8);
-   let distance=hood?(car ? .49 : 0):car?(far?9.6:6.36)+zoom*3.1:far?5.85:3.55;
-   let y=car?(hood?1.45:far?3.68:2.3+zoom*.38):(hood?1.73:far?2.45:1.84);
+   let distance=hood?(car ? .49 : 0):car?(far?9.6:6.23)+zoom*3.1:far?5.85:3.55;
+   let y=car?(hood?1.45:far?3.68:1.93+zoom*.38):(hood?1.73:far?2.45:1.84);
    if(p.kind==='boat'){distance=hood?0:far?25:17;y=hood?4.65:far?9:6.25}
    if(p.swim)y=hood?2.05:far?4.85:3.19;
    let offset=hood?0:car?0:.43;
@@ -263,8 +266,9 @@ function game(city,sound,notify){
       if(bounds.some(t=>t.w>1&&t.h>camHeight&&abs(t.x-a)<t.w+.3&&abs(t.z-b)<t.d+.3)){distance=max(.42,k-.36);break}
     }
    }
-   state.camera={pos:[x-sin(yaw)*distance,camHeight-state.tilt*(hood?0:distance*.74),z+cos(yaw)*distance],pitch:(hood?-.062:car?far?-.194:-.128:far?-.178:-.13)+state.tilt,yaw,fov:(car?1.04:1.02)+min(.106,abs(p.speed)*.0024)+zoom*.3};
+   state.camera={pos:[x-sin(yaw)*distance,camHeight-state.tilt*(hood?0:distance*.74),z+cos(yaw)*distance],pitch:(hood?-.062:car?far?-.194:-.083:far?-.178:-.13)+state.tilt,yaw,fov:(car?1.04:1.02)+min(.106,abs(p.speed)*.0024)+zoom*.3};
    if(car&&p.kind!=='boat')state.camera.headlamp=[p.x,p.z,sin(p.yaw),-cos(p.yaw)];
+   state.camera.subject=[p.x,p.y+1.16,p.z];state.camera.speed=abs(p.speed);
    state.camera.patrol=pursuit.some(c=>dist(c,p)<16)?1:0;
    return state.camera
  }
@@ -295,16 +299,17 @@ function game(city,sound,notify){
    }
    for(let c of roster.concat(pursuit)){
      if(dist(c,p)>195)continue;
+     c.body.self=c===p;
+     c.body.vehicle[0]=c===p?brake:c.braking?1:0;
+     c.body.vehicle[1]=+(!!c.route||c===p||!!c.bar);
+     c.body.motion.set([c.spin||0,(c.steer||0)*.43,c.pitch||0,c.roll||0]);
      for(let o of [c.body,c.shadow,c.bar]){
       if(!o)continue;
       o.x=c.x;o.z=c.z;o.a=-c.yaw;o.y=o===c.shadow?ground(c.x,c.z)+.035:c.y;
       if(o===c.bar){let i=floor(state.elapsed*8)%2;o.g=getG('bar'+i,g=>bar(g,i));o.mesh=null}
       if(c!==state.vehicle||state.mode!==2||o===c.shadow)out.push(o)
      }
-     if(c===state.vehicle&&brake&&state.mode!==2){
-       let h=c.kind==='sport'?.832:c.kind==='suv'?1.01:.765;
-       out.push(baseObject(getG('brake'+c.kind,g=>{for(let s of [-1,1])g.box(s*.7,h,2.329,.52,.102,.032,'!#ff4123')}),c.x,c.z,-c.yaw,c.y))
-     }
+
    }
    function human(c,seed,yaw,phase,pace,y){
     let f=pace?floor(phase/TAU*(seed?10:20))%(seed?10:20):0;

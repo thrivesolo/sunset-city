@@ -140,14 +140,15 @@ function worldData(){
     for(let k=0;k<16;k++)g.plane(k-7.5,(len/2-1.9)*s,.53,2.75,y+.001,':#e6e5dc');
     g.plane(s*4.05,s*(-len/2+4.25),7.95,.32,y+.002,':#e6e5dc')
    }
+   if(len===78)streetMarkings(g,abs(x*13+z*9+round(yaw*66))%337);
    place(g,x,z,yaw,0,len*.5+5,170).flat=true;
  }
  for(let x of roadsX){
    let m=x<-500?288:384;
    for(let z=-m;z<m;z+=96){
     stripes(x,z+48,0,78);
-    if(x===0||x===-192||x===-672){
-     place(light,x-9.45,z+9.75,PI/2,.1,8,145);
+    if(signalAt(x,z)){
+     place(light,x-9.45,z+9.75,PI/2,.1,8,145).signal={x,z,axis:'z'};
      place(light,x+9.45,z-9.75,-PI/2,.1,8,145)
     }
    }
@@ -206,7 +207,8 @@ function worldData(){
    }
    Object.assign(o,{x,y,z,a})
  }
- return {objects,bounds,ramps,mapFootprints,boats}
+ const furniture=dressCity(objects,place,geo);
+ return {objects,bounds,ramps,mapFootprints,boats,furniture}
 }
 function land(x,z,r=0){
  if(x>=-407+r&&x<=49-r&&abs(z)<419-r)return true;

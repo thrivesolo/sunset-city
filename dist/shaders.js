@@ -196,7 +196,8 @@ precision highp sampler2DShadow;
 uniform sampler2DShadow nearMap,farMap;
 uniform mat4 sm,fm,mirrorVP;
 uniform samplerCube probe;
-uniform sampler2D mirrorTex;
+uniform sampler2D mirrorTex,interiors;
+uniform vec4 pose;
 uniform vec4 headlamp;
 uniform float patrol,mirrorPlane,mirrorEnabled;
 uniform vec3 probePos;
@@ -322,14 +323,24 @@ vec3 glazing(vec3 baseColor,vec3 dir,vec3 n,float dist,bool shop){
   vec3 interior=mix(vec3(1.,.691,.354),vec3(.66,.818,.909),step(.76,variety));
   float levels=.41+variety*.45+.24*ceiling+.37*strip-.29*floorMask-.21*divider-.24*blind;
   float lamps=shop?.83:step(.614,variety);
-  float living=mix(lamps*levels,shop?.16:.018,day);
+  float living=mix(lamps*levels,shop?.196:.029,day);
+  float slot=shop?floor(hash(floor(pose.xy)) * 16.):16.+floor(variety*15.99);
+  vec2 roomUV=shop?tex:b;
+  roomUV+=side*.098/(.6+abs(dot(dir,n)));
+  roomUV=clamp(roomUV,vec2(.011),vec2(.989));
+  vec2 address=(vec2(mod(slot,4.),floor(slot/4.))+vec2(roomUV.x,1.-roomUV.y))/vec2(4.,8.);
+  vec3 detail=textureLod(interiors,address,clamp(log2(max(1.,dist*.158)),0.,5.)).rgb;
+  float visibility=1.-smoothstep(36.,100.,dist);
+  vec3 room=detail*mix(vec3(.94,1.,1.18),interior,.18)*mix(shop?1.37:lamps*1.34+.083,shop?.553:.23,day);
+  if(!shop)room*=.86;
+  if(shop)metal=.098;
   vec3 col=baseColor*(.13+.28*day)*(.64+.32*variety);
   float fresnel=pow(1.-sat(dot(-dir,n)),3.);
   float street=1.-smoothstep(3.,23.,world.y);
   vec3 nearby=textureLod(probe,ref,1.67).rgb/.69;
   vec3 reflection=mix(sky,nearby,street*(1.-smoothstep(32.,90.,dist))*.68);
-  col+=reflection*(.198+.315*fresnel+.11*day);
-  col+=interior*living*(1.-fresnel*.45);
+  col+=reflection*(.121+.294*fresnel+.103*day);
+  col+=mix(interior*living,room,visibility)*(1.-fresnel*.39);
   col*=1.-.51*metal*(1.-smoothstep(60.,145.,dist));
   return col;
 }
@@ -343,7 +354,7 @@ vec3 localLighting(vec3 n,vec3 dir,float dist,vec3 baseColor,float mode,vec4 lig
   float shoulder=width/(1.+.135*max(0.,range));
   float cone=smoothstep(1.95,3.01,range)*(1.-smoothstep(7.,32.,range))*
     (1.-smoothstep(1.35,2.39,shoulder))*(1.-smoothstep(.43,1.48,world.y+range*.016));
-  vec3 diffuse=vec3(.75,.86,1.)*cone*(.42+.58*night);
+  vec3 diffuse=vec3(.602,.72,.869)*cone*(.42+.58*night);
   diffuse+=lightMap.rgb*(1.-smoothstep(4.,10.,world.y))*(.58+.55*max(n.y,0.));
   vec3 moving=vec3(0.);
   if(dist<82.&&world.y<5.)for(int i=0;i<6;i++){
@@ -371,7 +382,7 @@ void main(){
   vec3 albedo=tint.rgb, rgb=albedo;
   float emission=0.;
   if(mode==6.||mode==-13.||mode==-14.){
-    float fade=1.-smoothstep(.16,.515,length(tex-.5));
+    float fade=1.-smoothstep(.256,.519,length(tex-.5));
     if(mode==-13.)fade=(1.-smoothstep(.28,.5,abs(tex.x-.5)))*.54;
     frag=vec4(rgb*.69,fade*decalFade);
     return;
@@ -396,7 +407,8 @@ void main(){
   if(mode>=9.5){
     vec3 paint=signColor(mode);
     rgb=paint*mix(.74+.39*lit,vec3(1.17),night*.9);
-    emission=night*smoothstep(.46,.98,max(rgb.r,max(rgb.g,rgb.b)))*.81;
+    if(world.y<1.27)rgb=paint*(.87-.29*night);
+    emission=night*smoothstep(.46,.98,max(rgb.r,max(rgb.g,rgb.b)))*.68;
   }else if(mode==4.){
     rgb=sea(dir,dist,shadow);
     emission=max(0.,rgb.r-1.1);
@@ -409,7 +421,7 @@ void main(){
     float on=1.-step(.5,abs(phase-signalPhase));
     rgb=albedo*(.108+on*1.37);emission=on;
   }else if(mode==-7.||mode==-8.){
-    float on=mode==-7.?(.33+night*.36+vehicle.x*.87):(.61+night*.81)*vehicle.y;
+    float on=mode==-7.?(.76+night*.29+vehicle.x*1.17):(.61+night*.81)*vehicle.y;
     rgb=albedo*(on+.13*day);
     emission=min(1.,on*on*1.26);
   }else if(mode==-2.||mode==-12.){
@@ -438,9 +450,9 @@ void main(){
     }else if(glass){
       rgb=albedo*lit*.34+environment*(.313+.56*fresnel);
     }else{
-      rgb=albedo*lit*.446+environment*(.56+.36*fresnel);
+      rgb=albedo*lit*.446+environment*(.56+.36*fresnel)*(.081+.91*albedo.r);
     }
-    rgb+=vec3(1.22,.96,.649)*specular;
+    rgb+=vec3(1.22,.96,.649)*specular*(chrome?.48+.52*albedo.r:1.);
     emission=smoothstep(.72,1.53,specular);
   }else{
     if(mode==7.||mode==5.){

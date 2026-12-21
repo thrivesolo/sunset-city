@@ -79,11 +79,17 @@ class Geometry{
    }prev=row;
   }
  }
- label(text,x,y,z,w,h,yaw,fg,bg){
-   let key=JSON.stringify([text,fg,bg]),id=labelIDs.get(key);
-   if(id==null){id=labelList.length;labelList.push([text,fg,bg]);labelIDs.set(key,id)}
+ label(text,x,y,z,w,h,yaw,fg,bg,style){
+   let key=JSON.stringify([text,fg,bg,style]),id=labelIDs.get(key);
+   if(id==null){id=labelList.length;labelList.push([text,fg,bg,style]);labelIDs.set(key,id)}
    let u=cos(yaw)*w*.5,v=-sin(yaw)*w*.5,k=[1,1,1,10+id],a=[x-u,y+h*.5,z-v],b=[x+u,a[1],z+v],c=[b[0],y-h*.5,b[2]],d=[a[0],c[1],a[2]];
-   this.vertex(a,k,0,0);this.vertex(b,k,1,0);this.vertex(c,k,1,1);this.vertex(a,k,0,0);this.vertex(c,k,1,1);this.vertex(d,k,0,1)
+   if(style==='blade'){
+     this.vertex(a,k,1,0);this.vertex(b,k,1,1);this.vertex(c,k,0,1);
+     this.vertex(a,k,1,0);this.vertex(c,k,0,1);this.vertex(d,k,0,0);
+   }else{
+     this.vertex(a,k,0,0);this.vertex(b,k,1,0);this.vertex(c,k,1,1);
+     this.vertex(a,k,0,0);this.vertex(c,k,1,1);this.vertex(d,k,0,1);
+   }
  }
  plane(x,z,w,d,y,col){let a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;this.quad([a,y,c],[b,y,c],[b,y,e],[a,y,e],col)}
  get data(){return this.raw.subarray(0,this.n)}

@@ -113,3 +113,141 @@ function motionData(g){
   return extra
 }
 
+
+// A contact sheet of original miniature interiors. Local wall coordinates and
+// the view vector give these rooms parallax behind the reflective outer pane.
+function makeInteriors(){
+  const sheet=document.createElement('canvas');
+  sheet.width=sheet.height=2048;
+  const c=sheet.getContext('2d'),r=rng(86759);
+  const pick=a=>a[floor(r()*a.length)];
+  const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+  const poly=(col,...p)=>{
+    c.fillStyle=col;c.beginPath();
+    for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
+    c.closePath();c.fill();
+  };
+  function gradient(x,y,h,a,b){
+    const g=c.createLinearGradient(x,y,x,y+h);g.addColorStop(0,a);g.addColorStop(1,b);return g;
+  }
+  function glow(x,y,radius,color){
+    let g=c.createRadialGradient(x,y,1,x,y,radius);g.addColorStop(0,color);g.addColorStop(1,'rgba(250,182,84,0)');
+    box(x-radius,y-radius,radius*2,radius*2,g);
+  }
+  function pendant(x,h,brass){
+    box(x-1,0,2,h,'#282226');
+    poly(brass,x-21,h+9,x-7,h-6,x+7,h-6,x+21,h+9);
+    box(x-19,h+9,38,3,'#fff3c6');glow(x,h+10,63,'#ffcc68cc');
+  }
+  function plant(x,y,s){
+    c.save();c.translate(x,y);c.scale(s,s);
+    for(let i=0;i<30;i++){
+      const d=r()-.5,v=r()*72;
+      poly(pick(['#314632','#687043','#325637','#233632']),-3,0,d*64,-v-32,d*18,-v,1,0);
+    }
+    poly('#c6774c',-19,-28,19,-28,12,0,-12,0);
+    box(-21,-30,42,6,'#854a36');
+    c.restore();
+  }
+  function poster(x,y,w,h,accent){
+    box(x-4,y-4,w+8,h+8,'#2d2322');box(x,y,w,h,'#ecd8b4');
+    box(x+3,y+3,w-6,h-6,accent);
+    c.beginPath();c.arc(x+w*.6,y+h*.39,w*.219,0,TAU);c.fillStyle='#ffd690';c.fill();
+    poly('#284b4a',x+3,y+h-3,x+3,y+h*.69,x+w*.58,y+h*.5,x+w-3,y+h*.78,x+w-3,y+h-3);
+    for(let i=0;i<5;i++)box(x+w*.14,y+h*(.76+i*.036),w*.71,1,'#e4cba2');
+  }
+  const wood='#8a4926',black='#221e20';
+  for(let i=0;i<32;i++){
+    c.save();c.translate(i%4*512,floor(i/4)*256);
+    c.beginPath();c.rect(0,0,512,256);c.clip();
+    const palette=['#713139','#22736a','#b15f32','#354762','#688158','#ae7358'];
+    const accent=pick(palette),material=pick(['#45342c','#524333','#244b51','#432839']);
+    box(0,0,512,256,black);
+    box(0,18,512,199,gradient(0,18,199,material,'#ae7d50'));
+    box(0,197,512,59,gradient(0,197,59,'#ad8456','#584637'));
+    for(let t=0;t<13;t++)box(0,198+t*t*.47,512,1,'#352c2777');
+    for(let t=0;t<14;t++)poly('#432d2988',t*39,196,t*39+1,196,(t-2)*57+3,256,(t-2)*57,256);
+    for(let t=0;t<34;t++)box(t*16,27,1,169,'#20181e3d');
+    if(i<16){
+      if(i%4===0){
+        // An espresso bar with a menu board, cups, stools and pendant lights.
+        box(38,38,428,99,'#211c21');box(48,44,404,85,'#343336');
+        for(let j=0;j<4;j++){
+          for(let k=0;k<8;k++){
+            box(62+j*97,56+k*8,18+r()*43,2,k?'#ede0be':'#ec9b53');
+            box(133+j*97,56+k*8,9,2,'#eee0be');
+          }
+        }
+        box(8,139,498,66,wood);
+        for(let j=0;j<71;j++)box(11+j*7,148,2,52,'#caa064');
+        box(5,135,502,9,'#edc48e');
+        box(146,99,106,36,'#a6a497');box(152,111,93,21,black);
+        for(let j=0;j<11;j++)box(150+j*9,92,7,6,'#fff1d8');
+        for(let j=0;j<4;j++){
+          let x=86+j*110;
+          box(x-3,167,6,56,black);box(x-20,219,40,4,black);box(x-20,163,40,8,accent);
+          pendant(x,42+(j%2)*12,'#20252b');
+        }
+      }else if(i%4===1){
+        // Bottle shelves and a stone counter.
+        box(38,29,435,174,'#251b1a');
+        for(let j=0;j<4;j++){
+          box(47,68+j*31,417,5,'#b47845');box(47,66+j*31,417,2,'#ffcf78');
+          for(let k=0;k<29;k++){
+            const col=pick(['#fbce74','#733123','#3f5433','#9f8d55','#f2dab3']);
+            let x=58+k*14,y=44+j*31+r()*4;
+            box(x,y,4,7,col);box(x-3,y+6,10,59+j*31-y,col);box(x-2,y+9,8,8,'#ffe29d88');
+          }
+        }
+        box(29,159,457,64,gradient(29,159,64,'#d19952','#4e3928'));
+        box(22,155,471,9,'#eed4a0');
+        for(const x of [91,258,429])pendant(x,59,'#94602a');
+      }else if(i%4===2){
+        // Surf shop display, colored garments and stacked boards.
+        for(let j=0;j<4;j++){
+          let x=37+j*36;
+          c.fillStyle=[accent,'#f99049','#eee0a8','#2f625d'][j];
+          c.beginPath();c.ellipse(x,128,18,89,.1,0,TAU);c.fill();box(x,57,2,144,'#fff1cc');
+        }
+        for(let j=0;j<2;j++){
+          box(173,61+j*79,307,4,'#2b2226');
+          for(let k=0;k<11;k++){
+            let x=191+k*26,z=68+j*79;
+            const col=pick([...palette,'#f4e4c0','#6e9d8d']);
+            poly(col,x-22,z+7,x-6,z,x+6,z,x+23,z+6,x+16,z+22,x+12,z+18,x+12,z+57,x-12,z+57,x-12,z+18,x-18,z+21);
+            box(x-1,z-7,2,8,black);box(x-11,z+6,2,47,'#15131544');
+          }
+        }
+        for(let j=0;j<4;j++)glow(76+j*127,41,102,'#ffe2a984');
+      }else{
+        for(let j=0;j<4;j++)poster(38+j*116,39,82,112,pick(palette));
+        box(44,172,425,37,'#835633');box(39,168,434,7,'#fae0b0');
+        for(let k=0;k<4;k++)pendant(83+k*114,31,'#25232a');
+        plant(37,223,1.12);plant(454,218,1.315);
+      }
+    }else{
+      // Floor-to-ceiling curtains, bedside furniture and room accents.
+      const shift=r()*45;
+      poster(153+shift,56,104,73,accent);
+      box(142,141,230,47,wood);
+      box(151,144,96,22,'#eedac4');box(261,144,96,22,'#f2d1b8');
+      box(142,167,230,36,'#d9b994');box(142,188,230,16,accent);
+      box(95,169,42,34,black);box(373,169,42,34,black);
+      for(let x of [117,396]){
+        box(x-2,125,4,44,black);
+        poly('#ffeca8',x-12,119,x+12,119,x+19,146,x-19,146);
+        glow(x,144,88,'#ffbf4bcb');
+      }
+      for(let side of [0,1])for(let j=0;j<9+shift*.17;j++){
+        box(side?512-j*7:j*7,3,8,236,j%2?'#8d654e':'#735445');
+      }
+      if(i%3===0)plant(81,220,.87);
+      if(i%5===0)for(let j=0;j<32;j++)box(0,5+j*6,512,3,'#5c403cdb');
+    }
+    box(0,0,512,25,gradient(0,0,25,'#272427','#64584e'));
+    for(let t=1;t<5;t++){box(t*106-34,11,61,4,'#ffebbf');glow(t*106,17,56,'#ffcd7c54')}
+    box(0,214,512,42,gradient(0,214,42,'#181b2400','#17141d9c'));
+    c.restore();
+  }
+  return sheet;
+}

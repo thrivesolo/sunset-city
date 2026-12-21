@@ -60,6 +60,9 @@ function renderer(canvas){
  }
  const surface=fillTexture(512,materialSheet(),true),atlas=texture(T,gl.LINEAR_MIPMAP_LINEAR);
  anisotropy(surface,4);anisotropy(atlas,8);
+ const interiors=texture(T,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeInteriors());
+ gl.generateMipmap(T);anisotropy(interiors,4);
  let irradiance,written=0;
  const sheet=document.createElement('canvas');
  sheet.width=sheet.height=2048;
@@ -69,14 +72,25 @@ function renderer(canvas){
    const b=sheet.getContext('2d');
    b.textAlign='center';b.textBaseline='middle';
    for(;written<labelList.length;written++){
-     const [text,fg,bg]=labelList[written],x=written%8*256,y=floor(written/8)*64;
+     const [text,fg,bg,style]=labelList[written],x=written%8*256,y=floor(written/8)*64;
      b.fillStyle=bg.replace(/^[!+]/,'');b.fillRect(x,y,256,64);
      const isPlate=text==='SUNDOWN'||text.startsWith('CB ');
      b.fillStyle=fg.replace(/^[!+]/,'');
      b.font=isPlate?'900 40px Arial, sans-serif':text.length<7?'bold 46px Georgia, serif':'bold 42px Arial, sans-serif';
-     if(isPlate){
-       b.fillRect(x+12,y+5,232,3);b.fillRect(x+12,y+56,232,3);
-       b.fillText(text,x+128,y+33,210);
+     if(style==='blade'){
+       b.save();
+       b.translate(x+256,y);b.rotate(PI/2);
+       b.strokeStyle=fg;b.lineWidth=2;b.strokeRect(3,3,58,250);
+       b.fillStyle=fg;b.shadowColor=fg;b.shadowBlur=6;
+       let letters=text.replace(/ /g,''),pitch=219/letters.length;
+       b.font='bold '+min(45,pitch*.93)+'px Arial, sans-serif';
+       for(let i=0;i<letters.length;i++)b.fillText(letters[i],32,21+pitch*(i+.5),48);
+       b.restore();
+     }else if(isPlate){
+       b.fillStyle='#224363';b.fillRect(x,y,256,14);
+       b.font='bold 12px Arial';b.fillStyle='#fff4e1';b.fillText('C O R A L   B A Y',x+128,y+7,159);
+       b.fillStyle='#bc5f32';b.fillRect(x+7,y+58,242,2);
+       b.fillStyle='#152734';b.font='bold 38px Arial';b.fillText(text,x+128,y+38,206);
      }else{
        const tracking=text.length<9?'\u2009':'';
        b.fillText(text.split('').join(tracking),x+128,y+34,231);
@@ -179,20 +193,21 @@ function renderer(canvas){
    }
    let sources=[];
    for(let o of visible){
+     if(o.g.globe&&night>.01)dot(o.x,o.y+3.926,o.z,6.,1.,.682,.335,night*.98);
      if(o.g.lamp&&night>.01)dot(o.x+sin(o.a)*2.91,o.y+6.965,o.z+cos(o.a)*2.91,4.3,1,.76,.414,night*.87);
      if(o.signal!==undefined){
        const phase=signalState(o.signal,clock);
-       for(let s of [-1,1])dot(o.x+sin(o.a)*3.83+cos(o.a)*.24*s,o.y+5.79-.44*phase,o.z+cos(o.a)*3.83-sin(o.a)*.24*s,1.51,phase===2?.1:1,phase===0?.093:.86,phase===2?.56:.04,.29+night*.64);
+       for(let z of [3.83,7.28])dot(o.x+sin(o.a)*z+cos(o.a)*.28,o.y+5.79-.44*phase,o.z+cos(o.a)*z-sin(o.a)*.28,1.51,phase===2?.1:1,phase===0?.093:.86,phase===2?.56:.04,.29+night*.64);
      }
      if(!o.g.car)continue;
      const cs=cos(o.a),sn=sin(o.a),car=o.car,brake=o.vehicle?.[0]||0;
      const rear=(eye[0]-o.x)*sn+(eye[2]-o.z)*cs>0;
-     const sign=rear?1:-1,z=sign*2.38;
+     const sign=rear?1:-1,z=sign*(rear&&car?.kind==='sport'?2.421:2.38);
      const gt=car?.kind==='sport',suv=car?.kind==='suv';
      for(let s of [-1,1]){
        const x=(rear?.695:.61)*s;
        const h=rear?(suv?1.02:gt?.849:.79):suv?.87:gt?.533:.67;
-       const a=rear?.068+brake*.66+night*.48:night*.99;
+       const a=rear?.068+brake*.66+night*.48:night*.99*(o.vehicle?.[1]??1);
        dot(o.x+x*cs+z*sn,o.y+h,o.z+z*cs-x*sn,rear?1.65:2.45,
          rear?1:.706,rear?.031:.862,rear?.011:1,a);
      }
@@ -291,7 +306,7 @@ function renderer(canvas){
      }
      if(o.decal)decals.push(o);else{
        visible.push(o);
-       if(!o.flat&&!o.self&&ds<(r+210)**2)planar.push(o);
+       if(!o.flat&&ds<(r+210)**2)planar.push(o);
      }
    }
    function shadow(t,reach,shift,far){
@@ -348,7 +363,7 @@ function renderer(canvas){
    gl.uniform1f(u.mirrorPlane,mirrorPlane);gl.uniform1f(u.mirrorEnabled,+mirrorEnabled);
    gl.uniform3fv(u.probePos,focus);
    sampler('nearMap',3,closeShadow.tex);sampler('farMap',4,farShadow.tex);
-   sampler('probe',5,probe.tex,C);sampler('mirrorTex',6,plane.tex);
+   sampler('probe',5,probe.tex,C);sampler('mirrorTex',6,plane.tex);sampler('interiors',7,interiors);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);
    points(visible,eye,night,cam);
    gl.uniform4fv(u.pointLight,lampPos);gl.uniform3fv(u.pointColor,lampColor);
