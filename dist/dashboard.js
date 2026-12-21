@@ -1,0 +1,182 @@
+'use strict';
+const $=id=>document.getElementById(id);
+function uiText(element,value){
+  const str=String(value);
+  if(element.textContent!==str)element.textContent=str;
+}
+function uiIcon(el,name){
+  const icon=el.querySelector('use');
+  if(icon.getAttribute('href')!=='#'+name)icon.setAttribute('href','#'+name);
+}
+const compassWords=['N','NE','E','SE','S','SW','W','NW'];
+const stationNames=['Radio off','93.7 Nightwave','106.2 Calypso FM'];
+const direction=yaw=>compassWords[((round(yaw/(PI/4))%8)+8)%8];
+function distanceLabel(meters,metric=true){
+  if(metric)return meters<990?round(meters)+' m':(meters/1000).toFixed(2)+' km';
+  const feet=meters*3.28084;
+  return feet<860?round(feet/5)*5+' ft':(meters/1609.344).toFixed(2)+' mi';
+}
+function localClock(hour){
+  const mins=floor(hour*60);
+  return (floor(mins/60)%12||12)+':'+String(mins%60).padStart(2,'0')+(mins<720?' AM':' PM');
+}
+// Custom, slanted tabular figures. All three positions share the same advance
+// so the readout stays planted through every gear change.
+function createCluster(canvas){
+  const c=canvas.getContext('2d');
+  const digits=[
+    'M13 0H27Q40 0 40 13V49Q40 62 27 62H13Q0 62 0 49V13Q0 0 13 0ZM15 10Q11 10 11 15V47Q11 52 15 52H25Q29 52 29 47V15Q29 10 25 10Z',
+    'M6 11L20 0H30V62H19V14L6 23Z',
+    'M1 19V13Q1 0 14 0H27Q40 0 40 13V23Q40 30 33 35L14 48Q11 50 11 52H40V62H0V53Q0 45 8 40L26 27Q29 25 29 22V14Q29 10 25 10H16Q12 10 12 14V19Z',
+    'M0 0H40V10L24 25H27Q40 25 40 38V49Q40 62 27 62H13Q0 62 0 49V44H11V48Q11 52 15 52H25Q29 52 29 48V39Q29 35 25 35H12V26L28 10H0Z',
+    'M21 0H33L12 37H25V22H36V37H41V47H36V62H25V47H0V37Z',
+    'M2 0H39V10H12L11 23Q13 21 19 21H27Q40 21 40 34V49Q40 62 27 62H13Q0 62 0 49V44H11V48Q11 52 15 52H25Q29 52 29 48V35Q29 31 25 31H16Q12 31 11 35H1Z',
+    'M40 17H29V14Q29 10 25 10H15Q11 10 11 14V26Q14 23 19 23H27Q40 23 40 36V49Q40 62 27 62H13Q0 62 0 49V13Q0 0 13 0H27Q40 0 40 13ZM15 33Q11 33 11 37V48Q11 52 15 52H25Q29 52 29 48V37Q29 33 25 33Z',
+    'M0 0H40V10L19 62H7L28 10H0Z',
+    'M13 0H27Q40 0 40 13V21Q40 28 34 30Q40 33 40 39V49Q40 62 27 62H13Q0 62 0 49V39Q0 33 6 30Q0 28 0 21V13Q0 0 13 0ZM15 10Q11 10 11 14V21Q11 25 15 25H25Q29 25 29 21V14Q29 10 25 10ZM15 35Q11 35 11 39V48Q11 52 15 52H25Q29 52 29 48V39Q29 35 25 35Z',
+    'M0 45H11V48Q11 52 15 52H25Q29 52 29 48V36Q26 39 21 39H13Q0 39 0 26V13Q0 0 13 0H27Q40 0 40 13V49Q40 62 27 62H13Q0 62 0 49ZM15 10Q11 10 11 14V25Q11 29 15 29H25Q29 29 29 25V14Q29 10 25 10Z'
+  ].map(d=>new Path2D(d));
+  let previous='';
+  function text(x,y,word,size,colour,align='right',italic=false){
+    c.fillStyle=colour;c.textAlign=align;c.font=(italic?'italic ':'')+'bold '+size+'px Arial,sans-serif';
+    c.fillText(word,x,y);
+  }
+  return function draw(car,metric){
+    const speed=round(abs(car.speed)*(metric?3.6:2.23694)),boat=car.kind==='boat';
+    const gear=car.speed<-.13?'R':abs(car.speed)<.13?'N':boat?'D':String(max(1,car.gear||1));
+    const rpm=boat?max(.095,abs(car.speed)/34):clamp((car.rpm||876)/7600);
+    const key=[car.kind,speed,gear,round(rpm*64),metric].join('-');
+    if(previous===key)return;
+    previous=key;
+    c.setTransform(canvas.width/220,0,0,canvas.height/114,0,0);
+    c.clearRect(0,0,220,114);
+    c.save();c.transform(.984,0,-.183,.998,39,23);
+    const s=String(speed).padStart(3,'0');
+    for(let i=0;i<3;i++){
+      c.fillStyle=(i===0&&speed<100||i===1&&speed<10)?'#f1f6fa44':'#fffdf8';
+      c.fill(digits[+s[i]],'evenodd');c.translate(45.5,0);
+    }
+    c.restore();
+    // Small gear tile is counter-slanted so its baseline reads with the speed.
+    c.save();c.translate(182,24);c.transform(1,0,-.17,1,0,0);
+    c.fillStyle='#ffc36a';c.beginPath();c.roundRect(0,0,32,32,4);c.fill();
+    text(16,24,gear,22,'#16202a','center');c.restore();
+    text(206,84,metric?'KM/H':'MPH',12.5,'#ffffff','right',true);
+    // Segment length follows engine speed. The tip and redline remain legible
+    // even without colour, and the boat substitutes engine load for rpm.
+    for(let i=0;i<48;i++){
+      const t=i/48,lit=i+.5<=rpm*48;
+      const x=28+i*3.96,y=14.5;
+      const high=i>=41;
+      const h=i%6===0||high?9:5;
+      c.beginPath();c.moveTo(x,y);c.lineTo(x+2.5,y);c.lineTo(x+2.5+h*.23,y-h);c.lineTo(x+h*.23,y-h);c.closePath();
+      c.fillStyle=high?lit?'#ff4737':'#ff604fab':lit?(i>=34?'#ffc65b':'#fff'):'#f6fbff63';c.fill();
+    }
+    text(204,108,carTitles[car.kind].toUpperCase(),11.4,'#fff','right',true);
+    c.fillStyle='#fff9';c.fillRect(26,103,car.kind==='boat'?93:101,1);
+    c.save();c.translate(15,103);c.transform(1,0,-.62,1,0,0);c.fillStyle='#ffbc60';c.fillRect(-.5,-3,3.5,7);c.fillRect(5,-3,3.5,7);c.restore();
+    uiText($('velocity'),speed+(metric?' km/h':' mph')+', gear '+gear);
+  };
+}
+
+function createDashboard(sim,atlas,options){
+  const s=sim.state,draw=createCluster($('gauge')),root=$('hud');
+  const lights=$('startLights'),stage=$('stage'),hints=$('hints');
+  const titles=lights.querySelector('b'),subhead=lights.querySelector('small');
+  const warning=$('wanted'),bars=warning.querySelector('div i'),gauge=stage.querySelector('i');
+  const alertDots=Array.from({length:5},()=>$('stars').appendChild(document.createElement('i')));
+  const exit=document.querySelector('#quick [data-action="KeyF"]');
+  const slide=document.querySelector('#quick [data-key="Space"]');
+  const sprint=document.querySelector('#quick [data-key="ShiftLeft"]');
+  const globalHide=()=>root.classList.contains('lite');
+  let prevVehicle=null,priorMode='',previousDevice='',lastMap=-1000,hintTime=Infinity,lastClock=-1;
+  const distance=m=>distanceLabel(m,options.metric);
+  function instrument(now,device){
+    const p=sim.player(),car=s.vehicle,boat=car?.kind==='boat',r=s.race;
+    const mode=boat?'boat':car?'car':p.swim?'swim':'walk',pad=device==='gamepad';
+    const touch=options.touch===1||options.touch===0&&device==='touch';
+    const reduced=options.lite;
+    const intro=hintTime===Infinity;
+    if(prevVehicle!==car||mode!==priorMode||device!==previousDevice){
+      root.classList.toggle('walk',!car);
+      const noun=boat?'Sail':car?'Drive':p.swim?'Swim':'Walk';
+      uiText($('move'),noun);uiText($('moveKey'),pad?(car?'RT':'L'):'WASD');
+      uiText($('brakeKey'),pad?(p.swim?'LB':'A'):p.swim?'Shift':'Space');
+      uiText($('brake'),boat?'Slow':car?'Handbrake':p.swim?'Swim fast':'Jump');
+      uiText($('enterKey'),pad?'Y':'F');uiText($('enter'),car?'Exit':'Enter');
+      uiText($('runKey'),pad?'D-Pad ↓':'J');
+      uiText(exit,car?'Exit':'Enter');uiText(slide,boat?'Slow':car?'Slide':'Jump');
+      uiText(sprint,p.swim?'Fast':'Run');
+      sprint.hidden=!!car;slide.hidden=!!p.swim;
+      $('speed').hidden=!car;prevVehicle=car;priorMode=mode;previousDevice=device;
+      if(!intro||s.started)hintTime=now+3700;
+      lastMap=-1000;
+    }
+    if(s.started&&hintTime===Infinity)hintTime=now+2900;
+    root.classList.toggle('touch',touch);root.classList.toggle('lite',!!reduced);
+    root.classList.toggle('racing',!!r);
+    if(car&&!globalHide())draw(car,options.metric);
+    if(r){
+      const {course,index,countdown,time}=r;
+      uiText($('stageTitle'),course.name);
+      uiText($('gateCount'),min(index+1,course.gates.length)+' / '+course.gates.length);
+      uiText($('splitTime'),elapsedText(time));
+      gauge.style.transform='scaleX('+clamp(r.progress/course.length)+')';
+      const caution=r.missed||r.wrongWay;
+      const display=countdown>0||time<.72||caution||r.penaltyFlash>0;
+      lights.hidden=!display;lights.classList.toggle('alert',caution||r.penaltyFlash>0);
+      if(display){
+        uiText(titles,countdown>0?Math.ceil(countdown):r.penaltyFlash>0?'+3 SEC':r.missed?'MISSED GATE':r.wrongWay?'WRONG WAY':'GO');
+        uiText(subhead,caution?'Return to the last gate · T':r.penaltyFlash>0?'Checkpoint reset':countdown>0?(pad?'Hold RT to start':touch?'Hold the accelerator':'Hold W to start'):'Follow the gates');
+      }
+      const delta=$('delta');
+      const displayDelta=r.flash>0&&r.delta!==null;
+      uiText(delta,displayDelta?(r.delta>0?'+':'')+r.delta.toFixed(2):r.flash>0?'Gate '+index:'');
+      delta.className=displayDelta&&r.delta>0?'positive':'negative';
+    }else lights.hidden=true;
+    stage.hidden=!r;exit.hidden=!!r;
+    $('wordmark').hidden=!!r||!!s.heat;
+    if(now-lastMap<45)return;
+    lastMap=now;
+    atlas.radar();
+    if(floor(s.hour*60)!==lastClock){
+      lastClock=floor(s.hour*60);uiText($('time').querySelector('span'),localClock(s.hour));
+    }
+    uiIcon($('time'),s.rain?'rain':periodOf(s.hour)===3?'moon':'sun');
+    uiIcon($('audio'),s.enabled?'sound':'mute');
+    $('audio').setAttribute('aria-pressed',String(s.enabled));
+    $('radioLine').hidden=!s.station||!car||!s.enabled||!!r;
+    if(!$('radioLine').hidden)uiText($('radioLine').querySelector('span'),stationNames[s.station]);
+    let district=zone(p.x,p.z),road=street(p.x,p.z);
+    if(district===road)district=district==='Ocean Drive'?'Coral Beach':'Coral Bay';
+    uiText($('district'),district);uiText($('street'),road);
+    uiText($('heading'),direction(car?p.yaw:s.camera.yaw));
+    const guide=$('guide'),route=s.route;
+    guide.hidden=!route;$('distance').hidden=!route;
+    if(route){
+      const turn=route.turn;
+      const braking=!!r&&(turn==='left'||turn==='right')&&p.speed>14&&
+        route.distance<16+max(0,(p.speed*p.speed-146)/39);
+      guide.classList.toggle('braking',braking);
+      uiIcon(guide,turn==='finish'?r?'flag':'pin':turn);
+      uiText($('turnDistance'),braking?'Brake · '+distance(route.distance):turn==='uturn'?'U-turn':distance(route.distance));
+      uiText($('turnName'),turn==='uturn'?(r?'Follow the course':'When safe'):route.street);
+      uiText($('distance'),distance(route.meters));
+    }
+    warning.hidden=!s.heat;
+    if(s.heat){
+      warning.classList.toggle('lost',!s.seen);
+      alertDots.forEach((b,j)=>b.classList.toggle('lit',j<s.heat));
+      uiText($('warning'),s.pinned>.4?'Move to evade  ·  '+Math.ceil(4.5-s.pinned):s.seen?'Police pursuit':'Out of sight');
+      bars.style.transform='scaleX('+clamp(s.pinned>.4?s.pinned/4.5:s.heatTime/(16+3*s.heat))+')';
+    }
+    const ready=sim.closest();
+    $('feet').hidden=!ready;
+    if(ready){
+      uiText($('feet').querySelector('kbd'),pad?'Y':touch?'Tap':'F');
+      uiText($('feet').querySelector('span'),(ready.kind==='boat'?'Board ':'Enter ')+carTitles[ready.kind]);
+    }
+    hints.classList.toggle('out',!!ready||now>hintTime||abs(p.speed)>5.7);
+  }
+  return {instrument,refresh(){lastMap=-1000}};
+}
