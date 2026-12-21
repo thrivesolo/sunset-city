@@ -23,7 +23,7 @@ function game(city,sound,notify){
     analog:{throttle:0,brake:0,x:0,y:0},race:null
   };
   let follow=-.27,camHeight=1.899,arm=6.23,impact=0,seatCooldown=0,routeTimer=0,wasJump=false;
-  let cameraTarget=null,changeSeat=null;
+  let cameraTarget=null,changeSeat=null,returnTo=null;
   const poseBuffer=new Geometry();poseBuffer.dynamic=true;
   const key=new Set(),down=(...codes)=>codes.some(k=>key.has(k)),dist=range2D;
   function controls(){
@@ -178,7 +178,68 @@ function game(city,sound,notify){
     if(car.kind!=='boat')sound.door?.();
     notify(carTitles[car.kind]);
   }
+  function startRun(id,previous=null){
+    const course=runCatalog.find(c=>c.id===id);
+    if(!course||!state.vehicle||state.vehicle.kind==='boat'||state.heat)return false;
+    const p=player();
+    // A closed road time trial is temporary. Keep the parked car, the GPS
+    // pin, the street clock and the rest of the traffic where the player left.
+    if(!state.race)returnTo={x:p.x,y:p.y,z:p.z,yaw:p.yaw,hour:state.hour,elapsed:state.elapsed,
+      mode:state.mode,waypoint:state.waypoint,offset:state.offset,tilt:state.tilt,follow};
+    state.started=true;state.race=makeRun(course,previous);
+    state.waypoint=null;
+    gridPosition();sound.cue?.('count');
+    return true;
+  }
+  function gridPosition(){
+    const run=state.race,p=player();
+    settle(p);
+    Object.assign(p,gatePosition(run));p.y=ground(p.x,p.z);
+    changeSeat=cameraTarget=null;fx.clear();align(p.yaw);arm=6.23;
+    run.wrongWay=run.missed=false;
+    state.route=runDirections(run,p,navigation);
+  }
+  function endRun(){
+    if(!state.race)return false;
+    const p=player(),saved=returnTo;
+    state.race=returnTo=null;
+    settle(p);
+    Object.assign(p,{x:saved.x,y:saved.y,z:saved.z,yaw:saved.yaw});
+    fx.clear();align(saved.yaw);cameraTarget=null;arm=6.23;
+    state.mode=saved.mode;state.hour=saved.hour;state.elapsed=saved.elapsed;
+    state.tilt=saved.tilt;state.offset=saved.offset;follow=saved.follow;
+    setWaypoint(saved.waypoint);notify('Free roam');
+    return true;
+  }
+  function advanceRun(dt,p,control){
+    const run=state.race;
+    if(run.done)return;
+    if(run.countdown>0){
+      const was=Math.ceil(run.countdown);
+      run.countdown=max(0,run.countdown-dt);
+      if(run.countdown<1e-6)run.countdown=0;
+      if(was!==Math.ceil(run.countdown))sound.cue?.(run.countdown?'count':'go');
+      p.rpm=approach(p.rpm,876+control.gas*3230,7,dt);
+      p.braking=true;
+      return;
+    }
+    const before={x:p.x,z:p.z},index=run.index;
+    driveVehicle(p,control,dt,context);
+    drivetrain(p,dt);
+    timeRun(run,before,p,dt,sound);
+    routeTimer-=dt;
+    if(routeTimer<=0||index!==run.index){
+      state.route=runDirections(run,p,navigation);
+      routeTimer=.06;
+    }
+  }
   function reset(caught=false){
+    const run=state.race;
+    if(run){
+      if(run.done||run.countdown>0)return;
+      run.time+=3;run.penalty+=3;run.penaltyFlash=2;run.flash=0;
+      gridPosition();sound.cue?.('count');return;
+    }
     const p=player();changeSeat=null;wasJump=false;
     if(p.kind==='boat'&&!caught){
       [p.x,p.z,p.yaw]=p.home;p.y=-.42;settle(p);align(p.yaw);seatCooldown=0;
@@ -359,20 +420,21 @@ function game(city,sound,notify){
   }
   const context={collision:physics,wet:state.wet,impact:bump};
   function step(dt){
-    if(dt<=0)return;
+    if(dt<=0||state.race?.done)return;
     if(changeSeat){
       changeSeat.t+=dt/.39;
       if(changeSeat.t>=1||abs(changeSeat.car.speed)>3.6)changeSeat=null;
     }
     state.elapsed+=dt;impact-=dt;seatCooldown-=dt;state.looking-=dt;state.horn-=dt;
     state.shake*=Math.exp(-8.81*dt);
-    if(state.started&&state.dayCycle)state.hour=(state.hour+dt/62)%24;
+    if(state.started&&state.dayCycle&&!state.race)state.hour=(state.hour+dt/62)%24;
     const p=player(),control=controls();
     context.wet=state.wet;
-    if(p.kind==='boat')sail(p,dt,control);
+    if(state.race)advanceRun(dt,p,control);
+    else if(p.kind==='boat')sail(p,dt,control);
     else if(state.vehicle){driveVehicle(p,control,dt,context);collide(p)}
     else walk(p,dt,control);
-    for(let c of roster){
+    if(!state.race)for(let c of roster){
       if(c.route)traffic.update(c,dt,state.elapsed,state.ped,pursuit);
       if(c.route||c===p)drivetrain(c,dt);
     }
@@ -384,10 +446,12 @@ function game(city,sound,notify){
       motion[3]=(b.roll||0)+.019*sin(phase*.82);
       Object.assign(b.body,{x:b.x,z:b.z,a:PI-b.yaw,y:b.y});
     }
-    moveCrowd(crowd,roster,p,city,physics,dt,state.elapsed,state.horn);
-    police(dt);
+    if(!state.race){
+      moveCrowd(crowd,roster,p,city,physics,dt,state.elapsed,state.horn);
+      police(dt);updateRoute(p,dt);
+    }
     state.odometer+=abs(p.speed)*dt;
-    fx.step(dt,p,state,sound);updateRoute(p,dt);
+    fx.step(dt,p,state,sound);
     if(down('KeyQ')&&!state.vehicle)state.offset-=2.11*dt;
     if(down('KeyE')&&!state.vehicle)state.offset+=2.11*dt;
     if(state.vehicle&&state.looking<0&&abs(p.speed)>.45){
@@ -485,7 +549,16 @@ function game(city,sound,notify){
     });
     let w=baseObject(wake,p.x,p.z,-p.yaw,-.42,24,82);w.flat=true;out.push(w)
    }
-   for(let c of roster.concat(pursuit)){
+   const run=state.race;
+   if(run&&!run.done){
+     for(let i=run.index;i<min(run.course.gates.length,run.index+2);i++){
+       const g=run.course.gates[i];
+       if(range2D(g,p)>238)continue;
+       const shape=getG('gate'+g.finish,geo=>timingGate(geo,g.finish));
+       out.push(baseObject(shape,g.x,g.z,-g.yaw,ground(g.x,g.z),10.32,248));
+     }
+   }
+   for(let c of run?[p]:roster.concat(pursuit)){
      if(dist(c,p)>195)continue;
      c.body.self=c===p;
      c.body.vehicle[0]=c.braking?1:0;
@@ -543,7 +616,7 @@ function game(city,sound,notify){
      const phase=action==='idle'?(state.elapsed*1.27)%TAU:p.phase;
      human(p,0,p.yaw,phase,p.pace,p.y,action);
    }
-   for(let w of crowd)if(dist(w,p)<85)human(w,w.seed,w.yaw,w.moving?w.motion:0,w.moving?1:0,ground(w.x,w.z));
+   if(!run)for(let w of crowd)if(dist(w,p)<85)human(w,w.seed,w.yaw,w.moving?w.motion:0,w.moving?1:0,ground(w.x,w.z));
    return out
  }
   function changeWeather(index){
@@ -570,5 +643,5 @@ function game(city,sound,notify){
     if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
   }
   return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,
-    physics,navigate,setWaypoint,repaint,changeWeather};
+    physics,navigate,setWaypoint,repaint,changeWeather,startRun,endRun};
 }

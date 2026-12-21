@@ -371,4 +371,3 @@ function doorGeometry(g,kind,color,side){
   g.box(side*.026,y-.127,width-.157,.038,.038,.174,'%'+base);
   for(let [from,to] of [[d,e],[e,f],[f,c],[c,d]])g.rod(from,to,.018,.018,black,5);
 }
-
