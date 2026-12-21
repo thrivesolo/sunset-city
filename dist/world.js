@@ -149,7 +149,7 @@ function worldData(){
     stripes(x,z+48,0,78);
     if(signalAt(x,z)){
      place(light,x-9.45,z+9.75,PI/2,.1,8,145).signal={x,z,axis:'z'};
-     place(light,x+9.45,z-9.75,-PI/2,.1,8,145)
+     place(light,x+9.45,z-9.75,-PI/2,.1,8,145).signal={x,z,axis:'z'}
     }
    }
    if(x!==0&&x!==-576)for(let z=-m;z<=m;z+=96)stripes(x+48,z,PI/2,78)
@@ -186,7 +186,7 @@ function worldData(){
   place(geo(kiosk,z),20,z,-PI/2,.09);obstacle(20,z,4,5);
  }
  let pier=new Geometry();
- pier.box(0,-.11,0,79,.46,15,'#bc8775');pier.box(17,-.1,0,38,.42,39,'#a37160');
+ pier.box(0,-.11,0,79,.46,15,'w#c18a65');pier.box(17,-.1,0,38,.42,39,'w#aa7858');
  for(let i=-39;i<=39;i+=2)pier.box(i,.126,0,.033,.01,15,'#97615c');
  for(let i=-36;i<38;i+=6)for(let s of [-1,1])pier.box(i,-.05,s*7.4,.32,1.6,.32,'#58404f');
  place(pier,63,-76,0,0,46);

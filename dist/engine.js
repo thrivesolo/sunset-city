@@ -23,7 +23,8 @@ const materialCodes=Object.freeze({
   '/':-14, // unlit light pool
   ',':-15, // brushed metal
   '(':-16, // rear-view mirror
-  ')':-17 // instrument panel
+  ')':-17, // instrument panel
+  'w':-18 // teak planks
 });
 function simpleMode(n){
  return n>=0?n:([0,2,2,0,0,0,0,1,1,0,0,1,2,0,0,2,2,0][-n]||0);

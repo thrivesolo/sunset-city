@@ -211,6 +211,35 @@ function renderer(canvas){
        const phase=signalState(o.signal,clock);
        for(let z of [3.83,7.28])dot(o.x+sin(o.a)*z+cos(o.a)*.28,o.y+5.79-.44*phase,o.z+cos(o.a)*z-sin(o.a)*.28,1.51,phase===2?.1:1,phase===0?.093:.86,phase===2?.56:.04,.29+night*.64);
      }
+     if(night>.01&&(o.g.bulbs||o.g.wheel)){
+       const sn=sin(o.a),cs=cos(o.a);
+       const lamp=(x,y,z,r,R,G,B,a)=>dot(o.x+cs*x+sn*z,o.y+y,o.z+cs*z-sn*x,r,R,G,B,a*night);
+       if(o.g.bulbs)for(let b of o.g.bulbs)lamp(...b);
+       if(o.g.wheel){
+         const front=sn*(eye[0]-o.x)+cs*(eye[2]-o.z)>0?1:-1;
+         for(let i=0;i<48;i++){
+           const a=TAU*i/48-clock*.081;
+           const phase=(.5+.5*cos(6*a+clock*1.628));
+           let [R,G,B]=[[1,.137,.18],[1,.637,.162],[.12,.849,1]][floor(i/4)%3];
+           lamp(18.51*sin(a),22.95+18.51*cos(a),1.87*front,2.24,R,G,B,.55+.6*phase);
+           if(i%2===0)lamp(10.7*sin(a),22.95+10.7*cos(a),1.841*front,3.81,R,G,B,.63*phase);
+         }
+         lamp(0,22.95,front*4.14,14.,1,.33,.079,.677);
+       }
+     }
+     if(o.g.yacht&&night>.01){
+       const sn=sin(o.a),cs=cos(o.a);
+       const at=(x,y,z,r,R,G,B,a)=>dot(o.x+cs*x+sn*z,o.y+y,o.z+cs*z-sn*x,r,R,G,B,a*night);
+       at(0,5.41,-1.94,1.92,1.,.862,.61,.91);
+       for(let s of [-1,1]){
+         at(s*1.72,3.4,1.246,1.7,s>0?1:.039,s>0?.07:.91,s>0?.019:.342,.84);
+         at(s*1.439,.994,-7.326,1.4,.19,.683,1.,.81);
+       }
+       if(o.self){
+         sources.push([o.x-5.57*sn,o.y+3.271,o.z-5.57*cs,4.166,.953*night,.67*night,.314*night]);
+         sources.push([o.x-7.417*sn,o.y+1.33,o.z-7.417*cs,2.71,.14*night,.56*night,.871*night]);
+       }
+     }
      if(!o.g.car)continue;
      const cs=cos(o.a),sn=sin(o.a),car=o.car,brake=o.vehicle?.[0]||0;
      const rear=(eye[0]-o.x)*sn+(eye[2]-o.z)*cs>0;
@@ -360,7 +389,7 @@ function renderer(canvas){
      }
      bind(0,probe.tex,C);gl.generateMipmap(C);
    }
-   const mirrorPlane=wet>.1||night>.01?-.034:-.42;
+   const mirrorPlane=cam.wake||!cam.headlamp&&eye[0]>41?-.42:wet>.1||night>.01?-.034:-.42;
    const waterInView=eye[0]>-70||eye[0]<-342||abs(eye[2])>292;
    const mirrorEnabled=quality>0&&(waterInView||wet>.01||night>.01);
    let mirrorVP=view;
@@ -393,6 +422,8 @@ function renderer(canvas){
    sampler('probe',5,probe.tex,C);sampler('mirrorTex',6,plane.tex);sampler('interiors',7,interiors);
    sampler('rearView',8,rear.tex);sampler('display',9,displayTexture);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);
+   gl.uniform1f(u.wakeKind,cam.wake?.kind||0);
+   if(cam.wake)gl.uniform4fv(u.bowTrail,cam.wake.trail);
    points(visible,eye,night,cam);
    gl.uniform4fv(u.pointLight,lampPos);gl.uniform3fv(u.pointColor,lampColor);
    gl.uniform1f(u.signalPhase,2);

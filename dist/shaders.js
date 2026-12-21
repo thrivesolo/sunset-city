@@ -206,6 +206,8 @@ uniform samplerCube probe;
 uniform sampler2D mirrorTex,interiors,rearView,display;
 uniform vec4 pose;
 uniform vec4 headlamp;
+uniform vec4 bowTrail[13];
+uniform float wakeKind;
 uniform float patrol,mirrorPlane,mirrorEnabled;
 uniform vec3 probePos;
 uniform vec4 pointLight[6]; // closest traffic headlights and flashing light bars
@@ -239,31 +241,89 @@ vec3 mirror(vec3 ref,vec2 warp,float level){
   return mix(rgb,fallback,smoothstep(.46,.5,edge));
 }
 
+// Signed distance to the froth band. The same wave crosses the wet
+// sand and the shallows, keeping their shared edge free of a painted seam.
+float tide(vec2 q){
+  return q.x-51.95+.91*sin(q.y*.381+time*1.44)+.37*sin(q.y*2.13+time*.68)
+    +.24*sin(q.y*.58+time*2.59)+.18*sin(q.y*1.46-time*.94);
+}
+float turbulence(vec2 q,vec2 grain,inout vec2 slope){
+  float best=1e6,along=0.,lengthSoFar=0.,speed=0.,age=1.;
+  for(int i=1;i<13;i++){
+    vec4 start=bowTrail[i-1], end=bowTrail[i];
+    vec2 d=end.xy-start.xy,p=q-start.xy;
+    float d2=dot(d,d);
+    float t=sat(dot(p,d)/max(.00001,d2));
+    vec2 offset=p-t*d;
+    float r=dot(offset,offset);
+    float len=sqrt(d2);
+    if(r<best){
+      best=r;along=lengthSoFar+len*t;
+      age=mix(start.w,end.w,t);speed=mix(start.z,end.z,t);
+    }
+    lengthSoFar+=len;
+  }
+  float lateral=sqrt(best),foam=0.;
+  float froth=textureLod(surface,q*.141+time*vec2(.018,-.054),0.).g;
+  float churn=.76*grain.x+.45*grain.y+froth-.6;
+  if(wakeKind>1.5){
+    float r=length(q-bowTrail[0].xy);
+    vec2 radial=(q-bowTrail[0].xy)/max(.01,r);
+    float wave=r*14.-time*5.8-grain.y;
+    float rings=sin(wave)*exp(-r*1.19);
+    slope+=radial*rings*(.88+speed);
+    foam=.18*max(0.,rings)*(.58+speed);
+    foam+=sat(1.21-abs(lateral-.34-along*.19)*3.7)*speed*(1.-age)*churn;
+  }else{
+    float span=1.+min(1.32,along*.285)+.217*max(0.,along-5.);
+    float width=mix(.52,2.04,sat(along*.027));
+    float breakLine=lateral-span+.87*churn;
+    float rim=1.-smoothstep(.13,width,abs(breakLine));
+    float churned=1.-smoothstep(.61,1.58,abs(breakLine+1.11)/width);
+    float wash=1.-smoothstep(.18,1.,lateral/(1.74+along*.068));
+    float stern=smoothstep(11.,14.1,along);
+    float push=smoothstep(.15,3.83,along)*(1.-smoothstep(.51,1.,age));
+    float drive=push*sqrt(speed);
+    foam=drive*(rim*(.48+churn)+churned*churn*.45+stern*wash*(.31+churn));
+    float ripples=sin(breakLine*6.-time*3.77+grain.y*2.);
+    slope+=vec2(ripples,grain.x-.5)*exp(-abs(breakLine)*.56)*drive;
+  }
+  return sat(foam)*smoothstep(.02,.28,churn+.076);
+}
+
 vec3 sea(vec3 dir,float dist,float shade){
   vec2 q=world.xz;
   float phase=time*.041;
   vec4 t=texture(surface,q*vec2(.019,.034)+vec2(phase*.32,phase*.47));
   vec4 b=texture(surface,q.yx*vec2(.056,.019)-vec2(phase*.51,phase*.34));
   float nearWater=1.-smoothstep(10.,110.,dist);
-  float x=(t.g-.5)+.61*(b.r-.5),z=(b.g-.5)+.73*(t.r-.5);
-  vec3 n=normalize(vec3(x,4.4-nearWater-rain,z));
+  vec2 slope=t.gb-.5+vec2(.61,.73)*(b.rg-.5);
+  slope.y+=.44*(t.r-.5);
+  float wake=0.;
+  if(wakeKind>.5&&distance(q,bowTrail[0].xy)<(wakeKind>1.5?14.:74.))
+    wake=turbulence(q,vec2(t.g,b.r),slope);
+  bool pond=world.y>.25;
+  vec3 n=normalize(vec3(slope.x,(4.69-nearWater-rain)*(pond?2.:1.),slope.y));
   vec3 ref=reflect(dir,n);
   float glint=max(0.,dot(ref,sun));
-  float salt=(t.b+b.b)*.5;
+  float salt=t.b*.29+b.b*.25+b.g*.46;
   float grazing=pow(1.-sat(-dot(n,dir)),3.5);
-  float depth=smoothstep(47.,90.,world.x+2.*(salt-.5));
-  if(world.x<10.)depth=.86;
+  float depth=smoothstep(47.,90.,world.x+4.*(salt-.5));
+  if(world.x<10.)depth=pond?.13:.86;
   vec3 shallow=vec3(.041,.699,.679),deep=vec3(.013,.239,.315);
   vec3 col=mix(shallow,deep,depth)*(.82+.24*t.r+.15*b.g);
   col*=mix(vec3(.182,.255,.359),vec3(.765,.916,.88),day);
   col*=.61+.39*shade;
-  col=mix(col,mirror(ref,n.xz*vec2(.116,.293),1.+rain),.21+.65*grazing);
+  vec3 reflected=mirror(ref,n.xz*vec2(.116,.293),.44+rain*.64);
+  col=mix(col,reflected,.21+.62*grazing);
   col+=vec3(1.32,1.06,.61)*(.4*pow(glint,47.)+2.2*pow(glint,820.))*(.38+.62*day)*shade*(1.-.86*rain);
-  float shore=world.x-50.6+1.16*sin(q.y*.37+time*1.44)+.38*sin(q.y*2.1+time*.68)+t.g*1.85;
-  float foam=(1.-smoothstep(.28,2.65,abs(shore)))*smoothstep(.32,.63,salt);
-  foam+=max(0.,1.-abs(shore-3.-b.r*1.8)*1.32)*sat((t.g+salt-1.03)*3.);
-  col=mix(col,vec3(.88,.961,.972)*(.29+day*.71),foam*.94);
-  return col;
+  if(pond)return col;
+  float shore=tide(q)+t.g*.98;
+  float foam=(1.-smoothstep(.24,1.31,abs(shore)))*smoothstep(.35,.61,salt);
+  foam+=max(0.,1.-abs(shore-3.8-b.r*1.5)*1.32)*sat((t.g+salt-1.03)*3.);
+  foam*=1.-smoothstep(411.,419.,abs(q.y));
+  vec3 spray=vec3(.831,.961,.972)*(.25+day*.78)*(.75+.25*shade);
+  return mix(col,spray,sat(foam*.95+wake));
 }
 
 vec3 asphalt(vec3 albedo,vec3 dir,vec3 n,float dist,float mode,float shadow,vec3 lit){
@@ -487,12 +547,28 @@ void main(){
         float swash=smoothstep(45.,51.,world.x+detail.g*.85);
         rgb*=(1.+ripple+detail.g*.109+grain*.24-swash*.24)*lit;
         rgb+=pow(facing,26.)*vec3(.43,.32,.211)*swash*shadow;
+        if(world.x>48.){
+          float surf=tide(world.xz)+detail.g*.62;
+          vec3 coast=sea(dir,dist,shadow);
+          rgb=mix(rgb,coast,max(smoothstep(-.84,.14,surf),smoothstep(50.2,51.,world.x)));
+        }
       }
     }else if(mode==-3.||mode==-6.){
       float edge=abs(dot(n,light));
       vec3 transmittance=vec3(.28,.242,.039)*edge*shadow*day;
       rgb=albedo*(ambient+.63*sunlight*edge*shadow)+transmittance*(.38+.35*fresnel);
       if(mode==-6.)rgb*=.78+texture(surface,world.xz*.58).g*.42;
+    }else if(mode==-18.){
+      vec2 d=world.xz-pose.xy;
+      vec2 uv=vec2(dot(d,pose.wz),dot(d,vec2(pose.z,-pose.w)));
+      float plank=floor(uv.x*3.84);
+      vec2 st=vec2(uv.x*3.84,uv.y*.195+.174*plank);
+      float grain=texture(surface,uv*vec2(.683,.059)).g-.5;
+      vec2 boundary=smoothstep(vec2(.458,.493),vec2(.489,.499),abs(fract(st)-.5));
+      float shade=1.+.16*grain+.18*(hash(floor(st))-.5);
+      shade*=1.-.46*max(boundary.x,boundary.y)*(1.-smoothstep(11.,44.,dist));
+      rgb*=lit*shade;
+      rgb+=pow(facing,33.)*shadow*(.066+wet*.142);
     }else if(mode==-4.){
       float bark=texture(surface,vec2(world.x+world.z,world.y*2.5)*.19).g;
       float scars=fract(world.y*5.4+.29*sin((world.x+world.z)*6.)+.11*bark);

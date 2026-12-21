@@ -302,6 +302,7 @@ function dressCity(objects,place,geo){
   stand(geo(boardwalk),42.1,-76,0,.135,21,193);
   for(let i=0;i<6;i++)for(let s of [-1,1])
     stand(metal,25+i*6.63,-76+s*6.85,0,.134,4,186,.39,.39,4.25);
+  pierDetails(stand,geo,metal,props);
   return props;
 }
 

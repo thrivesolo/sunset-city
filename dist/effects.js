@@ -73,7 +73,7 @@ function roadEffects(){
       const v=sign*(.41+random()*(water?3.4:1.44));
       if(spray){
         particle(x,water?-.31:p.y+.13,z,cs*v-sn*s*.074,random()*(walk?.89:2.16),sn*v+cs*s*.074,-3.1,
-          (walk?.19:water?.61:.38)+random()*.276,.32+random()*.34,[.669,.772,.793,water?.58:.18]);
+          (walk?.13:water?.69:.38)+random()*.276,.32+random()*.34,[.669,.772,.793,water?(walk?.17:.32):.18]);
       }else if(slide||p.surface==='sand'){
         particle(x,p.y+.088,z,cs*v,random()*.994+.56,sn*v,-.271,.76+random()*.683,
           .651+random()*.58,p.surface==='sand'?[.793,.569,.316,.36]:[.518,.55,.61,.32]);
@@ -92,3 +92,39 @@ function roadEffects(){
   return {step,stamps,hit,sprites,clear};
 }
 
+
+// A short strip of recent bow positions stays in world space. The water
+// shader uses it to bend the wash around turns and let it dissipate at rest.
+function wakeTrail(){
+  const samples=new Float32Array(13*4);
+  let owner=null,age=0;
+  function bow(p){
+    const lead=p.kind==='boat'?(p.speed<-.35?-6.8:5.05):.21;
+    return [p.x+lead*sin(p.yaw),p.z-lead*cos(p.yaw)];
+  }
+  function record(p,dt){
+    if(!p.swim&&p.kind!=='boat'){owner=null;return}
+    const [x,z]=bow(p);
+    if(owner!==p||hypot(x-samples[0],z-samples[1])>7){
+      owner=p;age=0;
+      for(let i=0;i<samples.length;i+=4)samples.set([x,z,0,0],i);
+    }
+    age+=dt;
+    if(age>=.149){
+      samples.copyWithin(4,0,samples.length-4);
+      age-=.149;
+    }
+    samples[0]=x;samples[1]=z;
+    samples[2]=clamp(abs(p.speed)/(p.swim?2.5:17));
+    samples[3]=0;
+    for(let i=4;i<samples.length;i+=4)samples[i+3]=min(1,samples[i+3]+dt*.58);
+  }
+  function view(p){
+    if(!owner)return null;
+    const [x,z]=bow(p);
+    const trail=samples.slice();
+    trail[0]=x;trail[1]=z;
+    return {trail,kind:p.swim?2:1};
+  }
+  return {record,view,clear(){owner=null}};
+}
