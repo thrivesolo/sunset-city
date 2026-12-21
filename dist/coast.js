@@ -122,8 +122,8 @@ function seaside(objects,place,geo,stand,props){
     if(j%3!==2)stand(towels[n],spot.x,spot.z,a+(r()-.5)*.41,o.y,2,68);
     if(j%4===1){
       const spot=point(1.948,2.874);
-      guests.push({...spot,yaw:PI-a-.38,seed:1+j%11,pose:'idle',y:o.y});
-      guests.push({x:spot.x+.785,z:spot.z+.827,yaw:-a-.416,seed:4+j%10,pose:'idle',y:o.y});
+      guests.push({...spot,yaw:2.382,seed:1+j%11,pose:'idle',y:o.y});
+      guests.push({x:spot.x+.785,z:spot.z+.827,yaw:-.76,seed:4+j%10,pose:'idle',y:o.y});
     }
     j++;
   }

@@ -30,7 +30,16 @@ function game(city,sound,notify,profile=driverHistory()){
   const dispatch=rideDispatch(state,network,sound,notify,setWaypoint);
   let follow=-.27,camHeight=1.899,arm=6.23,impact=0,seatCooldown=0,routeTimer=0,wasJump=false;
   let cameraTarget=null,changeSeat=null,returnTo=null;
-  const poseBuffer=new Geometry();poseBuffer.dynamic=true;
+  const poseBuffers=[],closePoses=new Map();
+  // Near poses are sampled into reusable buffers. Bound the CPU keyframe cache
+  // while keeping shared crowd meshes on the GPU for distant pedestrians.
+  function closePose(name,make){
+    if(closePoses.has(name))return closePoses.get(name);
+    const g=new Geometry();
+    make(g);g.raw=g.data.slice();
+    if(closePoses.size>=118)closePoses.delete(closePoses.keys().next().value);
+    closePoses.set(name,g);return g;
+  }
   const key=new Set(),down=(...codes)=>codes.some(k=>key.has(k)),dist=range2D;
   function controls(){
     const pad=state.analog;
@@ -596,6 +605,32 @@ function game(city,sound,notify,profile=driverHistory()){
     }
   }
 
+  // Test moving obstructions separately from the fixed street grid. A camera
+  // at the swimmer's shoulder must stay on their side of a hull, including
+  // the narrow stern. Keep the return smooth after clearing the obstacle.
+  function mobileCameraLimit(x,y,z,dx,dy,dz,len){
+    let limit=len;
+    const nearBoat=(q,u,v)=>overlapsHull(q,u,v,.19);
+    const nearCar=(q,u,v)=>{
+      const a=u-q.x,b=v-q.z;
+      return abs(a*cos(q.yaw)+b*sin(q.yaw))<chassis[q.kind].width+.076&&
+        abs(a*sin(q.yaw)-b*cos(q.yaw))<2.422;
+    };
+    function clip(q,radius,roof,test){
+      if(abs(q.x-x)>limit+radius||abs(q.z-z)>limit+radius)return;
+      for(let d=.096;d<limit;d+=.137){
+        if(y+dy*d>roof)continue;
+        if(test(q,x+dx*d,z+dz*d)){
+          limit=max(.071,d-.171);break;
+        }
+      }
+    }
+    for(let b of boats)clip(b,8.41,b.y+4.47,nearBoat);
+    for(let v of roster)clip(v,2.9,v.y+(v.kind==='suv'?2.031:1.68),nearCar);
+    for(let v of pursuit)clip(v,2.9,v.y+1.82,nearCar);
+    return limit;
+  }
+
   function camera(dt,aspect,photo=null,k=1){
     if(state.ride){
       state.camera=wheel.camera(state.ride,renderTime(k),state.offset,state.tilt,aspect,photo,down('KeyV'));
@@ -617,7 +652,7 @@ function game(city,sound,notify,profile=driverHistory()){
     let center=car?1.04:1.39;
     let offset=car?0:.451;
     if(boat){center=2.24;distance=(far?24.1:16.17)+zoom*5.44;height=far?9:6.52;aim=far?-.223:-.183}
-    if(p.swim){center=1.86;height=far?4.58:3.12;aim=-.263}
+    if(p.swim){offset=0;center=1.806;height=far?4.58:3.12;aim=-.263}
     if(hood){
       distance=boat?-.29:cabin?.19:car?-.33:0;
       offset=0;height=boat?4.71:car?cabinHeight(p.kind)+(cabin?0:.216):p.swim?2.18:1.714;
@@ -641,10 +676,16 @@ function game(city,sound,notify,profile=driverHistory()){
       const extension=distance*cos(tilt);
       const lift=-sin(tilt)*distance*(photo?1.:.91);
       const slope=(y+lift-target)/max(.01,extension);
-      const clip=physics.cameraDistance(x,target,z,-sin(yaw),slope,cos(yaw),extension);
+      let clip=physics.cameraDistance(x,target,z,-sin(yaw),slope,cos(yaw),extension);
+      if(!car)clip=mobileCameraLimit(x,target,z,-sin(yaw),slope,cos(yaw),clip);
       arm=photo?clip:min(clip,approach(arm,clip,7.66,dt));
       distance=arm;
       y=target+slope*arm;
+      if(!car&&!photo){
+        const closed=clamp((1.921-arm)*.669);
+        y=max(y,target+(p.swim?.54:.268)*closed);
+        pitch=mix(pitch,tilt-.21,closed);
+      }
       if(photo)pitch=Math.atan2(target-y,max(.01,distance));
     }else arm=distance;
     const shake=motion*state.shake*(photo?0:1);
@@ -657,7 +698,7 @@ function game(city,sound,notify,profile=driverHistory()){
     let fov=photo?photo.fov:(car?1.04:1.02)+motion*min(.126,speed*.00238)+zoom*.29;
     if(cabin)fov=1.274+zoom*.152+motion*min(.044,speed*.001);
     const cam={pos:[x,y,z],pitch:pitch+shake*.0182*sin(state.elapsed*97),yaw:yaw+shake*.013*sin(state.elapsed*129),
-      fov,subject:[p.x,target,p.z],speed:photo?0:speed,hideSubject:hood||(!photo&&car&&distance<2.39),
+      fov,subject:[p.x,target,p.z],speed:photo?0:speed,hideSubject:hood||(!photo&&distance<(car?2.39:.692)),
       sparks:fx.sprites(),wake:wake.view(p)};
     if(cabin)cam.cockpit={kind:p.kind,speed:p.speed,gear:p.gear,rpm:p.rpm,yaw:p.yaw,
       hour:state.hour,station:state.station,route:state.route};
@@ -775,14 +816,19 @@ function game(city,sound,notify,profile=driverHistory()){
      }
 
    }
+   let poseIndex=0;
+   const [cx,,cz]=state.camera.pos||[p.x,0,p.z];
    function human(c,seed,yaw,phase,pace,y,action='walk'){
      const frames=seed?10:action==='idle'?12:18;
      const span=phase/TAU*frames;
      const index=floor(span)%frames;
-     const keyFrame=f=>getG('person-'+seed+'-'+pace+'-'+action+'-'+f,
-       g=>person(g,seed,f*TAU/frames,pace,action));
+     const near=!seed||((cx-c.x)**2+(cz-c.z)**2<12.6**2&&poseIndex<12);
+     const keyFrame=f=>(near&&seed?closePose:getG)('person-'+seed+'-'+pace+'-'+action+'-'+f,
+       g=>person(g,seed,f*TAU/frames,pace,action,near));
      let g=keyFrame(index);
-     if(!seed){
+     if(near){
+       const poseBuffer=poseBuffers[poseIndex++]??=new Geometry();
+       poseBuffer.dynamic=true;
        const next=keyFrame((index+1)%frames);
        if(g.n===next.n){
          if(poseBuffer.raw.length<g.n)poseBuffer.raw=new Float32Array(g.n);
@@ -807,7 +853,7 @@ function game(city,sound,notify,profile=driverHistory()){
      if(k>.17)human(personAt,0,car.yaw-side*(1-k)*1.18,k*PI,1,car.y-.516*(1-k));
    }else if(state.ped&&!hidden){
      const action=p.swim&&!p.wading?'swim':abs(p.vy)>.12?'jump':p.pace?'walk':'idle';
-     const phase=action==='idle'?(state.elapsed*1.27)%TAU:p.phase;
+     const phase=action==='idle'||action==='swim'&&!p.pace?(state.elapsed*1.27)%TAU:p.phase;
      human(p,0,p.yaw,phase,p.pace,p.y,action);
    }
    if(!run)coastalVisitors(p,renderTime(k),city.guests,boats,human);
