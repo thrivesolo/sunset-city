@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#131327">
+<title>Sunset Circuit • Coral Bay</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Sunset Circuit. Explore Coral Bay on foot or by car." tabindex="0"></canvas>
+<div id="edge"></div>
+<div id="loading">Loading Coral Bay…</div>
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3Zm13-1a4.3 4.3 0 0 1 0 6m2.7-9a8.3 8.3 0 0 1 0 12"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3Zm13-1 6 6m-6 0 6-6"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4.5"/></symbol>
+<symbol id="fold" viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2ZM8 3v15m8-12v15"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.45"/><path d="M12 1.5v2.4m0 16.2v2.4M1.5 12h2.4m16.2 0h2.4M4.6 4.6l1.7 1.7m11.4 11.4 1.7 1.7m0-14.8-1.7 1.7M6.3 17.7l-1.7 1.7"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M21 15A9.4 9.4 0 0 1 9 3a9.4 9.4 0 1 0 12 12Z"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 11q9-4 18 0m-10 9q-1-8-7-8m9 8q1-8 7-8"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="gas" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M10.5 6v12m3-12v12"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M5 14l7-7 7 7m-14 5 7-7 7 7"/></symbol>
+</svg>
+<main id="hud" hidden>
+<div id="brand" aria-label="Sunset Circuit">
+<svg viewBox="0 0 248 93" role="img"><title>Sunset Circuit</title>
+<defs>
+ <linearGradient id="set" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#fff079"/><stop offset=".43" stop-color="#ff9962"/><stop offset="1" stop-color="#fc337b"/></linearGradient>
+ <linearGradient id="race" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#fff5a9"/><stop offset=".24" stop-color="#ffb357"/><stop offset="1" stop-color="#ff4283"/></linearGradient>
+ <clipPath id="disc"><circle cx="51" cy="42" r="39"/></clipPath>
+</defs>
+<g clip-path="url(#disc)" fill="url(#set)"><path d="M8 0h88v31H8zm0 34h88v8H8zm0 11h88v6H8zm0 10h88v5H8zm0 9h88v4H8z"/></g>
+<g fill="#201c38"><path d="M20 71Q36 48 34 24q7 24-8 50Z"/><path d="M35 29Q15 18 5 37l9-5-1 5 7-6 1 3 6-4 7 2q-14 1-14 18l6-9-1 6 5-7 1 2 5-11q9 2 15 13l-2-8 5 3-2-5 10 5Q58 24 37 28q12-9 27-4l-4-4 8 1Q49 6 36 26q2-13 17-20l-8 1 2-3Q32 8 34 26 23 8 8 16l8 3-4 2 9 1-2 2Z"/></g>
+<g transform="skewX(-14)" stroke="#201c38" stroke-width="6.5" paint-order="stroke" stroke-linejoin="round" font-family="Arial Black,Arial,sans-serif" font-weight="1000" letter-spacing="-2.2">
+ <text x="53" y="53" font-size="44" textLength="185" lengthAdjust="spacingAndGlyphs" fill="#fffdf4">SUNSET</text>
+ <text x="64" y="83" font-size="35" textLength="171" lengthAdjust="spacingAndGlyphs" fill="url(#race)">CIRCUIT</text>
+</g>
+<path d="M4 63h41l-1 4H11zm11 9h28l-1 4H24" fill="#ffb754"/>
+</svg>
+</div>
+<div id="top">
+ <button id="time" title="Change time of day (L)" aria-label="Change time of day"><svg><use href="#sun"/></svg><span>5:46 PM</span></button>
+ <button id="audio" title="Sound (B)" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
+ <button id="atlas" title="City map (M)" aria-label="City map"><svg><use href="#fold"/></svg></button>
+ <button id="pauseBtn" title="Pause and controls (Esc)" aria-label="Pause and controls"><svg><use href="#pause"/></svg></button>
+</div>
+<div id="wanted" hidden><div id="stars"></div><div id="warning"></div></div>
+<section id="location">
+ <button id="radarBtn" aria-label="Open city map" title="Open map (M)"><canvas id="radar" width="432" height="432"></canvas></button>
+ <div id="address"><div><svg><use href="#pin"/></svg><span id="district">Coral Beach</span></div><strong id="street">Ocean Drive</strong><div id="distance" hidden></div></div>
+</section>
+<div id="speed"><canvas width="500" height="400" id="gauge"></canvas></div>
+<div id="hints" aria-label="Controls">
+ <span><kbd>WASD</kbd><span id="move">Drive</span></span>
+ <span><kbd>Space</kbd><span id="brake">Handbrake</span></span>
+ <span><kbd>F</kbd><span id="enter">Exit</span></span>
+ <span><kbd>C</kbd>Camera</span>
+ <button id="tips"><kbd>?</kbd>Controls</button>
+</div>
+<div id="toast" role="status" class="glass"></div>
+<div id="feet" class="glass" hidden></div>
+<div id="touch">
+ <div class="row"><button data-key="KeyA" aria-label="Left">‹</button><button data-key="KeyD" aria-label="Right">›</button></div>
+ <div class="row"><button data-key="KeyS" aria-label="Brake or reverse"><svg class="down"><use href="#back"/></svg></button><button data-key="KeyW" aria-label="Accelerate"><svg><use href="#back"/></svg></button></div>
+ <div id="quick"><button data-action="KeyF">Exit</button><button data-action="KeyC" aria-label="Camera"><svg><use href="#camera"/></svg></button><button data-key="Space">Slide</button></div>
+</div>
+</main>
+<aside id="overlay" hidden>
+ <div class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+  <header><div><small>Sunset Circuit</small><h1 id="panelTitle">Paused</h1></div><button id="closeBtn" aria-label="Resume"><svg><use href="#close"/></svg></button></header>
+  <section id="pausePanel">
+   <div class="shortcuts"></div>
+   <div class="settings">
+    <button id="music">Radio off</button><button id="daylight">Golden hour</button><button id="cycle">Clock running</button><button id="respawn">Reset position</button>
+   </div>
+   <footer><button id="mapBtn">City map</button><button class="primary" id="resume">Resume</button></footer>
+  </section>
+  <section id="mapPanel" hidden>
+   <canvas id="bigmap" width="1200" height="1080" aria-label="Coral Bay map. Select any street to set a waypoint."></canvas>
+   <div id="mapHint">Choose a destination to set your waypoint.</div>
+   <footer><button id="clearBtn">Clear waypoint</button><button class="primary" id="backBtn">Resume</button></footer>
+  </section>
+ </div>
+</aside>
+<script src="engine.js"></script>
+<script src="render.js"></script>
+<script src="cars.js"></script>
+<script src="architecture.js"></script>
+<script src="people.js"></script>
+<script src="props.js"></script>
+<script src="placements.js"></script>
+<script src="world.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+<script src="raster.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

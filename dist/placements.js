@@ -1,0 +1,1 @@
+globalThis.SC_PLACEMENTS = {};

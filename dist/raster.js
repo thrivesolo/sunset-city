@@ -1,0 +1,177 @@
+'use strict';
+// CPU path for displays where a WebGL 2 context cannot be created.
+function softwareRenderer(canvas){
+ const ctx=canvas.getContext('2d',{alpha:false}),cache=new WeakMap(),labels=[];
+ const near=.08, {ceil,tan}=Math;
+ let W,H,image,pixels,depth,lens,roadLight;
+ let hazeR,hazeG,hazeB;
+ const pack=(r,g,b)=>0xff000000|min(255,r)|(min(255,g)<<8)|(min(255,b)<<16);
+ const soft=(a,b,t)=>{let k=clamp((t-a)/(b-a));return k*k*(3-2*k)};
+ function resize(){
+   const scale=min(1,640/max(canvas.width,canvas.height));
+   const w=max(1,round(canvas.width*scale)),h=max(1,round(canvas.height*scale));
+   if(canvas.width!==w)canvas.width=w;
+   if(canvas.height!==h)canvas.height=h;
+   if(W===w&&H===h)return;
+   W=w;H=h;image=ctx.createImageData(W,H);
+   pixels=new Uint32Array(image.data.buffer);depth=new Float32Array(W*H);roadLight=new Float32Array(W);
+ }
+ // Store face normal and physical area for subpixel rejection on distant meshes.
+ function mesh(g){
+   let m=cache.get(g);if(m)return m;
+   const a=g.data,n=new Float32Array(a.length*4/27);
+   for(let i=0,j=0;i<a.length;i+=27,j+=4){
+     let x=a[i+9]-a[i],y=a[i+10]-a[i+1],z=a[i+11]-a[i+2];
+     let u=a[i+18]-a[i],v=a[i+19]-a[i+1],w=a[i+20]-a[i+2];
+     let p=y*w-z*v,q=z*u-x*w,s=x*v-y*u,l=sqrt(p*p+q*q+s*s)||1;
+     n[j]=p/l;n[j+1]=q/l;n[j+2]=s/l;n[j+3]=l;
+   }
+   m={a,n};cache.set(g,m);return m
+ }
+ function label(id){
+   if(labels[id])return labels[id];
+   if(typeof document==='undefined')return null;
+   const c=document.createElement('canvas');c.width=128;c.height=32;
+   const p=c.getContext('2d'),[s,fg,bg]=labelList[id];
+   p.fillStyle=bg.replace(/^[+!]/,'');p.fillRect(0,0,128,32);
+   p.fillStyle=fg.replace(/^[+!]/,'');p.font='900 23px Arial,sans-serif';
+   p.textAlign='center';p.textBaseline='middle';p.fillText(s,64,17,116);
+   return labels[id]=new Uint32Array(p.getImageData(0,0,128,32).data.buffer)
+ }
+ // One scanline at a time. Reciprocal distance is linear in screen space.
+ function fill(x,y,z,X,Y,Z,U,V,Q,color,tex,data,i){
+   const ax=X-x,ay=Y-y,bx=U-x,by=V-y,det=ax*by-ay*bx;
+   if(abs(det)<.043||max(x,X,U)<0||min(x,X,U)>=W)return;
+   const first=max(0,ceil(min(y,Y,V))),last=min(H,ceil(max(y,Y,V)));
+   if(first>=last)return;
+   const dz=((Z-z)*by-(Q-z)*ay)/det,ds=((Q-z)*ax-(Z-z)*bx)/det;
+   let u=0,v=0,du=0,dv=0,su=0,sv=0;
+   if(tex&&tex!==2){
+     u=data[i+7]*z;v=data[i+8]*z;
+     let ia=data[i+16]*Z-u,ib=data[i+25]*Q-u,ja=data[i+17]*Z-v,jb=data[i+26]*Q-v;
+     du=(ia*by-ib*ay)/det;su=(ib*ax-ia*bx)/det;
+     dv=(ja*by-jb*ay)/det;sv=(jb*ax-ja*bx)/det;
+   }
+   if(Y<y){let a=y,b=x;y=Y;x=X;Y=a;X=b;z+=dz*(x-b)+ds*(y-a);u+=du*(x-b)+su*(y-a);v+=dv*(x-b)+sv*(y-a)}
+   if(V<y){let a=y,b=x;y=V;x=U;V=a;U=b;z+=dz*(x-b)+ds*(y-a);u+=du*(x-b)+su*(y-a);v+=dv*(x-b)+sv*(y-a)}
+   if(V<Y){let a=Y,b=X;Y=V;X=U;V=a;U=b}
+   const lo=(X-x)/(Y-y||1),hi=(U-X)/(V-Y||1),main=(U-x)/(V-y);
+   for(let row=first;row<last;row++){
+     const dy=row-y,e=x+dy*main,f=row<Y?x+dy*lo:X+(row-Y)*hi;
+     let left=max(0,ceil(min(e,f))),right=min(W,ceil(max(e,f)));
+     let d=z+(left-x)*dz+dy*ds,j=row*W+left,end=j+right-left;
+     if(!tex){
+       for(;j<end;j++,d+=dz)if(d>depth[j]){depth[j]=d;pixels[j]=color}
+     }else if(tex===2){
+       const red=color&255,green=(color>>>8)&255,blue=(color>>>16)&255;
+       for(let col=left;j<end;j++,col++,d+=dz)if(d>depth[j]){
+         let haze=min(1,.003/max(.003,d)),glow=roadLight[col]*max(0,1-3*d);
+         pixels[j]=pack(mix(red+glow,hazeR,haze),mix(green+.52*glow,hazeG,haze),mix(blue+.24*glow,hazeB,haze));depth[j]=d
+       }
+     }else{
+       let s=u+(left-x)*du+dy*su,t=v+(left-x)*dv+dy*sv;
+       for(;j<end;j++,d+=dz,s+=du,t+=dv)if(d>depth[j]){
+         let a=s/d,b=t/d;
+         if(tex===1){
+           const k=1-.57*clamp(1.5-5.7*((a-.5)**2+(b-.5)**2)),c=pixels[j];
+           pixels[j]=pack((c&255)*k,((c>>>8)&255)*k,((c>>>16)&255)*k)
+         }else{
+           pixels[j]=tex[(clamp(b*32,0,31)|0)*128+(clamp(a*128,0,127)|0)];depth[j]=d
+         }
+       }
+     }
+   }
+ }
+ // Only faces straddling the near plane need clipping.
+ function clip(a,b,c,color,tex){
+   let out=[],p=c;
+   for(let q of [a,b,c]){
+     if((p[2]>=near)!==(q[2]>=near)){
+       let t=(near-p[2])/(q[2]-p[2]);
+       out.push([W/2+lens*mix(p[0],q[0],t)/near,H/2-lens*mix(p[1],q[1],t)/near,1/near])
+     }
+     if(q[2]>=near)out.push([W/2+lens*q[0]/q[2],H/2-lens*q[1]/q[2],1/q[2]]);
+     p=q
+   }
+   for(let j=2;j<out.length;j++)fill(...out[0],...out[j-1],...out[j],color,tex===2?2:null,null,0)
+ }
+ function draw(objects,cam,hour,time){
+   resize();depth.fill(0);lens=H*.5/tan(cam.fov*.5);
+   const [r,u,f]=lightBasis(cam.yaw,cam.pitch),eye=cam.pos,alt=sin((hour-6.25)*PI/12);
+   const day=clamp((alt+.14)*6),dusk=1-clamp((alt-.115)*2.65);
+   const light=norm([.68,max(.55,alt*1.45),-.87]),sun=norm([.315,max(.095,abs(alt)),-.96]);
+   const tint=(night,noon,late)=>mix(night,mix(noon,late,dusk),day);
+   const hr=tint(39,189,265),hg=tint(38,235,162),hb=tint(82,255,144);
+   const ar=tint(.325,.73,.81),ag=tint(.34,.78,.71),ab=tint(.57,.86,.86);
+   const sr=tint(.28,.46,.68),sg=tint(.28,.44,.44),sb=tint(.46,.35,.235);
+   for(let row=0;row<H;row++){
+     const a=(H/2-row)/lens,h=(f[1]+u[1]*a)/sqrt(1+a*a),k=soft(0,.23,h),j=soft(.08,.56,h);
+     const red=mix(hr,mix(tint(48,102,255),tint(6,31,82),j),k);
+     const green=mix(hg,mix(tint(48,201,122),tint(8,140,84),j),k);
+     const blue=mix(hb,mix(tint(112,252,161),tint(33,224,184),j),k);
+     pixels.fill(pack(red,green,blue),row*W,row*W+W)
+   }
+   const sd=dot(sun,f);
+   hazeR=hr;hazeG=hg;hazeB=hb;roadLight.fill(0);
+   if(sd>.28){
+     const x=round(W/2+lens*dot(sun,r)/sd),y=round(H/2-lens*dot(sun,u)/sd),rad=lens*.054/sd,reach=rad*9;
+     for(let a=0;a<W;a++)roadLight[a]=day*52/(1+((a-x)/(.25*lens))**2);
+     for(let b=max(0,ceil(y-reach));b<min(H,y+reach);b++)for(let a=max(0,ceil(x-reach));a<min(W,x+reach);a++){
+       let l=((a-x)**2+(b-y)**2)/(rad*rad),j=b*W+a,c=pixels[j],k=day*196*max(0,1-l/81)/(1+.12*l);
+       pixels[j]=l<1?pack(221+day*38,238+day*17,255-day*59):pack((c&255)+k,((c>>8)&255)+.61*k,((c>>16)&255)+.23*k)
+     }
+   }
+   const frustum=W*.5/lens*(1+abs(f[1])*.7),bound=sqrt(1+frustum*frustum);
+   for(let o of objects){
+     const ex=o.x-eye[0],ey=o.y-eye[1],ez=o.z-eye[2],dist=sqrt(ex*ex+ez*ez);
+     const radius=o.r||5,far=min(o.far||380,radius<4?105:radius<7?155:radius<18?200:485);
+     if(dist>far+radius)continue;
+     const lateral=ex*r[0]+ez*r[2],along=ex*r[2]-ez*r[0];
+     if(dist>radius+4&&(along < -radius-3||abs(lateral)>along*frustum+radius*bound+4))continue;
+     const {a,n}=mesh(o.g),cs=cos(o.a),sn=sin(o.a),tx=ex*cs-ez*sn,tz=ez*cs+ex*sn;
+     const rx=r[0]*cs-r[2]*sn,rz=r[0]*sn+r[2]*cs;
+     const ux=u[0]*cs-u[2]*sn,uz=u[0]*sn+u[2]*cs,uy=u[1],up=ex*u[0]+ey*u[1]+ez*u[2];
+     const fx=f[0]*cs-f[2]*sn,fz=f[0]*sn+f[2]*cs,fy=f[1],front=ex*f[0]+ey*f[1]+ez*f[2];
+     const lx=light[0]*cs-light[2]*sn,lz=light[0]*sn+light[2]*cs,ly=light[1];
+     const fog=radius>100?0:max(1-Math.exp(-dist*(.00195+.0014*(1-day))),soft(305,495,dist));
+     const skip=(max(0,dist-radius)/lens)**2*.13;
+     for(let i=0,j=0;i<a.length;i+=27,j+=4){
+       if(n[j+3]<skip)continue;
+       const x=a[i],y=a[i+1],z=a[i+2],X=a[i+9],Y=a[i+10],Z=a[i+11],U=a[i+18],V=a[i+19],Q=a[i+20];
+       const d=front+x*fx+y*fy+z*fz,e=front+X*fx+Y*fy+Z*fz,h=front+U*fx+V*fy+Q*fz;
+       if(max(d,e,h)<near)continue;
+       const p=lateral+x*rx+z*rz,q=lateral+X*rx+Z*rz,t=lateral+U*rx+Q*rz;
+       const b=up+x*ux+y*uy+z*uz,c=up+X*ux+Y*uy+Z*uz,v=up+U*ux+V*uy+Q*uz;
+       const clipNear=min(d,e,h)<near;
+       let PX=W/2+lens*p/d,PY=H/2-lens*b/d,QX=W/2+lens*q/e,QY=H/2-lens*c/e,TX=W/2+lens*t/h,TY=H/2-lens*v/h;
+       if(!clipNear&&(max(PX,QX,TX)<0||min(PX,QX,TX)>=W||max(PY,QY,TY)<0||min(PY,QY,TY)>=H))continue;
+       let red=a[i+3],green=a[i+4],blue=a[i+5],mode=a[i+6],tex=null;
+       if(mode===1){red*=1.15;green*=1.15;blue*=1.15}
+       else if(mode===6){if(clipNear)continue;tex=1}
+       else if(mode>=10){
+         tex=label(mode-10);
+         const col=colorInfo(labelList[mode-10][2]);red=col[0];green=col[1];blue=col[2]
+       }else if(mode===4){red=.03;green=.12+day*.5;blue=.23+day*.45}
+       else{
+         const nx=n[j],ny=n[j+1],nz=n[j+2],face=nx*(x+tx)+ny*(y+ey)+nz*(z+tz);
+         const sign=face<0?1:-1,inc=max(0,(nx*lx+ny*ly+nz*lz)*sign),sky=.87+.135*ny*sign;
+         red*=ar*sky+sr*inc;green*=ag*sky+sg*inc;blue*=ab*sky+sb*inc;
+         if(mode===2){
+           const inv=1/sqrt((x+tx)**2+(y+ey)**2+(z+tz)**2+.001);
+           const upReflect=(y+ey-2*face*ny)*inv;
+           let glass=a[i+3]*.99<=a[i+5]&&a[i+5]>.075;
+           const shine=soft(-.16,.26,upReflect)*(.085+.31*(1-abs(face)*inv)**3+(glass?.24:0));
+           if(glass){red*=.72;green*=.72;blue*=.72}
+           red+=shine*hr/255;green+=shine*hg/255;blue+=shine*hb/255
+         }else if(mode===8){red+=.75*(1-day);green+=.52*(1-day);blue+=.2*(1-day)}
+         else if(mode===3&&radius>100)tex=2
+       }
+       const color=pack(mix(red*255,hr,fog),mix(green*255,hg,fog),mix(blue*255,hb,fog));
+       if(clipNear)clip([p,b,d],[q,c,e],[t,v,h],color,tex);
+       else fill(PX,PY,1/d,QX,QY,1/e,TX,TY,1/h,color,tex,a,i)
+     }
+   }
+   ctx.putImageData(image,0,0)
+ }
+ return draw
+}
