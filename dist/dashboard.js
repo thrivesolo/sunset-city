@@ -125,9 +125,10 @@ function createDashboard(sim,atlas,options){
       const caution=r.missed||r.wrongWay;
       const display=countdown>0||time<.72||caution||r.penaltyFlash>0;
       lights.hidden=!display;lights.classList.toggle('alert',caution||r.penaltyFlash>0);
+      $('restoreGate').hidden=!caution||!touch;
       if(display){
         uiText(titles,countdown>0?Math.ceil(countdown):r.penaltyFlash>0?'+3 SEC':r.missed?'MISSED GATE':r.wrongWay?'WRONG WAY':'GO');
-        uiText(subhead,caution?'Return to the last gate · T':r.penaltyFlash>0?'Checkpoint reset':countdown>0?(pad?'Hold RT to start':touch?'Hold the accelerator':'Hold W to start'):'Follow the gates');
+        uiText(subhead,caution?(touch?'Return to the last gate':pad?'Reset in pause menu':'Return to the last gate · T'):r.penaltyFlash>0?'Checkpoint reset':countdown>0?(pad?'Hold RT to start':touch?'Hold the accelerator':'Hold W to start'):'Follow the gates');
       }
       const delta=$('delta');
       const displayDelta=r.flash>0&&r.delta!==null;

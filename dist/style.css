@@ -377,3 +377,56 @@ p,#mapHint {font-weight:470;font-size:14px;color:var(--muted);line-height:1.47}
   *,*:before,*:after {animation:none!important;transition:none!important}
 }
 body.still *,body.still *:before,body.still *:after {animation:none!important;transition:none!important}
+
+/* Fit the primary actions without a scroll on short devices. */
+@media (orientation:portrait) and (max-width:700px){
+  #hud.touch {--map:clamp(109px,31vw,145px)}
+  #hud.touch #location {bottom:auto;top:calc(var(--top) + 44px);flex-direction:column-reverse}
+  #hud.touch.racing #location,#hud.touch #wanted:not([hidden])~#location {top:calc(var(--top) + 79px)}
+  #hud.touch #speed {bottom:auto;top:calc(var(--top) + 44px)}
+  #hud.touch.racing #speed {top:calc(var(--top) + 73px)}
+  #hud.touch #guide {width:calc(var(--map) + 25px);padding:5px 9px}
+  #hud.touch #startLights {top:35%}
+  #hud.touch #startLights.alert {top:calc(100% - 202px)}
+  #hud.touch.racing #stage {max-width:59vw}
+  #hud.touch #feet {bottom:calc(var(--bottom) + 124px)}
+}
+@media (max-height:480px) and (orientation:landscape){
+  [data-mode=runs] #eyebrow,[data-mode=garage] #eyebrow {display:none}
+  [data-mode=runs] h1,[data-mode=garage] h1 {font-size:25px}
+  [data-mode=runs] .panelHead,[data-mode=garage] .panelHead {margin-bottom:9px}
+  #trials {gap:4px}
+  #trials button {gap:3px;padding:8px 11px}
+  #trials small,#trials strong {font-size:10px}
+  #raceHint {margin-top:7px;font-size:11px}
+  #course {height:clamp(90px,30vh,150px)}
+  #courseName {font-size:18px}
+  #courseTip {font-size:12px;margin:2px 0 7px}
+  #medals {margin:0 0 9px}
+  #medals b {font-size:10px}
+  #medals span {margin-top:1px}
+  #medals>div {padding-top:4px}
+  #stats {margin:5px 0 12px}
+  .stat {font-size:12px;padding:2px 0}
+  #carClass,#garageTip {display:none}
+  #paintName {margin-bottom:7px}
+  #swatches {margin-bottom:12px;gap:8px}
+  #swatches button {width:40px;height:29px}
+  #garageTip {margin-bottom:8px}
+}
+@media (max-height:360px) and (orientation:landscape){
+  #courseTip,#raceHint {display:none}
+  #trials button {padding:6px 9px}
+  #trials small {font-size:9px}
+  #medals {margin-bottom:6px}
+  #stats {display:none}
+  #paintName {margin-top:9px}
+}
+@media (max-width:360px){
+  .identity svg {width:28px}
+  #top #time {padding:0 4px}
+  #top button {min-width:30px}
+  #hud.racing #time,#time svg {display:none}
+  #hud.touch #stick {height:86px;width:86px}
+}
+#startLights.alert #restoreGate {margin:12px auto 0;background:#101923eb;color:white;padding:7px 11px;font-size:12px;border-radius:4px;pointer-events:auto}

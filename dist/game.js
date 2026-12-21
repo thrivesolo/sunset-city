@@ -51,6 +51,45 @@ function game(city,sound,notify){
     for(let s of [-1,1])g.box(s*.322,1.695,.136,.553,.128,.246,(s>0)===!!j?(s>0?'!#ff1933':'!#47adff'):(s>0?'#851e30':'#13299d'));
   }
   function player(){return state.vehicle||state.ped}
+  // Record the final simulation interval only. Interpolate a separate view
+  // of the poses so rendering between ticks never changes collision state.
+  const poses=new WeakMap();
+  let epoch=0,prevFollow=follow,prevTime=-1,glance=0;
+  function snapshot(){
+    epoch++;prevFollow=follow;prevTime=state.elapsed;
+    const p=player();
+    function sample(item){
+      let t=poses.get(item);
+      if(!t){
+        t={view:Object.create(item)};poses.set(item,t);
+      }
+      t.x=item.x;t.z=item.z;t.y=item.y;t.yaw=item.yaw;
+      t.spin=item.spin;t.motion=item.motion;t.phase=item.phase;t.epoch=epoch;
+    }
+    sample(p);
+    for(let c of boats)if(c!==p)sample(c);
+    if(!state.race){
+      for(let c of roster)if(c!==p&&c.route&&dist(p,c)<201)sample(c);
+      for(let c of pursuit)sample(c);
+      for(let w of crowd)if(dist(p,w)<93)sample(w);
+    }
+  }
+  function pose(item,k){
+    if(k>=1||prevTime<0)return item;
+    const a=poses.get(item);
+    if(!a||a.epoch!==epoch||abs(a.x-item.x)+abs(a.z-item.z)>3)return item;
+    const v=a.view;
+    v.x=mix(a.x,item.x,k);v.z=mix(a.z,item.z,k);
+    v.yaw=a.yaw+nearAngle(a.yaw,item.yaw)*k;
+    if(a.y!==undefined)v.y=mix(a.y,item.y,k);
+    if(a.spin!==undefined)v.spin=a.spin+nearAngle(a.spin,item.spin)*k;
+    if(a.phase!==undefined)v.phase=a.phase+nearAngle(a.phase,item.phase)*k;
+    if(a.motion!==undefined)v.motion=mix(a.motion,item.motion,k);
+    return v;
+  }
+  function renderTime(k){
+    return prevTime<0?state.elapsed:mix(prevTime,state.elapsed,k);
+  }
   function repaint(color){
     const car=state.vehicle;
     if(!car||!paints.includes(color)||!['sport','sedan','suv'].includes(car.kind))return false;
@@ -135,6 +174,7 @@ function game(city,sound,notify){
       shiftTime:0,vy:0,airborne:false,suspension:0,rpm:876});
   }
   function align(yaw){
+    prevTime=-1;glance=0;
     state.mode=0;state.offset=0;state.tilt=0;state.looking=0;follow=yaw;
     state.shake=0;seatCooldown=.28;routeTimer=0;
   }
@@ -462,6 +502,8 @@ function game(city,sound,notify){
     }
     state.odometer+=abs(p.speed)*dt;
     fx.step(dt,p,state,sound);
+    const peek=state.vehicle?(+down('KeyE')-down('KeyQ'))*1.24:0;
+    glance=state.reduceMotion?peek:approach(glance,peek,12.4,dt);
     if(down('KeyQ')&&!state.vehicle)state.offset-=2.11*dt;
     if(down('KeyE')&&!state.vehicle)state.offset+=2.11*dt;
     if(state.vehicle&&state.looking<0&&abs(p.speed)>.45){
@@ -472,11 +514,13 @@ function game(city,sound,notify){
     }
   }
 
-  function camera(dt,aspect,photo=null){
-    const p=player(),car=state.vehicle,far=state.mode===1,hood=!photo&&state.mode===2;
+  function camera(dt,aspect,photo=null,k=1){
+    const oldArm=arm,oldHeight=camHeight,oldTarget=cameraTarget;
+    const p=pose(player(),k),car=state.vehicle,far=state.mode===1,hood=!photo&&state.mode===2;
     const behind=down('KeyV')?PI:0;
     const tilt=photo?photo.tilt:state.tilt;
-    const yaw=photo?photo.yaw:(car&&hood?p.yaw:follow)+state.offset+behind;
+    const travel=prevTime<0?follow:prevFollow+nearAngle(prevFollow,follow)*k;
+    const yaw=photo?photo.yaw:(car&&hood?p.yaw:travel)+state.offset+behind+(behind?0:glance);
     const zoom=clamp((1.48-aspect)*.65,0,.98);
     const boat=p.kind==='boat',speed=abs(p.speed),motion=state.reduceMotion?0:1;
     let distance=car?(far?9.64:6.23)+zoom*3.89:far?5.91:3.65+zoom*.61;
@@ -530,11 +574,17 @@ function game(city,sound,notify){
       cam.yaw=from.yaw+nearAngle(from.yaw,yaw)*k;
       cam.pitch=mix(from.pitch,cam.pitch,k);
     }
+    if(photo){arm=oldArm;camHeight=oldHeight;cameraTarget=oldTarget}
     state.camera=cam;return cam;
   }
 
- function scene(){
-   let p=player(),hidden=state.camera.hideSubject??(state.mode===2),out=p.kind==='boat'&&hidden?objects.filter(o=>o!==p.body):objects.slice();
+ function scene(k=1){
+   const active=player();
+   let p=pose(active,k),hidden=state.camera.hideSubject??(state.mode===2),out=p.kind==='boat'&&hidden?objects.filter(o=>o!==p.body):objects.slice();
+   for(const b of boats){
+     const t=pose(b,k);
+     b.body.x=t.x;b.body.z=t.z;b.body.y=t.y;b.body.a=PI-t.yaw;
+   }
    out.push(...fx.stamps);
    // Coastal gulls circle offshore, alternately flapping and gliding.
    for(let i=0;i<15;i++){
@@ -568,13 +618,14 @@ function game(city,sound,notify){
        out.push(baseObject(shape,g.x,g.z,-g.yaw,ground(g.x,g.z),10.32,248));
      }
    }
-   for(let c of run?[p]:roster.concat(pursuit)){
-     if(dist(c,p)>195)continue;
+   for(let item of run?[active]:roster.concat(pursuit)){
+     if(dist(item,p)>195)continue;
+     const c=pose(item,k);
      c.body.self=c===p;
      c.body.vehicle[0]=c.braking?1:0;
      c.body.vehicle[1]=+(!!c.route||c===p||!!c.bar);
      c.body.vehicle[2]=0;
-     if(changeSeat?.car===c&&!hidden){
+     if(changeSeat?.car===item&&!hidden){
        const {side,t}=changeSeat;
        const open=sin(PI*t),x=side*chassis[c.kind].width,z=-.827;
        c.body.vehicle[2]=open;c.body.vehicle[3]=side;
@@ -587,7 +638,7 @@ function game(city,sound,notify){
       if(!o)continue;
       o.x=c.x;o.z=c.z;o.a=-c.yaw;o.y=o===c.shadow?ground(c.x,c.z)+.035:c.y;
       if(o===c.bar){let i=floor(state.elapsed*8)%2;o.g=getG('bar'+i,g=>bar(g,i));o.mesh=null}
-      if(c!==state.vehicle||!hidden||o===c.shadow)out.push(o)
+      if(item!==state.vehicle||!hidden||o===c.shadow)out.push(o)
      }
 
    }
@@ -626,7 +677,10 @@ function game(city,sound,notify){
      const phase=action==='idle'?(state.elapsed*1.27)%TAU:p.phase;
      human(p,0,p.yaw,phase,p.pace,p.y,action);
    }
-   if(!run)for(let w of crowd)if(dist(w,p)<85)human(w,w.seed,w.yaw,w.moving?w.motion:0,w.moving?1:0,ground(w.x,w.z));
+   if(!run)for(let actor of crowd)if(dist(actor,p)<85){
+     const w=pose(actor,k);
+     human(w,w.seed,w.yaw,w.moving?w.motion:0,w.moving?1:0,ground(w.x,w.z));
+   }
    return out
  }
   function changeWeather(index){
@@ -636,6 +690,7 @@ function game(city,sound,notify){
     state.started=true;
     if(code==='KeyF')enter();
     if(code==='KeyC'){
+      prevTime=-1;
       if(!state.vehicle)follow+=state.offset;
       state.mode=(state.mode+1)%3;state.tilt=state.offset=0;
       if(state.vehicle)follow=player().yaw;
@@ -653,5 +708,5 @@ function game(city,sound,notify){
     if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
   }
   return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,
-    physics,navigate,setWaypoint,repaint,changeWeather,startRun,endRun};
+    physics,navigate,setWaypoint,repaint,changeWeather,startRun,endRun,snapshot,renderTime};
 }

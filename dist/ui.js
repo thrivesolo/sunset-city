@@ -421,17 +421,18 @@ function start(){
     let view=orbit;
     if(layer==='garage'){
       const mobile=innerWidth<=620;
-      view={...orbit,distance:orbit.distance*max(1,(mobile?1.48:1.36)/aspect),
+      view={...orbit,distance:mobile?clamp(4.69/aspect,6.5,12.7):orbit.distance*max(1,1.36/aspect),
         fov:mobile?1.12:orbit.fov};
     }
-    const cam=sim.camera(dt,aspect,view);
+    const blend=layer||s.race?.done?1:clamp(accumulator*90);
+    const cam=sim.camera(dt,aspect,view,blend);
     if(layer==='garage'){
-      if(innerWidth<=620)cam.pitch-=.23;
+      if(innerWidth<=620)cam.pitch-=.208;
       else cam.yaw-=min(.39,Math.atan(aspect*Math.tan(view.fov*.5)*.345));
     }
     const focus=orbit?.focus?hypot(...cam.pos.map((v,i)=>v-cam.subject[i])):0;
     const quality=capture?2:options.quality<0?autoTier:options.quality;
-    render(sim.scene(),cam,s.hour,s.elapsed,{quality,wet:s.wet,rain:s.rain,
+    render(sim.scene(blend),cam,s.hour,sim.renderTime(blend),{quality,wet:s.wet,rain:s.rain,
       exposure:pow(2,orbit?.ev||0),focus,reduceMotion:s.reduceMotion||!!view});
     dirty=false;
   }
@@ -446,7 +447,10 @@ function start(){
           // replay time accumulated while the tab was hidden or a menu open.
           accumulator+=dt;
           const step=1/90;
-          while(accumulator>=step){sim.step(step);accumulator-=step}
+          while(accumulator>=step){
+            if(accumulator<step*2)sim.snapshot();
+            sim.step(step);accumulator-=step;
+          }
           renderFrame(dt);hud.instrument(now,input.device());autoResolution(elapsed);
           if(s.race?.done){driver.saveBest(s.race);show('results')}
         }else{
