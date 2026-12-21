@@ -516,7 +516,9 @@ function game(city,sound,notify){
 
   function camera(dt,aspect,photo=null,k=1){
     const oldArm=arm,oldHeight=camHeight,oldTarget=cameraTarget;
-    const p=pose(player(),k),car=state.vehicle,far=state.mode===1,hood=!photo&&state.mode===2;
+    const p=pose(player(),k),car=state.vehicle,far=state.mode===1;
+    const cabin=!photo&&state.mode===3&&car&&p.kind!=='boat';
+    const hood=!photo&&(state.mode===2||cabin);
     const behind=down('KeyV')?PI:0;
     const tilt=photo?photo.tilt:state.tilt;
     const travel=prevTime<0?follow:prevFollow+nearAngle(prevFollow,follow)*k;
@@ -531,7 +533,9 @@ function game(city,sound,notify){
     if(boat){center=2.24;distance=(far?24.1:16.17)+zoom*5.44;height=far?9:6.52;aim=far?-.223:-.183}
     if(p.swim){center=1.86;height=far?4.58:3.12;aim=-.263}
     if(hood){
-      distance=car&&!boat?.53:0;offset=0;height=boat?4.71:car?1.44:p.swim?2.18:1.714;aim=-.067;
+      distance=cabin?.19:car&&!boat?-.33:0;
+      offset=0;height=boat?4.71:car?cabinHeight(p.kind)+(cabin?0:.216):p.swim?2.18:1.714;
+      aim=cabin?-.146:-.067;
     }
     if(photo){
       distance=photo.distance;offset=0;aim=0;height=center+photo.height;
@@ -542,7 +546,7 @@ function game(city,sound,notify){
     }
     const side=offset*(aspect<.84?.68:1);
     const target=p.y+center;
-    if(cameraTarget===null||photo)camHeight=height+p.y;
+    if(cameraTarget===null||photo||hood)camHeight=height+p.y;
     else camHeight=approach(camHeight,height+p.y,hood?31:car?10.96:16,dt);
     cameraTarget=p;
     let x=p.x+cos(yaw)*side,z=p.z+sin(yaw)*side,y=camHeight;
@@ -559,13 +563,19 @@ function game(city,sound,notify){
     }else arm=distance;
     const shake=motion*state.shake*(photo?0:1);
     const bob=motion&&!car&&p.pace&&!p.swim&&!photo?.014*sin(p.phase*2):0;
-    x-=sin(yaw)*distance;z+=cos(yaw)*distance;
+    const axis=hood&&car?p.yaw:yaw;
+    x-=sin(axis)*distance;z+=cos(axis)*distance;
+    if(cabin){x-=.34*cos(p.yaw);z-=.34*sin(p.yaw)}
     let limit=land(x,z)?physics.elevation(x,z)+.295:-.164;
     y=max(limit,y+bob+shake*.126*sin(state.elapsed*113));
     let fov=photo?photo.fov:(car?1.04:1.02)+motion*min(.126,speed*.00238)+zoom*.29;
+    if(cabin)fov=1.274+zoom*.152+motion*min(.044,speed*.001);
     const cam={pos:[x,y,z],pitch:pitch+shake*.0182*sin(state.elapsed*97),yaw:yaw+shake*.013*sin(state.elapsed*129),
       fov,subject:[p.x,target,p.z],speed:photo?0:speed,hideSubject:hood||(!photo&&car&&distance<2.39),
       sparks:fx.sprites()};
+    if(cabin)cam.cockpit={kind:p.kind,speed:p.speed,gear:p.gear,rpm:p.rpm,yaw:p.yaw,
+      hour:state.hour,station:state.station,route:state.route};
+    if(hood&&car&&!boat&&!cabin)cam.bonnet=true;
     if(car&&!boat)cam.headlamp=[p.x,p.z,sin(p.yaw),-cos(p.yaw)];
     cam.patrol=pursuit.some(c=>dist(c,p)<16)?1:0;
     if(changeSeat&&changeSeat.from.pos&&!photo){
@@ -586,6 +596,21 @@ function game(city,sound,notify){
      b.body.x=t.x;b.body.z=t.z;b.body.y=t.y;b.body.a=PI-t.yaw;
    }
    out.push(...fx.stamps);
+   if(state.camera.cockpit||state.camera.bonnet){
+     const cockpit=!!state.camera.cockpit,paint=p.kind==='taxi'?'#ffb821':p.kind==='police'?'#192439':p.color||'#263044';
+     const shape=getG((cockpit?'cabin':'hood')+p.kind+paint,g=>{
+       if(cockpit)driverCabin(g,p.kind,paint);
+       else{
+         bonnet(g,p.kind,paint,cabinHeight(p.kind)+.216,0);
+         g.smoothFinish=true;
+       }
+     });
+     const [x,y,z]=state.camera.pos;
+     const shell=baseObject(shape,x,z,-p.yaw,y,3,12);
+     shell.cabin=shell.self=true;
+     shell.motion=new Float32Array([state.rain&&!state.reduceMotion?1:0,(p.steer||0)*1.15,0,0]);
+     out.push(shell);
+   }
    // Coastal gulls circle offshore, alternately flapping and gliding.
    for(let i=0;i<15;i++){
     let phase=state.elapsed*.22+i*1.847,group=floor(i/5),x=34+21*cos(phase)+group*4,z=-64+sin(phase)*22+(group===1?-165:group===2?245:0);
@@ -692,9 +717,9 @@ function game(city,sound,notify){
     if(code==='KeyC'){
       prevTime=-1;
       if(!state.vehicle)follow+=state.offset;
-      state.mode=(state.mode+1)%3;state.tilt=state.offset=0;
+      state.mode=(state.mode+1)%(state.vehicle&&player().kind!=='boat'?4:3);state.tilt=state.offset=0;
       if(state.vehicle)follow=player().yaw;
-      notify(['Chase camera','Wide camera',state.vehicle?.kind==='boat'?'Deck camera':state.vehicle?'Hood camera':'First person'][state.mode]);
+      notify(['Chase camera','Wide camera',state.vehicle?.kind==='boat'?'Deck camera':state.vehicle?'Hood camera':'First person','Driver’s seat'][state.mode]);
     }
     if(code==='KeyH'&&state.vehicle){sound.horn?.();state.horn=.82}
     if(code==='KeyR'){

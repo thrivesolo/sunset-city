@@ -85,9 +85,9 @@ function streetIrradiance(objects){
 // Fabricate curved normals only on adjacent clear-coat panels. Hard folds,
 // small trim and wheel edges keep their individual face normals.
 function motionData(g){
-  if(!g.car&&!g.parts)return null;
+  if(!g.car&&!g.parts&&!g.smoothFinish)return null;
   const a=g.data, extra=new Float32Array(g.n/9*4), vertices=new Map();
-  if(g.car)for(let i=0;i<a.length;i+=27){
+  if(g.car||g.smoothFinish)for(let i=0;i<a.length;i+=27){
     if(a[i+6]!==-1&&a[i+6]!==2)continue;
     const A=a.subarray(i,i+3),B=a.subarray(i+9,i+12),C=a.subarray(i+18,i+21);
     const n=norm(cross(sub(B,A),sub(C,A)));

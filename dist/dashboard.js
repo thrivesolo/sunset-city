@@ -115,7 +115,8 @@ function createDashboard(sim,atlas,options){
     if(s.started&&hintTime===Infinity)hintTime=now+2900;
     root.classList.toggle('touch',touch);root.classList.toggle('lite',!!reduced);
     root.classList.toggle('racing',!!r);
-    if(car&&!globalHide())draw(car,options.metric);
+    $('speed').hidden=!car||!!s.camera.cockpit&&innerWidth>670&&innerHeight>418;
+    if(car&&!globalHide()&&!$('speed').hidden)draw(car,options.metric);
     if(r){
       const {course,index,countdown,time}=r;
       uiText($('stageTitle'),course.name);

@@ -21,10 +21,12 @@ const materialCodes=Object.freeze({
   '}':-12, // retail glazing
   '-':-13, // tyre marks
   '/':-14, // unlit light pool
-  ',':-15 // brushed metal
+  ',':-15, // brushed metal
+  '(':-16, // rear-view mirror
+  ')':-17 // instrument panel
 });
 function simpleMode(n){
- return n>=0?n:([0,2,2,0,0,0,0,1,1,0,0,1,2,0,0,2][-n]||0);
+ return n>=0?n:([0,2,2,0,0,0,0,1,1,0,0,1,2,0,0,2,2,0][-n]||0);
 }
 function colorInfo(c){
   if(colors.has(c)) return colors.get(c);

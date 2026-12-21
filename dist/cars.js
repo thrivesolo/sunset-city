@@ -58,7 +58,7 @@ function makeCar(g, kind, paint) {
     }
     const foot = axle*k;
     station(foot-arch-.018,xPeak-.025,height-.042);
-    const arcs = gt ? 12 : 7;
+    const arcs = gt ? 12 : 10;
     for(let i=0;i<=arcs;i++) {
       const phase = Math.PI*i/arcs;
       station(foot-arch*Math.cos(phase),xPeak-.02*Math.abs(Math.cos(phase)),
@@ -86,10 +86,16 @@ function makeCar(g, kind, paint) {
     }
     // Five spoke forged wheels, with an inset face and separate tyre shoulder.
     for(const z of [-axle,axle]) {
-      const count=gt?32:18, depth=gt?.277:.226, rad=tyre;
+      const count=gt?32:24, depth=gt?.277:.226, rad=tyre;
       g.animate(1, [sign*(face-depth*.5),rad,z], () => {
       const p=(x,r,a)=>[face+x,rad+rad*r*Math.cos(a),z+rad*r*Math.sin(a)];
-      const hub=p(.002,0,0);
+      // The inboard wall closes the wheel well when viewed from above.
+      for(let i=0;i<count;i++){
+        const angle=TAU*i/count,next=TAU*(i+1)/count;
+        const inner=p(-depth,0,angle);
+        t(p(-depth,.992,angle),p(-depth,.992,next),inner,black);
+        if(i%3===0)q(p(-depth,.982,angle),p(-.04,.982,angle),p(-.04,.991,angle+.036),p(-depth,.991,angle+.036),'#343339');
+      }
       for(let i=0;i<count;i++) {
         const a=i*2*Math.PI/count, c=(i+1)*2*Math.PI/count;
         const ring=(x,r,y,s,col) => q(p(x,r,a),p(x,r,c),p(y,s,c),p(y,s,a),col);
@@ -108,15 +114,22 @@ function makeCar(g, kind, paint) {
           ring(.004,.71,-.018,.67,edge);
           t(p(-.018,.67,a),p(-.018,.67,c),p(-.018,0,0),black);
         } else {
-          ring(-.042,1,0,.694,rubber);
-          t(p(0,.694,a),p(0,.694,c),hub,cop?black:edge);
+          ring(-.042,1,0,.89,rubber);
+          ring(0,.89,0,.723,'#21232a');ring(0,.723,.004,.675,cop?edge:metal);
+          ring(.004,.675,-.018,.628,edge);
+          ring(-.018,.628,-.024,.594,black);
+          ring(-.024,.594,-.024,.273,',#545962');
+          if(i%3===0)ring(-.022,.46,-.022,.488,black);
+          t(p(-.024,.273,a),p(-.024,.273,c),p(-.024,0,0),black);
         }
       }
       for(let i=0;i<5;i++){
         const a=i*2*Math.PI/5+.17;
         q(p(.008,.099,a-.44),p(.004,.701,a-.08),p(.004,.701,a+.12),p(.008,.099,a+.41),cop?edge:metal);
-        if(gt) t(p(.006,.27,a+.05),p(.004,.699,a+.27),p(.004,.699,a+.36),chrome);
+        if(suv)q(p(.02,.51,a-.12),p(.021,.665,a-.22),p(.022,.665,a+.276),p(.021,.49,a+.134),chrome);
+        if(gt||!suv&&!cop)t(p(.006,.27,a+.05),p(.004,.699,a+.27),p(.004,.699,a+.36),chrome);
       }
+      if(!gt)rod([face+.006,rad,z],[face+.016,rad,z],.061,.061,metal,8);
       if(gt) {
         rod([face+.006,rad,z],[face+.015,rad,z],.068,.055,edge,7);
         for(let k=0;k<5;k++){
@@ -125,7 +138,14 @@ function makeCar(g, kind, paint) {
         }
       }
       });
-      if(gt)b(face-.008,rad,z+.157,.012,.207,.067,'#d5552a');
+      b(face-.009,rad,z+.157,.012,.182,.056,gt?'#d5552a':cop?'#212633':',#9a9197');
+      // Recessed inner arch catches light that would otherwise leak through
+      // the gap between the body and the moving wheel.
+      for(let j=0;j<12;j++){
+        const edge=(k,x)=>[face+x,rad+(arch-.004)*sin(PI*k/12),z+(arch-.004)*cos(PI*k/12)];
+        q(edge(j,-.012),edge(j+1,-.012),edge(j+1,-.312),edge(j,-.312),black);
+        t(edge(j,-.312),edge(j+1,-.312),[face-.312,rad,z],black);
+      }
     }
   });
   box(0,sill+.062,0,width*1.53,.139,4.47,black);
@@ -140,7 +160,7 @@ function makeCar(g, kind, paint) {
       [.576,.569,1.25,glass],[.805,.555,1.149,darkGlass],
       [1.326,.495,.938,darkGlass]
     ];
-    both((q,t,rod,b) => {
+    both((q,t,rod,b,sign) => {
       for(let i=0;i<rails.length-1;i++){
         const [z,w,h,col]=rails[i], [Z,W,H]=rails[i+1];
         q([0,h,z],[0,H,Z],[W,H-.026,Z],[w,h-.026,z],col);
@@ -164,8 +184,10 @@ function makeCar(g, kind, paint) {
       rod(A,B,.031,.036,enamel,6);
       rod([.747,.788,-.72],[.711,.858,.633],.021,.018,black,5);
       rod([.774,.807,-.642],[1.054,.928,-.65],.023,.033,black,5);
-      b(1.083,.954,-.681,.211,.095,.149,enamel,.17);
-      b(1.082,.951,-.601,.18,.065,.013,glass,.17);
+      g.ball(1.083*sign,.956,-.681,.13,.057,.083,enamel,12,6);
+      g.ball(1.083*sign,.933,-.675,.12,.038,.081,black,10,5);
+      g.ball(1.082*sign,.95,-.608,.102,.039,.012,glass,10,5);
+      b(1.145,.947,-.745,.088,.01,.021,metal,.32);
       // Lower body crease, flared intake, side blade, sill and door handle.
       q([.997,.145,-1.04],[1.026,.324,-.967],[1.046,.421,.921],[1.038,.15,1.04],flank);
       q([1.05,.164,-.991],[1.043,.21,-1.03],[1.076,.215,1.011],[1.095,.156,1.021],black);
@@ -298,60 +320,177 @@ function makeCar(g, kind, paint) {
     }
     box(0,1.118,2.259,.476,.015,.008,stop);
   } else {
-    const y=suv?1.807:cop?1.555:1.488;
-    const lower=suv?1.099:.914, x=width-.148, r=x-.134;
-    const start=suv?-1.07:-1.148, end=suv?2.213:1.558;
-    const back=suv?1.83:.88;
-    panel([-x,lower,start],[-r,y-.041,-.459],[r,y-.041,-.459],[x,lower,start],glass);
-    panel([-x,lower,end],[x,lower,end],[r,y-.034,back],[-r,y-.034,back],darkGlass);
-    box(0,y-.024,(back-.459)/2,2*r+.042,.067,back+.499,enamel);
-    both((q,t,rod,b,sign) => {
-      q([x,lower,start],[r,y-.041,-.459],[r,y-.034,back],[x,lower,end],darkGlass);
-      q([x+.004,lower,start+.073],[r+.004,y-.044,-.432],[r+.005,y-.044,.036],[x+.004,lower,.065],glass);
-      rod([x,lower,start],[r,y-.041,-.459],.036,.043,enamel,5);
-      rod([x,lower,end],[r,y-.034,back],suv?.066:.093,.064,enamel,5);
-      rod([x,lower,.092],[r,y-.042,.092],.029,.037,black,4);
-      b(width-.002,lower+.027,-.702,.249,.116,.16,enamel,.126);
-      if(suv) {
-        b(r-.063,y+.045,.735,.064,.066,1.966,black);
-        b(width-.039,.26,0,.179,.083,1.99,black);
+    // Curved glasshouse. A low beltline and a tapered rear quarter distinguish
+    // the commuter body from the taller, upright utility wagon.
+    const roof=suv?1.802:cop?1.55:1.482;
+    const baseY=suv?1.072:.907;
+    const bw=width-.113,tw=bw-(suv?.118:.155),belt=width-.046;
+    const front=suv?-1.175:-1.255,back=suv?2.185:1.717;
+    const end=suv?1.84:.827;
+    const pillars=[
+      [front,baseY,bw*.931,glass],[-1.068,baseY+.052,bw*.96,glass],
+      [-.506,roof-.098,tw+.034,glass],[-.411,roof-.044,tw+.004,enamel],
+      [-.293,roof-.015,tw,enamel],[.199,roof,tw,enamel],
+      [end-.153,roof-.019,tw-.013,enamel],[end,roof-.054,tw-.028,darkGlass],
+      [back-.185,baseY+.183,bw-.04,darkGlass],[back,baseY+.067,bw-.016,darkGlass]
+    ];
+    const doorColor=cop?'#e8ecee':enamel;
+    const inset=cop?'#1c344e':suv?'#141f28':'#151c24';
+    const trim=taxi||cop?'#272935':',#bbc1c6';
+    both((q,t,rod,b,sign)=>{
+      for(let i=0;i<pillars.length-1;i++){
+        const [z,h,w,col]=pillars[i],[Z,H,W]=pillars[i+1];
+        const point=(z,h,w,u)=>[w*u,h-.044*u*u,z];
+        for(let j=0;j<3;j++)q(point(z,h,w,j/3),point(Z,H,W,j/3),point(Z,H,W,(j+1)/3),point(z,h,w,(j+1)/3),col);
       }
-      if(cop) {
-        b(.907,.6,.005,.044,.57,1.79,'#e9edf4');
-        g.label('POLICE',.934*sign,.607,0,1.54,.392,sign*Math.PI/2,'#172544','#e9edf4');
-      } else {
-        const handleX=width-.043;
-        for (let z of [-.178,.721])
-          q([handleX,lower-.165,z-.083],[handleX,lower-.13,z-.083],
-            [handleX,lower-.13,z+.083],[handleX,lower-.165,z+.083],metal);
+      const A=[bw*.932,baseY-.031,front],B=[tw+.006,roof-.087,-.411],
+        C=[tw,roof-.044,.199],D=[tw-.028,roof-.098,end],E=[bw-.016,baseY+.023,back],
+        F=[bw-.04,baseY+.139,back-.185],S=[bw*.959,baseY+.008,-1.068],T=[tw+.034,roof-.142,-.506],
+        R=[bw+.03,baseY+(suv?.084:.059),suv?1.993:1.34];
+      const P=[bw+.039,baseY+.014,-.926],U=[tw+.026,roof-.102,-.338],V=[tw+.021,roof-.097,.166];
+      const I=[bw+.044,baseY+.037,.153],J=[bw+.038,baseY+.044,suv?1.037:1.21],K=[tw+.008,roof-.122,suv?1.042:.789];
+      q(A,S,T,B,enamel);q(A,P,U,B,enamel);q(S,T,B,P,flank);
+      q(B,U,V,C,enamel);q(C,V,K,D,enamel);
+      q(P,U,V,I,glass);q(I,V,K,J,darkGlass);
+      q(A,[belt-.031,baseY-.038,front+.211],P,S,flank);
+      q(P,I,[belt-.013,baseY-.026,.153],[belt-.012,baseY-.035,-.96],doorColor);
+      q(I,J,[belt-.028,baseY+.014,J[2]],[belt-.013,baseY-.026,.153],doorColor);
+      rod(A,B,.032,.037,enamel,6);
+      rod(P,U,.018,.021,inset,5);rod(U,V,.024,.015,inset,5);
+      rod(V,I,.045,.048,black,6);rod(V,K,.019,.018,inset,5);
+      rod(P,I,.013,.012,trim,5);rod(I,J,.012,.012,trim,5);
+      if(suv){
+        const R2=[tw-.006,roof-.165,1.787];
+        q(K,D,R2,J,enamel);q(J,K,R2,R,darkGlass);
+        q(D,R2,R,F,enamel);q(F,R,E,[bw+.056,baseY+.048,2.204],flank);
+        rod(K,J,.048,.039,enamel,6);rod(R2,R,.045,.051,black,5);
+        rod(J,R,.013,.013,trim,4);
+        // Raised rails, skid plates and rub strips.
+        for(let z of [-.117,1.685])b(tw-.089,roof+.002,z,.077,.109,.154,black);
+        rod([tw-.089,roof+.042,-.117],[tw-.089,roof+.042,1.685],.031,.029,trim,7);
+        b(width-.039,.271,0,.19,.086,2.034,black);
+        b(width+.044,.312,0,.033,.027,1.953,trim);
+      }else{
+        q(J,K,D,R,enamel);q(R,D,F,E,enamel);
+        q(J,R,E,[bw+.095,baseY+.046,1.409],flank);
+        rod(K,J,.033,.054,enamel,6);
       }
-      const h=suv?1.01:.765;
-      b(.666,h,2.275,.385,.16,.044,'#780f2b');
-      b(.671,h+.029,2.299,.352,.064,.013,stop);
-      b(.539,h-.043,2.299,.078,.042,.012,bulb);
-      b(.795,h-.043,2.299,.092,.042,.012,amber);
-      b(.56,suv?.87:.668,-2.305,.349,.148,.032,darkGlass);
-      b(.554,suv?.872:.666,-2.325,.318,.084,.014,bulb);
+      rod(D,F,suv?.056:.073,.063,enamel,6);rod(F,E,.055,.059,enamel,5);
+      // Weatherstripping, wing-mirror stalk, mirror cap and rear-facing glass.
+      const mx=width+.084,my=baseY+.107;
+      rod([bw-.084,baseY+.055,-.74],[mx,my-.02,-.716],.021,.042,black,6);
+      g.ball(mx*sign,my,-.766,.132,.068,.09,enamel,12,6);
+      g.ball((mx-.006)*sign,my-.029,-.753,.128,.047,.094,inset,10,5);
+      g.ball(mx*sign,my,-.679,.112,.049,.022,glass,10,5);
+      b(mx+.076,my-.012,-.829,.075,.013,.016,trim,.161);
+      // Panel breaks follow the taper at the lower sill instead of floating
+      // outside the door. Thin lines survive the road-level viewing angle.
+      const panelX=width-.043,mid=suv?1.079:.881;
+      q([panelX-.047,sill+.055,-.965],[panelX,mid,-.964],
+        [panelX+.005,mid,.947],[panelX-.025,sill+.055,.938],doorColor);
+      b(width-.049,sill+.054,0,.044,.047,1.946,inset);
+      for(const z of [-.917,.146,.918]){
+        q([panelX-.025,sill+.066,z],[panelX+.018,mid,z-.032],
+          [panelX+.018,mid,z-.022],[panelX-.025,sill+.066,z+.01],inset);
+      }
+      if(cop||taxi){
+        const color=cop?'#102845':'#22252d';
+        if(cop)b(.907,.609,.01,.051,.569,1.783,'#e9edf4');
+        if(taxi)for(let j=0;j<18;j++)for(let row=0;row<2;row++){
+          const u=-.895+j*.098;
+          if((j+row)%2===0)q([panelX+.011,.66+row*.072,u],[panelX+.011,.734+row*.072,u],
+            [panelX+.011,.734+row*.072,u+.098],[panelX+.011,.66+row*.072,u+.098],color);
+        }
+        g.label(cop?'POLICE':'CITY CAB',.941*sign,cop?.606:.515,0,cop?1.496:1.057,cop?.346:.244,
+          sign*Math.PI/2,color,cop?'#e9edf4':'#ffbd29');
+      }
+      for(let z of [-.085,.75]){
+        b(panelX+.013,mid-.113,z,.028,.04,.172,under);
+        b(panelX+.026,mid-.106,z,.025,.026,.159,trim);
+      }
+      if(!cop)b(panelX-.013,sill+.107,0,.066,.056,1.91,suv?black:flank);
+      const z1=-2.295;
+      q([.386,suv?1.031:.807,z1],[.468,suv?1.093:.879,-1.99],[.653,suv?1.145:.946,front],
+        [.563,suv?1.136:.94,front],ridge);
+      // Sculpted front corner. The headlight wraps around the fender.
+      const h=suv?.892:.686;
+      const X=width-.059;
+      q([.358,h+.087,-2.339],[.717,h+.099,-2.32],[X,h+.132,-2.158],[X-.045,h-.06,-2.184],darkGlass);
+      q([.358,h+.087,-2.34],[.358,h-.072,-2.34],[.724,h-.05,-2.33],[.727,h+.093,-2.329],black);
+      q([.72,h+.098,-2.328],[.723,h-.071,-2.33],[X-.028,h-.029,-2.22],[X,h+.112,-2.159],glass);
+      b(.556,h+.053,-2.343,.365,.025,.012,bulb);
+      b(.383,h-.003,-2.345,.027,.115,.012,bulb);
+      b(.712,h-.01,-2.344,.018,.085,.013,amber);
+      q([.724,h+.055,-2.34],[.724,h+.035,-2.34],[X-.018,h+.075,-2.179],[X-.018,h+.093,-2.179],bulb);
+      for(let j=0;j<3;j++)b(.454+j*.099,h-.008,-2.349,.064,.047,.011,bulb);
+      const low=sill+.154;
+      q([.41,low+.09,-2.349],[.441,low-.05,-2.347],[.783,low-.05,-2.282],[.754,low+.092,-2.308],black);
+      for(let j=0;j<3;j++)b(.584,low+j*.031,-2.339,.262,.01,.012,edge,-.155);
+      b(.613,low-.039,-2.331,.253,.017,.014,suv?bulb:trim,-.143);
+      // Return the outboard corner into the existing bumper rather than
+      // terminating the front air curtain in a square block.
+      q([.741,low+.168,-2.288],[.784,low-.074,-2.263],[width-.052,low-.062,-2.099],
+        [width-.047,low+.169,-2.084],flank);
+      q([.772,low+.097,-2.295],[.787,low-.043,-2.274],[.814,low-.046,-2.258],[.801,low+.112,-2.272],under);
+      q([0,low-.035,-2.337],[.455,low-.035,-2.345],[.404,low+.067,-2.334],[0,low+.062,-2.328],black);
+      for(let i=0;i<9;i++)b(.026+i*.046,low+.012,-2.345,.009,.08,.007,edge);
+      // Rear clusters have a continuous light pipe and separate brake lenses.
+      const h2=suv?.996:.831;
+      b(.627,h2,2.284,.473,.177,.065,'#5d1023');
+      b(.609,h2+.049,2.323,.497,.035,.012,stop);
+      b(.802,h2+.009,2.323,.038,.119,.012,stop);
+      b(.576,h2-.053,2.323,.333,.018,.013,stop);
+      b(.465,h2-.013,2.323,.133,.027,.011,'#feedd3');
+      for(let j=0;j<5;j++)b(.581+j*.044,h2-.006,2.323,.025,.035,.011,j%2?ember:stop);
+      q([.82,h2+.092,2.316],[.833,h2-.053,2.316],[width-.015,h2-.015,2.061],[width-.015,h2+.08,2.042],'#7f1c2e');
+      q([.827,h2+.064,2.32],[.833,h2+.041,2.32],[width-.01,h2+.041,2.061],[width-.01,h2+.063,2.05],stop);
+      b(.696,sill+.163,2.293,.269,.027,.045,'#b82135');
+      // Rolled fender lips and matte inner arches.
+      for(let z of [-axle,axle])for(let j=0;j<10;j++){
+        const arcPoint=(i,r,x)=>[x-.015*abs(cos(PI*i/10)),tyre+sin(PI*i/10)*r,z-cos(PI*i/10)*r];
+        const x=width+.004;
+        q(arcPoint(j,arch,x),arcPoint(j+1,arch,x),arcPoint(j+1,arch+.036,x),arcPoint(j,arch+.036,x),suv?black:enamel);
+      }
     });
-    box(0,suv?.852:.651,-2.303,.707,.219,.042,black);
-    box(0,suv?.856:.653,-2.327,.703,.038,.024,metal);
-    box(0,sill+.098,-2.266,width*1.643,.173,.112,black);
+    const grille=suv?.868:.661;
+    box(0,grille-.018,-2.303,.746,suv?.294:.245,.064,black);
+    for(let j=0;j<7;j++)box(0,grille+(j-3)*(suv?.042:.03),-2.339,.703,.009,.01,j%3===0?trim:edge);
+    box(0,grille,-2.348,.179,.079,.021,metal);
+    box(0,grille,-2.367,.113,.03,.014,inset);
+    box(0,sill+.097,-2.269,width*1.693,.149,.122,black);
     box(0,sill+.083,2.246,width*1.765,.165,.117,black);
-    box(0,suv?.768:.569,2.271,.468,.154,.025,'#dde0d4');
+    box(0,sill+.052,-2.35,1.637,.018,.04,suv?trim:flank);
+    const plateY=suv?.768:.593;
+    box(0,plateY,2.286,.53,.196,.033,inset);
+    box(0,plateY,2.305,.468,.154,.025,'#dde0d4');
     const badge=cop?'CB 109':taxi?'CB CAB':suv?'CB 794':'CB 452';
-    g.label(badge,0,suv?.768:.569,2.29,.45,.138,0,'#20242a','#fff6da');
+    g.label(badge,0,plateY,2.321,.45,.138,0,'#20242a','#fff6da');
+    box(0,plateY+.188,2.289,.797,.031,.039,trim);
+    box(0,suv?1.044:.882,2.302,.109,.052,.018,chrome);
     for(const s of [-1,1]){
-      box(s*.338,suv?.768:.569,2.299,.092,.022,.021,chrome);
-      g.rod([s*.799,.263,2.213],[s*.799,.263,2.319],.057,.055,metal,10);
-      g.rod([s*.799,.263,2.319],[s*.799,.263,2.325],.042,.042,black,10);
+      g.rod([s*.704,sill+.046,2.213],[s*.704,sill+.046,2.341],.075,.074,metal,12);
+      g.rod([s*.704,sill+.046,2.341],[s*.704,sill+.046,2.349],.061,.061,black,12);
     }
-    for(let j=0;j<5;j++)box(0,(suv?.813:.603)+j*.029,-2.34,.628,.009,.011,',#787a80');
-    box(0,suv?1.171:1.007,2.267,1.694,.022,.021,metal);
-    if(taxi) {
-      box(0,y+.09,.132,.711,.18,.286,'#fff0af');
-      g.label('TAXI',0,y+.091,.28,.615,.169,0,'#151729','#ffdb54');
+    if(suv){
+      box(0,roof-.051,1.898,1.47,.052,.214,flank);
+      box(0,roof-.075,2.004,.607,.025,.01,stop);
+      box(0,1.19,2.233,.65,.026,.028,black);
+      box(0,.33,2.306,1.011,.104,.061,metal);
+    }else{
+      box(0,1.001,2.192,1.67,.036,.138,enamel);
+      box(0,1.013,2.258,.514,.017,.011,stop);
+      g.tri([-.03,roof-.012,.624],[0,roof+.111,.755],[.042,roof-.022,.799],black);
     }
-    if(cop) box(0,1.588,.136,1.242,.071,.262,black);
+    if(taxi){
+      box(0,roof+.092,.132,.711,.18,.286,'!#f4d463');
+      box(0,roof+.011,.132,.758,.041,.324,black);
+      for(let sign of [-1,1])g.label('TAXI',0,roof+.091,.28*sign+.132*(1-sign),.615,.151,sign===1?0:PI,'#151729','#ffdb54');
+    }
+    if(cop){
+      box(0,1.588,.136,1.242,.071,.262,black);
+      for(let j of [-1,1])box(j*.258,.555,-2.409,.049,.528,.108,black);
+      box(0,.512,-2.459,.633,.057,.048,black);
+    }
   }
 }
 

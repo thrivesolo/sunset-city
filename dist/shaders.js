@@ -114,6 +114,13 @@ void main(){
     v.yz=rotate(motion.x)*v.yz;
     if(extra.z<0.)v.xz=rotate(motion.y)*v.xz;
     v+=extra.xyz;
+  }else if(extra.w==5.||extra.w==6.){ // steering column and hands
+    float hand=extra.w==6.?smoothstep(.151,.322,-v.z)*.71:1.;
+    v.xy=rotate(-motion.y*hand)*(v.xy-extra.xy)+extra.xy;
+  }else if(extra.w==7.){ // glazing is inclined about 39 degrees
+    float a=.016+motion.x*.693*(1.-cos(time*5.09));
+    vec2 q=rotate(a)*(v.xy-extra.xy);
+    v=extra.xyz+vec3(q.x,.78*q.y,.625*q.y+(v.z-extra.z));
   }else if(extra.w==2.){ // boardwalk wheel
     v.xy=rotate(time*.081)*(v.xy-extra.xy)+extra.xy;
   }else if(extra.w==3.){ // cabin pivot
@@ -196,7 +203,7 @@ precision highp sampler2DShadow;
 uniform sampler2DShadow nearMap,farMap;
 uniform mat4 sm,fm,mirrorVP;
 uniform samplerCube probe;
-uniform sampler2D mirrorTex,interiors;
+uniform sampler2D mirrorTex,interiors,rearView,display;
 uniform vec4 pose;
 uniform vec4 headlamp;
 uniform float patrol,mirrorPlane,mirrorEnabled;
@@ -381,6 +388,16 @@ void main(){
   float mode=floor(tint.a+.5);
   vec3 albedo=tint.rgb, rgb=albedo;
   float emission=0.;
+  if(mode==-16.){
+    vec2 uv=vec2(1.-tex.x,1.-tex.y);
+    frag=vec4(texture(rearView,uv).rgb*vec3(.83,.91,.94)+vec3(.018,.031,.038),.04);
+    return;
+  }
+  if(mode==-17.){
+    vec3 screen=texture(display,tex).rgb;
+    frag=vec4(screen*(.67+.117*nightfall()),.12*smoothstep(.51,1.,screen.g));
+    return;
+  }
   if(mode==6.||mode==-13.||mode==-14.){
     float fade=1.-smoothstep(.256,.519,length(tex-.5));
     if(mode==-13.)fade=(1.-smoothstep(.28,.5,abs(tex.x-.5)))*.54;
@@ -524,6 +541,7 @@ const finishFragment=`#version 300 es
 precision highp float;
 uniform sampler2D frameTex, depthTex, bloomTex, veilTex;
 uniform vec2 pixel,solar;
+uniform vec3 windshield;
 uniform float quality,exposure,speed,aspect,focused;
 in vec2 uv;
 out vec4 frag;
@@ -582,12 +600,56 @@ float streaks(vec2 p,float offset){
   float r=hash(id);
   return step(.82,r)*max(0.,1.-abs(d.x)*22.)*max(0.,1.-abs(d.y)*3.);
 }
+// A bead has a refracted centre, a dark edge and a small catchlight.
+// Reconstruct it on the windscreen, not on the camera, so it stays put as
+// the driver glances sideways. The last blade crossing controls regrowth.
+vec3 beads(vec3 color,vec2 pos,float amount,float cells){
+  vec2 p=pos*cells,cell=floor(p);
+  float u=hash(cell),v=hash(cell.yx+13.);
+  vec2 offset=vec2(.23+.51*u,.21+.5*v);
+  float phase=fract(time*(.167+.288*v)+u-v);
+  float presence=smoothstep(0.,.13,phase)*(1.-smoothstep(.63,1.,phase));
+  float radius=(.042+.132*v*v)*presence;
+  if(radius<.006||u>amount*.87)return color;
+  vec2 r=(fract(p)-offset)/radius;
+  r.y=(r.y+phase*phase*.27)*(.8+.2*u);
+  float d=length(r),wetArea=1.-smoothstep(.76,1.,d);
+  if(wetArea<.005)return color;
+  vec2 offsetUV=r*vec2(.005/aspect,.006);
+  vec3 sampleColor=texture(frameTex,uv-offsetUV).rgb/.69;
+  vec3 highlight=vec3(.57,.694,.73)*sq(max(0.,1.-length(r-vec2(-.23,.46))*2.));
+  vec3 water=sampleColor*(.845+.23*max(0.,-r.y)-.14*d)+highlight*mix(.46,1.,day);
+  return mix(color,water,wetArea*.78);
+}
+vec3 windshieldRain(vec3 color,float z){
+  vec3 ray=basis*vec3((uv*2.-1.)*lens,1.);
+  float localZ=dot(ray.xz,vec2(-windshield.y,windshield.x));
+  if(localZ>-.16)return color;
+  float d=(-1.03+.223*.625/.78)/(localZ-ray.y*.625/.78);
+  if(d<0.||d>z-.024)return color;
+  vec2 p=vec2(dot(ray.xz,windshield.xy)*d,(ray.y*d+.223)/.78);
+  if(p.x<-.59||p.x>1.23||p.y<-.017||p.y>.92)return color;
+  float layer=.89;
+  for(int i=0;i<2;i++){
+    vec2 r=p-vec2(i==0?-.507:.299,0.);
+    float angle=atan(r.y,r.x);
+    if(angle>.016&&angle<1.402&&length(r)>.16&&length(r)<.723){
+      float crossing=acos(clamp(1.-(angle-.016)/.693,-1.,1.))/6.283185;
+      float cycle=time*5.09/6.283185;
+      float age=min(fract(cycle-crossing),fract(cycle+crossing));
+      layer=min(layer,age*.96);
+    }
+  }
+  color=beads(color,p,layer*rain,21.);
+  color=beads(color,p+vec2(4.952,2.18),layer*rain,42.);
+  return color;
+}
 void main(){
   vec2 p=(uv-.5)*vec2(aspect,1.);
   float z=depth(uv), ao=obscurance(z);
   vec3 c=antialias(uv)/.69;
   c*=1.-ao;
-  float motion=smoothstep(.32,.89,length(p))*speed;
+  float motion=smoothstep(.32,.89,length(p))*speed*smoothstep(1.45,3.75,z);
   if(motion>.01){
     vec2 d=(uv-vec2(.5,.57))*.024*motion;
     c=mix(c,(texture(frameTex,uv-d).rgb+texture(frameTex,uv-d*.5).rgb+
@@ -623,6 +685,7 @@ void main(){
   if(rain>.01){
     float streak=streaks(p,4.)+streaks(p*1.53,18.);
     c+=rain*streak*(.16+.098*day)*smoothstep(1.,7.,z);
+    if(windshield.z>.5)c=windshieldRain(c,z);
   }
   // Soft shoulder and split-tone grade. Preserve the white point on signage.
   c=max(c*exposure,vec3(0.));

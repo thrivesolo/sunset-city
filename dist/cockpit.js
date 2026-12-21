@@ -1,0 +1,270 @@
+'use strict';
+// Driver-space measurements. The simulated eye is at zero and looks down -Z.
+// A single display texture feeds the two recessed screens, leaving the mirror
+// free to use its own render of the traffic behind the car.
+function cabinHeight(kind){
+  return kind==='sport'?1.135:kind==='suv'?1.535:kind==='classic'?1.173:1.307;
+}
+function bonnet(g,kind,paint,eye,side=.34){
+  const suv=kind==='suv',gt=kind==='sport';
+  const y=(gt?.811:suv?1.112:.943)-eye;
+  const co=kind==='taxi'?'#ffb821':kind==='police'?'#192439':paint;
+  const colour='%'+co,black='#191c24';
+  const width=gt?1.04:.94;
+  const tip=(u,k)=>{
+    const lift=.074*expLine(abs(u)-.741,.159)+.019*(1-u*u);
+    return [side+width*u*(1.-.133*k*k),y+lift-.062*k-(gt?.166:.076)*k*k,
+      -.976-k*(1.527-.213*u*u)];
+  };
+  for(let j=-14;j<14;j++)for(let i=0;i<6;i++){
+    g.quad(tip(j/14,i/6),tip((j+1)/14,i/6),tip((j+1)/14,(i+1)/6),tip(j/14,(i+1)/6),colour);
+  }
+  // Carry the near edge down into the cowl. This also closes the silhouette
+  // when the driver looks down from the separate bonnet camera.
+  if(side===0)for(let i=-14;i<14;i++){
+    const a=tip(i/14,0),b=tip((i+1)/14,0);
+    const low=pt=>[pt[0],pt[1]-.081,-.213];
+    g.quad(a,b,low(b),low(a),colour);
+  }
+  for(let s of [-1,1]){
+    const edge=k=>tip(s,k);
+    for(let i=0;i<6;i++){
+      const a=edge(i/6),b=edge((i+1)/6);
+      g.quad(a,b,[b[0],b[1]-.25,b[2]],[a[0],a[1]-.25,a[2]],colour);
+    }
+    for(let j=0;j<7;j++){
+      const a=tip(.631*s,j/7),b=tip(.631*s,(j+1)/7);
+      g.rod(a,b,.003,.003,black,4);
+    }
+    if(gt){
+      const point=(u,v)=>{let a=tip(s*u,v);a[1]+=.008;return a};
+      g.quad(point(.235,.365),point(.434,.365),point(.42,.527),point(.274,.527),black);
+      for(let j=0;j<5;j++){
+        const v=.384+j*.031;
+        g.rod(point(.265,v),point(.425,v),.004,.006,',#4c5158',5);
+      }
+    }
+  }
+  function expLine(x,w){return Math.exp(-x*x/(w*w))}
+}
+function driverCabin(g,kind,paint){
+  const gt=kind==='sport',suv=kind==='suv';
+  const trim=gt?'#d09559':suv?'#876756':',#949ba4';
+  const dash='#1b2028',hide='#2a2e35',seam='#646767',carbon='#10141a',rubber='#11141a';
+  const silver=',#939ca8',black='#090d12',cloth='#222b31',lit='!#a7e6e0';
+  const box=(...args)=>g.box(...args),rod=(a,b,r,t,col,n=7)=>g.rod(a,b,r,t,col,n);
+  const plate=(x,y,z,w,h,d,col)=>box(x,y,z,w,h,d,col);
+  const strip=(a,b,r,col)=>rod(a,b,r,r,col,6);
+  bonnet(g,kind,paint,cabinHeight(kind));
+  // Curved instrument brow. Ease the top surface away under the windscreen.
+  const rise=x=>.064*Math.exp(-pow(abs(x/.258),4));
+  const top=(x,k)=>[x,-.281+.055*sin(PI*k*.85)+rise(x)*(.72+.28*k)+.026*x*x,
+    -1.246+.702*k+.225*(x-.339)**2];
+  for(let j=0;j<44;j++){
+    let x=-.594+j*.042,X=x+.042;
+    for(let i=0;i<8;i++)g.quad(top(x,i/8),top(X,i/8),top(X,(i+1)/8),top(x,(i+1)/8),i>5?hide:dash);
+    const a=top(x,1),b=top(X,1);
+    g.quad(a,b,[X,-.67,b[2]],[x,-.67,a[2]],rubber);
+    const line=(x,h)=>{let a=top(x,1);a[1]+=h;a[2]+=.003;return a};
+    g.quad(line(x,-.136),line(X,-.136),line(X,-.147),line(x,-.147),trim);
+    strip(line(x,-.008),line(X,-.008),.00115,seam);
+    const mid=line(x+.024,-.017);
+    if(abs(x)>.251)strip(line(x,-.017),mid,.00092,gt?trim:'#878e92');
+  }
+  // Windshield frame and A-pillars. Their inner lips catch a thin edge of sun.
+  for(let s of [-1,1]){
+    let x=s<0?-.566:1.235;
+    const lo=[x,-.272,-1.018],hi=[.342+s*.731,.308,-.445];
+    rod(lo,hi,.045,.051,dash,10);
+    const edge=([x,y,z])=>[x-.033*s,y,z+.03];
+    rod(edge(lo),edge(hi),.009,.01,hide);
+    box(x,-.414,-.213,.084,.47,1.492,hide);
+    box(x-s*.007,-.211,-.213,.082,.043,1.492,black);
+    box(x-s*.037,-.263,-.213,.024,.017,1.39,silver);
+    // Separate, painted backs to the door mirrors.
+    g.ball(x+s*.146,-.146,-.716,.142,.081,.086,'%'+paint,16,8);
+    g.ball(x+s*.146,-.15,-.684,.134,.076,.078,carbon,16,8);
+    // Crop the outgoing traffic view to each side glass.
+    const tint=colorInfo('(#27343f');
+    const vertex=(u,v)=>{
+      const px=x+s*.066+(u-.5)*.202;
+      g.vertex([px,-.131+(.5-v)*.104,-.604-.003*cos(u*PI)],tint,(s<0?.025:.635)+u*.34,.168+v*.65);
+    };
+    for(let j=0;j<20;j++){
+      const circle=k=>vertex(.5+.5*cos(k*TAU/20),.5+.5*sin(k*TAU/20));
+      vertex(.5,.5);circle(j);circle(j+1);
+    }
+    rod([x,-.204,-.71],[x+s*.105,-.16,-.71],.02,.025,black);
+  }
+  // Two synchronized arms run on the same inclined windscreen plane as
+  // the post-process beads. Distances are measured from each pivot.
+  for(const x of [-.507,.299]){
+    const pivot=[x,-.223,-1.03];
+    g.animate(7,pivot,()=>{
+      const a=(r,h=0)=>[x+r,pivot[1]+h,pivot[2]];
+      rod(a(0),a(.21,.016),.011,.006,rubber);
+      rod(a(.21,.016),a(.445),.006,.005,carbon);
+      rod(a(.162),a(.723),.005,.004,black);
+      rod(a(.161,.006),a(.721,.006),.0035,.0025,hide);
+      g.ball(...a(.445),.026,.008,.008,dash,8,4);
+    });
+  }
+  // Roof lining, sun visors, rear view mirror and its short mounting arm.
+  box(.351,.371,-.096,1.683,.119,.792,cloth);
+  for(let s of [-1,1])box(.351+s*.414,.303,-.377,.536,.032,.196,dash);
+  const mx=.351,my=.207,mz=-.558;
+  rod([mx,.34,-.423],[mx,.234,-.615],.019,.016,rubber);
+  box(mx,my,mz-.014,.309,.101,.033,black,-.058);
+  box(mx,my-.049,mz+.001,.04,.012,.025,carbon);
+  box(mx+.089,my-.044,mz+.014,.004,.002,.003,lit);
+  function screen(x,y,z,w,h,angle,mode,start=0,stop=1){
+    const point=(u,v)=>[x+(u-.5)*w*cos(angle),y+(.5-v)*h,z-(u-.5)*w*sin(angle)];
+    const pigment=colorInfo(mode+'#233446');
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])g.vertex(point(u,v),pigment,mix(start,stop,u),v);
+  }
+  screen(mx,my,mz+.005,.292,.082,-.058,'(');
+  // Twin circular vents, cross vanes, alloy bezels and a central display.
+  for(let x of [-.314,.786,.947]){
+    const y=-.317+.035*x,d=top(x,1)[2]+.019;
+    rod([x,y,d-.026],[x,y,d],.057,.057,silver,24);
+    rod([x,y,d],[x,y,d+.003],.051,.051,black,24);
+    for(let i=-3;i<=3;i++)box(x,y+i*.011,d+.004,.092-i*i*.003,.003,.007,seam);
+    box(x,y,d+.009,.013,.018,.008,dash);
+  }
+  plate(0,-.288,-.506,.472,.19,.047,carbon);
+  screen(0,-.288,-.481,.449,.168,0,')',.001,.498);
+  plate(.464,-.307,-.519,.346,.201,.035,black);
+  screen(.464,-.307,-.499,.329,.177,0,')',.501,.999);
+  for(let j=0;j<11;j++)box(.33+j*.026,-.415,-.494,.021,.014,.013,rubber);
+  for(let x of [.335,.584]){
+    rod([x,-.45,-.508],[x,-.45,-.466],.025,.026,carbon,18);
+    rod([x,-.45,-.468],[x,-.45,-.462],.024,.022,silver,18);
+  }
+  // The steering rim, horn, spokes and the driver's hands turn as a single rig.
+  const hub=[0,-.327,-.386],R=.154;
+  const wheel=(a,r=R,z=0)=>[r*sin(a),hub[1]+max(-R*.89,r*cos(a)),hub[2]-.219*r*cos(a)+z];
+  rod([0,-.414,-.499],hub,.049,.053,black,14);
+  for(let s of [-1,1]){
+    box(s*.121,-.317,-.442,.014,.062,.013,silver,.14*s);
+    box(s*.173,-.316,-.471,.134,.017,.028,rubber);
+    box(s*.232,-.316,-.47,.041,.024,.035,dash);
+  }
+  g.animate(5,hub,()=>{
+    const rim=(a,b)=>{
+      const pt=wheel(a,R+.014*cos(b),.016*sin(b));
+      if(cos(a)<-.89)pt[1]+=.014*cos(b)*cos(a);
+      return pt;
+    };
+    for(let i=0;i<64;i++){
+      const a=TAU*i/64,A=TAU*(i+1)/64;
+      for(let j=0;j<10;j++){
+        let b=TAU*j/10,B=TAU*(j+1)/10;
+        const hand=abs(sin(a))>.71;
+        const col=i===0||i===63?trim:hand?(j===0||j===1?cloth:rubber):j===3?'#353b41':dash;
+        g.quad(rim(a,b),rim(A,b),rim(A,B),rim(a,B),col);
+      }
+      if(i%2===0)strip(rim(a,2.57),rim(a+.049,2.57),.00085,trim);
+    }
+    for(let s of [-1,1]){
+      const inner=[.036*s,hub[1]+.014,hub[2]-.021],outer=[.154*s,hub[1]+.009,hub[2]-.007];
+      rod(inner,outer,.032,.014,carbon);
+      strip([s*.044,hub[1]-.022,hub[2]+.002],[s*.142,hub[1]-.005,hub[2]+.002],.0048,silver);
+      for(let j=0;j<3;j++)box((.073+j*.018)*s,hub[1]+.01,hub[2]+.007,.013,.014,.006,hide);
+      rod([s*.018,hub[1]-.03,hub[2]],[s*.029,hub[1]-.137,hub[2]+.03],.012,.007,silver);
+    }
+    g.ball(0,hub[1],hub[2],.066,.058,.021,hide,20,10);
+    g.ball(0,hub[1],hub[2]+.011,.061,.053,.015,carbon,20,10);
+    for(let s of [-1,1]){
+      const base=[0,hub[1]-.013,hub[2]+.027],peak=[s*.017,hub[1]+.008,hub[2]+.027];
+      strip(base,peak,.0032,trim);
+      strip(peak,[s*.027,hub[1]+.008,hub[2]+.026],.0025,silver);
+    }
+  });
+  for(let s of [-1,1])g.animate(6,hub,()=>{
+    const skin='#b76c49',palm='#c47c58',side=s*PI*.462;
+    const wrist=[.191*s,-.343,-.307],elbow=[.299*s,-.539,-.15];
+    rod(elbow,wrist,.054,.033,skin,12);
+    rod(wrist,wheel(side,R+.013,.016),.031,.039,skin,10);
+    g.ball(...wheel(side,R+.014,.018),.031,.049,.03,skin,10,7);
+    for(let j=0;j<4;j++){
+      const a=side+(j-1.44)*.116*s;
+      const base=wheel(a,R+.019,.017),bend=wheel(a,R+.018,-.015),tip=wheel(a,R-.008,-.027);
+      const width=.0099-.0005*abs(j-1);
+      rod(base,bend,width,width,palm,8);rod(bend,tip,width,.008,skin,8);
+      g.ball(...base,width,.011,.011,palm,8,5);
+    }
+    const thumb=wheel(side-.167*s,R-.022,.018);
+    rod(wheel(side,R+.006,.033),thumb,.017,.012,palm,10);
+    g.ball(...thumb,.012,.013,.013,palm,9,6);
+    const arm=t=>wrist.map((v,i)=>mix(v,elbow[i],t));
+    if(s===-1){
+      rod(arm(.083),arm(.184),.039,.04,'#1b202b',12);
+      rod(arm(.102),arm(.136),.04,.041,silver,12);
+    }
+  });
+}
+
+function instrumentDisplay(){
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=224;
+  const c=canvas.getContext('2d');
+  let lastTime=-1,key='';
+  function draw(data,settings,t){
+    const {kind,speed,rpm,gear,station,hour,route}=data;
+    const units=settings.metric?'KM/H':'MPH',value=round(abs(speed)*(settings.metric?3.6:2.23694));
+    const identifier=[kind,value,gear,station,floor(hour*60),route?.turn,units].join('-');
+    if(lastTime>=0&&abs(t-lastTime)<.052&&identifier===key)return false;
+    key=identifier;lastTime=t;
+    const white='#eff4f6',ice='#93e9e6',amber='#ffbf66',red='#ff6859';
+    const write=(str,x,y,size,color=white,align='center')=>{
+      c.font='bold '+size+'px Arial';c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(str,x,y);
+    };
+    const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+    const arc=(x,y,r,a,b,width,color)=>{
+      c.beginPath();c.arc(x,y,r,a,b);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+    };
+    c.fillStyle='#0b1420';c.fillRect(0,0,1024,224);
+    function instrument(x,v,amount,step,label){
+      const angle=n=>PI*(.737+n*1.526);
+      arc(x,111,88,angle(0),angle(1),5,'#354352');
+      arc(x,111,88,angle(0),angle(v),5,v>.85?red:ice);
+      for(let j=0;j<=amount*4;j++){
+        const pos=j/(amount*4),a=angle(pos);
+        const col=pos>.85?red:'#d8e6eb';
+        arc(x,111,79,a-.008,a+.008,j%4?6:12,col);
+        if(j%4===0)write(String(j/4*step),x+cos(a)*61,111+sin(a)*61,14,col);
+      }
+      const a=angle(v);
+      c.beginPath();c.moveTo(x-5*sin(a),111+5*cos(a));c.lineTo(x+cos(a)*72,111+sin(a)*72);
+      c.lineTo(x+5*sin(a),111-5*cos(a));c.fillStyle=amber;c.fill();
+      arc(x,111,6,0,TAU,7,white);write(label,x,175,13,ice);
+    }
+    instrument(103,clamp(rpm/8000),8,1,'RPM × 1000');
+    instrument(409,clamp(value/(settings.metric?240:160)),8,settings.metric?30:20,units);
+    write(value,256,97,55);write(units,256,137,14,ice);
+    write(gear<0?'R':gear===0?'N':gear,256,176,29,amber);
+    write(carTitles[kind].toUpperCase(),256,32,15,'#9daeBE');
+    const minutes=floor(hour*60);
+    const clock=String(floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+    c.save();c.translate(512,0);
+    rect(0,0,512,224,'#101a26');
+    write(route?'NAVIGATION':'CORAL BAY',28,25,17,ice,'left');write(clock,485,25,19,white,'right');
+    rect(26,45,461,2,'#3c4856');
+    if(route&&settings.radar?.width){
+      c.drawImage(settings.radar,23,60,238,145);
+      write(route.turn.toUpperCase(),281,86,14,amber,'left');
+      write(distanceLabel(route.distance,settings.metric),281,125,31,white,'left');
+      write(route.street,281,167,16,ice,'left');
+    }else{
+      const bands=16;
+      for(let j=0;j<bands;j++){
+        const level=station?.46+.4*sin(j*17.3+t*6.7):.067+.17*(j%3===1?1:0);
+        rect(30+j*9,135-level*51,6,level*102,j<7?ice:amber);
+      }
+      write(station?'NOW PLAYING':'SUNSET CIRCUIT',208,94,17,amber,'left');
+      write(station?stationNames[station]:'Radio off',208,132,27,white,'left');
+      write(timeNames[periodOf(hour)],208,170,18,ice,'left');
+    }
+    c.restore();return true;
+  }
+  return {draw,canvas};
+}

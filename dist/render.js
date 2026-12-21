@@ -134,6 +134,11 @@ function renderer(canvas){
  }
  const closeShadow=shadowBuffer(2048),farShadow=shadowBuffer(1536);
  const main=target('Scene',true),plane=target('Water',true,true),probe=target('Paint',true,true,true);
+ const rear=target('Rear view',true);
+ const dash=instrumentDisplay(),displayTexture=texture(T,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,dash.canvas);
+ gl.generateMipmap(T);
+ rear.resize(12,4);
  const blurred=Array.from({length:4},()=>target('Light scatter'));
  function select(t){
    gl.bindFramebuffer(F,t?.fb||null);
@@ -303,10 +308,12 @@ function renderer(canvas){
      if(!o.g.n)continue;
      const dx=o.x-eye[0],dz=o.z-eye[2],ds=dx*dx+dz*dz,r=o.r;
      if(ds>(r+min(487,o.far||487))**2)continue;
+     if(o.cabin){visible.push(o);continue}
      if(!o.flat&&!o.decal){
        if(ds<(r+267)**2)casters.push(o);
        if(ds<(r+108)**2&&!o.self&&(!o.g.car||abs(o.x-focus[0])+abs(o.z-focus[2])>1.8))surroundings.push(o);
      }
+     if(cam.cockpit&&o.flat&&!o.decal&&ds<(r+110)**2)surroundings.push(o);
      if(ds>(r+7)**2){
        const along=dx*axes[0][2]-dz*axes[0][0],side=abs(dx*axes[0][0]+dz*axes[0][2]);
        if(along < -r-4 || side>max(0,along)*lens[0]*1.26+r*(1.71+lens[0])+5)continue;
@@ -363,6 +370,19 @@ function renderer(canvas){
      mirrorVP=reflected(origin,axes.map(v=>[v[0],-v[1],v[2]]),lens,planar,.09);
      bind(0,plane.tex);gl.generateMipmap(T);
    }
+   if(cam.cockpit){
+     const config=cam.cockpit;
+     if(dash.draw(config,settings,time)){
+       bind(0,displayTexture);
+       gl.texSubImage2D(T,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,dash.canvas);
+       gl.generateMipmap(T);
+     }
+     const rw=[256,448,672][quality];rear.resize(rw,round(rw/3.54));
+     select(rear);
+     const b=lightBasis(config.yaw+PI,-.071);
+     const behind=surroundings.filter(o=>b[2][0]*(o.x-eye[0])+b[2][2]*(o.z-eye[2])>-o.r);
+     reflected(eye,b,[.946,.267],behind,-10);
+   }
    select(main);gl.clear(gl.DEPTH_BUFFER_BIT);background(eye,axes,lens);
    meshes(city,view);common();
    gl.uniformMatrix4fv(u.sm,false,sm);gl.uniformMatrix4fv(u.fm,false,farMatrix);
@@ -371,6 +391,7 @@ function renderer(canvas){
    gl.uniform3fv(u.probePos,focus);
    sampler('nearMap',3,closeShadow.tex);sampler('farMap',4,farShadow.tex);
    sampler('probe',5,probe.tex,C);sampler('mirrorTex',6,plane.tex);sampler('interiors',7,interiors);
+   sampler('rearView',8,rear.tex);sampler('display',9,displayTexture);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);
    points(visible,eye,night,cam);
    gl.uniform4fv(u.pointLight,lampPos);gl.uniform3fv(u.pointColor,lampColor);
@@ -394,6 +415,8 @@ function renderer(canvas){
    gl.uniform2f(u.pixel,1/w,1/h);
    gl.uniform1f(u.exposure,settings.exposure??1);gl.uniform1f(u.focused,settings.focus??0);
    gl.uniform1f(u.speed,settings.reduceMotion?0:clamp(((cam.speed??0)-22)/43)*.72);
+   const facing=cam.cockpit?.yaw||0;
+   gl.uniform3f(u.windshield,cos(facing),sin(facing),cam.cockpit&&!settings.reduceMotion?1:0);
    gl.uniform1f(u.quality,quality);gl.uniform1f(u.aspect,aspect);
    let z=dot(sun,forward);
    gl.uniform2f(u.solar,z>0?.5+.5*dot(sun,axes[0])/(lens[0]*z):-1,z>0?.5+.5*dot(sun,axes[1])/(lens[1]*z):-1);

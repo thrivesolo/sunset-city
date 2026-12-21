@@ -432,7 +432,7 @@ function start(){
     }
     const focus=orbit?.focus?hypot(...cam.pos.map((v,i)=>v-cam.subject[i])):0;
     const quality=capture?2:options.quality<0?autoTier:options.quality;
-    render(sim.scene(blend),cam,s.hour,sim.renderTime(blend),{quality,wet:s.wet,rain:s.rain,
+    render(sim.scene(blend),cam,s.hour,sim.renderTime(blend),{quality,wet:s.wet,rain:s.rain,metric:options.metric,radar:$('radar'),
       exposure:pow(2,orbit?.ev||0),focus,reduceMotion:s.reduceMotion||!!view});
     dirty=false;
   }
