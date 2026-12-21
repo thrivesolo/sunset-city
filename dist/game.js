@@ -1,279 +1,449 @@
 'use strict';
 const carTitles={sport:'Vela GT',boat:'Marlin 42',sedan:'Aero S',taxi:'City Cab',suv:'Ridge LX',police:'Patrol'};
-const paints=['#e72a15','#f2e8ca','#069d9c','#c2307c','#4378b8','#eeaf2d','#222f43','#b6d6e6','#823ed1'];
+const paints=['#e72a15','#f3ecdb','#078c88','#953042','#2356ad','#e4a720','#151b25','#93acbf','#6c3ea4'];
+const paintNames=['Vermilion','Porcelain','Laguna','Merlot','Cobalt','Saffron','Obsidian','Titanium','Iris'];
 const HOME={x:5.9,z:61.64,yaw:0};
+const weatherNames=['After rain','Clear','Showers'];
+const timeNames=['Morning','Midday','Golden hour','Night'];
+const timePresets=[7.46,12.15,17.61,22.16];
+const periodOf=hour=>hour<6||hour>=19?3:hour<10?0:hour<16?1:2;
+const inBay=(x,z)=>x>-960&&x<310&&abs(z)<590;
 function game(city,sound,notify){
- const random=rng(987),{objects,bounds,ramps}=city,roster=[],crowd=[],pursuit=[],cache=new Map();
- const boats=city.boats.map(o=>({kind:'boat',x:o.x,z:o.z,y:o.y,yaw:PI-o.a,speed:0,steer:0,drift:0,body:o,home:[o.x,o.z,PI-o.a]}));
- const state={boats,hour:17.61,wet:.64,rain:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,mode:0,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,dayCycle:true,looking:0,offset:0,tilt:0,started:false};
- let follow=-.27,camHeight=1.87,impact=0,brake=0,seatCooldown=0;
- const key=new Set(),down=(...codes)=>codes.some(k=>key.has(k)),dist=(p,q)=>hypot(p.x-q.x,p.z-q.z);
- function getG(name,fn){
-  if(!cache.has(name)){let g=new Geometry();fn(g);cache.set(name,g)}
-  return cache.get(name)
- }
- function auto(kind,color,x,z,yaw,route=null){
-  let g=getG(kind+color,g=>makeCar(g,kind,color)),body=baseObject(g,x,z,-yaw,ground(x,z),3,182);
-  let shadow=baseObject(getG('carShadow',g=>g.plane(0,0,3.63,7.42,0,'_#0a0811')),x,z,-yaw,.006,3,85);shadow.flat=shadow.decal=true;shadow.alpha=.91;
-  let car={kind,color,x,z,yaw,y:ground(x,z),body,shadow,speed:0,steer:0,drift:0,vy:0,route,top:kind==='sport'?59:kind==='suv'?39:kind==='police'?53:46,blocked:0};
-  body.car=car;
-  body.motion=new Float32Array(4);body.vehicle=new Float32Array([0,1,0,0]);
-  if(kind==='police'){
-   car.bar=baseObject(getG('bar0',g=>bar(g,0)),x,z,0,0,3,175)
+  const random=rng(987),{objects}=city,roster=[],crowd=[],pursuit=[],cache=new Map();
+  const network=makeRoadNetwork(),navigation=createNavigation(network,city);
+  const physics=createCollisionWorld(city),traffic=trafficSystem(network,roster,crowd,random);
+  const fx=roadEffects();
+  const boats=city.boats.map(o=>({
+    kind:'boat',x:o.x,z:o.z,y:o.y,yaw:PI-o.a,speed:0,steer:0,drift:0,body:o,home:[o.x,o.z,PI-o.a]
+  }));
+  const state={
+    boats,hour:timePresets[2],wet:.57,rain:0,weather:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,
+    mode:0,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
+    looking:0,offset:0,tilt:0,started:false,shake:0,horn:0,odometer:0,reduceMotion:false,worldTime:0,
+    analog:{throttle:0,brake:0,x:0,y:0},race:null
+  };
+  let follow=-.27,camHeight=1.899,arm=6.23,impact=0,seatCooldown=0,routeTimer=0,wasJump=false;
+  let cameraTarget=null;
+  const key=new Set(),down=(...codes)=>codes.some(k=>key.has(k)),dist=range2D;
+  function controls(){
+    const pad=state.analog;
+    const gas=max(+down('KeyW','ArrowUp'),pad.throttle,-pad.y);
+    const brake=max(+down('KeyS','ArrowDown'),pad.brake,pad.y);
+    const h=+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
+    return {gas,brake,steer:h||pad.x,handbrake:down('Space'),fast:down('ShiftLeft','ShiftRight')};
   }
-  return car
- }
- function bar(g,j){
-  for(let s of [-1,1])g.box(s*.322,1.695,.136,.553,.128,.246,(s>0)===!!j?(s>0?'!#ff1933':'!#47adff'):(s>0?'#851e30':'#13299d'))
- }
- function park(kind,paint,x,z,yaw){roster.push(auto(kind,paint,x,z,yaw))}
- state.vehicle=auto('sport',paints[0],HOME.x,HOME.z,HOME.yaw);roster.push(state.vehicle);
- park('sedan',paints[1],-6.85,41,PI);park('sport',paints[2],-6.88,18.6,PI);park('suv',paints[6],-6.8,-25,PI);park('taxi','#ffd136',-6.7,74,PI);
- for(let x of roadsX)for(let z=-244;z<=270;z+=96)if(x!==0||abs(z)>105){
-   park(['sedan','suv','sport','taxi'][floor(random()*4)],paints[floor(random()*paints.length)],x===0?-6.91:x+6.91,z,x===0?PI:0)
- }
- // Traffic loops follow the inner lane in each direction.
- for(let i=0;i<52;i++){
-   let island=i>=40,west=island?-768+floor(random()*2)*96:-384+floor(random()*4)*96,east=island?-576:min(0,west+N*(1+floor(random()*3)));
-   let north=-(island?2:3)*N+floor(random()*3)*N,south=clamp(north+96*(2+floor(random()*4)),96,island?288:384);
-   if(i%11===2){west=-672;east=-96;north=-192;south=192}
-   if(i===0){west=-96;east=0;north=-192;south=96}
-   const k=2.1,points=[[west+k,south-k],[west+k,north+k],[east-k,north+k],[east-k,south-k]];
-   if(i%2){
-    points.splice(0,4,[west-k,south+k],[east+k,south+k],[east+k,north-k],[west-k,north-k])
-   }
-   let j=i===0?2:floor(random()*4),a=points[j],b=points[(j+1)%4],f=random(),x=mix(a[0],b[0],f),z=mix(a[1],b[1],f);
-   if(i===0){x=-2.1;z=24}
-   let car=auto(['sedan','taxi','suv','sport','sedan'][i%5],paints[(i+1)%9],x,z,atan2(b[0]-a[0],a[1]-b[1]),{points,j:(j+1)%4,v:7+random()*7});
-   if(roster.every(c=>dist(car,c)>7))roster.push(car)
- }
- for(let i=0;i<114;i++){
-   let x=i<30?i%2?-12.7:14.25:roadsX[floor(random()*8)]+(random()>.5?-12:12),z=(random()-.5)*(x<-500?510:714);
-   if(i===0)z=47;if(i===1)z=54;
-   crowd.push({x,z,base:x,seed:1+i%12,motion:random()*TAU,dir:i%3?1:-1,pace:.9+random()*.7,limit:x<-500?275:372})
- }
- function clearAt(x,z,r,y=.1){
-  if(!land(x,z,r))return false;
-  for(let b of bounds)if(abs(x-b.x)<b.w+r&&abs(z-b.z)<b.d+r&&y<b.h)return false;
-  return true
- }
- function move(p,dx,dz,r){
-   let x=p.x+dx,z=p.z+dz;
-   if(clearAt(x,z,r,p.y)){p.x=x;p.z=z;return true}
-   let sx=clearAt(x,p.z,r,p.y),sz=clearAt(p.x,z,r,p.y);
-   if(sx&&(!sz||abs(dx)>abs(dz)))p.x=x;else if(sz)p.z=z;
-   return (sx&&abs(dx)>abs(dz)*1.8)||(sz&&abs(dz)>abs(dx)*1.8)
- }
- function bump(force){
-   if(impact<=0){impact=.27;sound.impact(clamp(force/24))}
- }
- function heat(amount){
-   state.heat=min(5,state.heat+amount);state.heatTime=16+state.heat*3;
-   if(amount)notify(state.heat===1?'Police alerted':'Pursuit intensified');
- }
- function ai(c,dt){
-   let route=c.route,[x,z]=route.points[route.j],dx=x-c.x,dz=z-c.z,l=hypot(dx,dz),v=route.v;
-   if(l<.3){c.x=x;c.z=z;route.j=(route.j+1)%4;return}
-   let sx=dx/l,sz=dz/l;
-   for(let other of roster){
-     if(other===c)continue;
-     let u=other.x-c.x,w=other.z-c.z,along=u*sx+w*sz;
-     if(along>0&&along<10&&abs(u*sz-w*sx)<1.95)v=min(v,max(0,(along-5.1)*2))
-   }
-   if(state.ped&&dist(c,state.ped)<6)v=0;
-   c.blocked=v<.1?c.blocked+dt:0;
-   if(c.blocked>7&&dist(c,player())>36)v=4;
-   c.speed=mix(c.speed,v,clamp(dt*(v<c.speed?9:2)));
-   c.yaw+=nearAngle(c.yaw,atan2(sx,-sz))*clamp(dt*12);
-   c.x+=sx*min(l,c.speed*dt);c.z+=sz*min(l,c.speed*dt);c.y=ground(c.x,c.z)
- }
- function player(){return state.vehicle||state.ped}
- function closest(){
-   if(state.vehicle)return null;
-   return roster.concat(boats).filter(c=>dist(c,state.ped)<(c.kind==='boat'?8.6:4.55)&&abs(c.speed)<5).sort((a,b)=>dist(a,state.ped)-dist(b,state.ped))[0]
- }
- function enter(){
-   if(seatCooldown>0)return;
-   let car=state.vehicle;
-   if(car){
-    if(abs(car.speed)>4){notify('Slow down to exit');return}
-    if(car.kind==='boat'){
-      let x=car.x-4.6*cos(car.yaw),z=car.z-4.6*sin(car.yaw);
-      car.speed=0;state.vehicle=null;state.ped={x,z,y:-1.82,swim:true,yaw:car.yaw,speed:0,vy:0,phase:0,pace:0};
-      state.mode=0;state.offset=state.tilt=0;follow=car.yaw;seatCooldown=.25;notify('Swim  ·  Hold Shift for speed');return
+  function getG(name,fn){
+    if(!cache.has(name)){let g=new Geometry();fn(g);cache.set(name,g)}
+    return cache.get(name);
+  }
+  function auto(kind,color,x,z,yaw,route=null){
+    const shape=getG(kind+color,g=>makeCar(g,kind,color)),body=baseObject(shape,x,z,-yaw,ground(x,z),3,192);
+    const shadow=baseObject(getG('carShadow',g=>g.plane(0,0,3.63,7.42,0,'_#0a0811')),x,z,-yaw,.006,3,85);
+    shadow.flat=shadow.decal=true;shadow.alpha=.91;
+    const car={kind,color,x,z,yaw,y:ground(x,z),body,shadow,speed:0,steer:0,drift:0,vy:0,
+      route,top:chassis[kind].top,blocked:0,gear:0,rpm:876,spin:0,slip:0,roll:0,pitch:0};
+    body.car=car;body.motion=new Float32Array(4);body.vehicle=new Float32Array([0,1,0,0]);
+    if(kind==='police')car.bar=baseObject(getG('bar0',g=>bar(g,0)),x,z,0,0,3,175);
+    return car;
+  }
+  function bar(g,j){
+    for(let s of [-1,1])g.box(s*.322,1.695,.136,.553,.128,.246,(s>0)===!!j?(s>0?'!#ff1933':'!#47adff'):(s>0?'#851e30':'#13299d'));
+  }
+  function player(){return state.vehicle||state.ped}
+  function repaint(color){
+    const car=state.vehicle;
+    if(!car||!paints.includes(color)||!['sport','sedan','suv'].includes(car.kind))return false;
+    car.color=color;car.body.g=getG(car.kind+color,g=>makeCar(g,car.kind,color));
+    return true;
+  }
+  function park(kind,paint,x,z,yaw){
+    if(roster.every(c=>hypot(x-c.x,z-c.z)>6))roster.push(auto(kind,paint,x,z,yaw));
+  }
+  state.vehicle=auto('sport',paints[0],HOME.x,HOME.z,HOME.yaw);roster.push(state.vehicle);
+  park('sedan',paints[1],-6.85,41,PI);park('sport',paints[2],-6.88,18.6,PI);
+  park('suv',paints[6],-6.8,-25,PI);park('taxi','#ffd136',-6.7,74,PI);
+  for(let x of roadsX)for(let z=-244;z<=270;z+=96)if(x!==0||abs(z)>105){
+    park(['sedan','suv','sport','taxi'][floor(random()*4)],paints[floor(random()*paints.length)],x===0?-6.91:x+6.91,z,x===0?PI:0);
+  }
+  // Car placement is seeded so that cold starts and tests agree.
+  for(let i=0;i<79;i++){
+    const {x,z,yaw,route}=traffic.spawn(i);
+    if(roster.some(c=>hypot(c.x-x,c.z-z)<8.1))continue;
+    const c=auto(['sedan','taxi','suv','sport','sedan'][i%5],paints[(i+1)%9],x,z,yaw,route);
+    c.speed=route.v*.625;roster.push(c);
+  }
+  for(let i=0;i<146;i++){
+    let x=i<31?i%2?-12.87:14.39:roadsX[floor(random()*8)]+(random()>.5?-12.96:12.92);
+    let z=(random()-.5)*(x<-500?510:714);
+    if(i===0)z=47;if(i===1)z=54;
+    for(let j=0;j<18&&!physics.clear(x,z,.39);j++)z+=.83;
+    if(!physics.clear(x,z,.31))continue;
+    const dir=i%3?1:-1;
+    crowd.push({x,z,base:x,seed:1+i%16,motion:random()*TAU,dir,pace:.91+random()*.72,
+      limit:x<-500?275:372,yaw:dir===1?PI:0,moving:true});
+  }
+  function bump(force,other,landed=false){
+    if(impact>0||force<1.91)return;
+    const p=player();
+    impact=landed?.22:.36;
+    state.shake=clamp(force/25);
+    sound.impact?.(clamp(force/24));
+    if(force>4&&p.kind&&p.kind!=='boat')fx.hit(p,force,landed);
+    if(other&&force>8.7&&other.kind!=='police')heat(1);
+  }
+  function heat(amount){
+    const prev=state.heat;
+    state.heat=min(5,prev+amount);
+    state.heatTime=16+state.heat*3;
+    if(prev!==state.heat)notify(state.heat===1?'Police alerted':'Pursuit intensified');
+  }
+  function collide(c){
+    for(let other of [...roster,...pursuit]){
+      if(other===c)continue;
+      const hit=carContact(c,other);
+      if(!hit)continue;
+      const {nx,nz,depth,approach}=hit;
+      let x=c.x+nx*(depth+.018),z=c.z+nz*(depth+.018);
+      if(physics.footprints(x,z,c.yaw,chassis[c.kind].width*.947,c.y)){
+        c.x=x;c.z=z;
+      }
+      if(approach<=0)continue;
+      let mass=chassis[other.kind].mass/chassis[c.kind].mass;
+      const normal=sin(c.yaw)*nx-cos(c.yaw)*nz;
+      const restitution=other.route?.76:1.18;
+      c.speed+=approach*normal*restitution*clamp(mass,.88,1.11);
+      c.speed=clamp(c.speed,-12,c.top);
+      c.drift*=.27;c.yawRate*=.4;c.suspension=min(.063,approach*.0021);
+      if(other.route){other.speed*=.34;other.braking=true}
+      bump(approach,other);
     }
-    for(let ang of [-PI/2,PI/2,PI,0]){
-     let x=car.x+sin(car.yaw+ang)*(abs(ang)===PI/2?1.86:3.25),z=car.z-cos(car.yaw+ang)*(abs(ang)===PI/2?1.86:3.25);
-     if(!clearAt(x,z,.38)||roster.some(c=>c!==car&&hypot(x-c.x,z-c.z)<1.8))continue;
-     car.speed=0;car.steer=car.drift=0;state.vehicle=null;state.ped={x,z,y:ground(x,z),yaw:car.yaw,speed:0,vy:0,phase:0,pace:0};
-     state.mode=0;state.offset=0;state.tilt=0;follow=car.yaw;sound.door();seatCooldown=.26;return
+  }
+  function closest(){
+    if(state.vehicle)return null;
+    let best=null,nearest=Infinity;
+    for(let car of roster.concat(boats)){
+      let d=dist(car,state.ped);
+      if(d<(car.kind==='boat'?8.64:4.5)&&abs(car.speed)<4.5&&d<nearest){
+        nearest=d;best=car;
+      }
     }
-    notify('Find space to open the door');return
-   }
-   car=closest();if(!car){notify(state.ped.swim?'Swim closer to a boat':'Move closer to a stopped car');return}
-   if(car.route)heat(1);
-   car.route=null;car.speed=0;state.vehicle=car;state.ped=null;state.offset=0;state.tilt=0;follow=car.yaw;
-   if(car.kind!=='boat')sound.door();seatCooldown=.3;notify(carTitles[car.kind])
- }
- function reset(caught=false){
-   let p=player(),x=roadsX.reduce((a,b)=>abs(b-p.x)<abs(a-p.x)?b:a)+2.12,z=clamp(round(p.z/N)*N+29,x<-500?-258:-350,x<-500?258:350);
-   if(p.kind==='boat'){
-      [p.x,p.z,p.yaw]=p.home;p.speed=p.steer=0;state.offset=state.tilt=0;follow=p.yaw;
-      Object.assign(p.body,{x:p.x,z:p.z,a:PI-p.yaw});notify('Back at the mooring');return
-   }
-   if(caught){x=5.1;z=65}
-   if(!land(x,z,1)){x=HOME.x;z=HOME.z}
-   for(let i=0;i<14&&roster.some(c=>c!==p&&hypot(x-c.x,z-c.z)<5.5);i++)z+=z<0?6:-6;
-   Object.assign(p,{x,z,y:ground(x,z),yaw:0,vy:0,speed:0,drift:0,steer:0});state.tilt=state.offset=follow=0;
-   if(caught){pursuit.length=0;state.heat=state.heatTime=state.pinned=0}
-   notify(caught?'Busted  ·  Back on Ocean Drive':'Back on the road')
- }
- function inBay(x,z){return x>-960&&x<310&&abs(z)<590}
- function sail(p,dt){
-   const gas=+down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),turn=+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
-   p.speed=clamp(p.speed+gas*(p.speed*gas<0?14:8.4)*dt,-10,34);
-   p.speed=Math.sign(p.speed)*max(0,abs(p.speed)-dt*(down('Space')?13:.55+.065*abs(p.speed)));
-   p.steer=mix(p.steer,turn,min(1,dt*4.2));let yaw=p.yaw+p.steer*dt*(p.speed<0?-1:1)*(1.37-abs(p.speed)*.016);
-   const x=p.x+sin(yaw)*p.speed*dt,z=p.z-cos(yaw)*p.speed*dt;
-   if(!inBay(x,z)||[-5,0,5].some(l=>land(x+l*sin(yaw),z-l*cos(yaw),-2.6))||boats.some(b=>b!==p&&hypot(b.x-x,b.z-z)<8)){
-    p.speed*=-.24;p.yaw=yaw
-   }else{p.x=x;p.z=z;p.yaw=yaw}
-   p.y=-.42+.075*sin(2.5*state.elapsed);
-   Object.assign(p.body,{x:p.x,z:p.z,a:PI-p.yaw,y:p.y})
- }
- function drive(p,dt){
-   let s=abs(p.speed),turn=+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),gas=+down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),slide=down('Space');
-   let groundLevel=ground(p.x,p.z);
-   for(let q of ramps)if(abs(q.x-p.x)<3.4&&abs(q.z-p.z)<5.1)groundLevel=.15+.198*(5+q.z-p.z);
-   let airborne=p.y>groundLevel+.055;
-   if(!airborne){
-    let thrust=gas*p.speed<0?24:gas<0?9:p.kind==='sport'?13:10;
-    if(gas)p.speed+=gas*thrust*dt;
-    p.speed=Math.sign(p.speed)*max(0,abs(p.speed)-dt*(slide?15:gas?.25+s*.034:2.2+.065*s));
-    let maxSpeed=p.x>23?16:p.top;
-    if(p.speed>maxSpeed)p.speed=max(maxSpeed,p.speed-dt*20);
-    p.speed=clamp(p.speed,-13,p.top);
-    p.steer=mix(p.steer,turn,clamp(8*dt));p.drift=mix(p.drift,slide?p.steer*.63:0,clamp(dt*(slide?4.7:3)));
-    p.yaw+=p.steer*Math.sign(p.speed)*min(1,s/4)*(2.38/(1+s*.029)+(slide?.83:0))*dt;
-   }
-   let facing=p.yaw-p.drift,dx=sin(facing)*p.speed*dt,dz=-cos(facing)*p.speed*dt;
-   if(!move(p,dx,dz,1.05)){
-    if(s>3)bump(s);p.speed*=-.24;p.drift=0
-   }
-   for(let c of roster){
-    if(c===p||abs(c.y-p.y)>1.4||abs(c.x-p.x)>5||abs(c.z-p.z)>5)continue;
-    let dx=p.x-c.x,dz=p.z-c.z,l=hypot(dx,dz)||.01,extent=2.04+2.44*abs((dx*sin(c.yaw)-dz*cos(c.yaw))/l)**3;
-    if(l<extent){
-      let f=extent-l+.025;
-      if(clearAt(p.x+f*dx/l,p.z+f*dz/l,1)){p.x+=f*dx/l;p.z+=f*dz/l}
-      if(s>5&&impact<=0){if(s>9)heat(1);bump(s)}
-      if(p.speed*(dx*sin(facing)-dz*cos(facing))<0)p.speed*=-.28;
-      if(c.route)c.speed*=.45
+    return best;
+  }
+  function settle(c){
+    Object.assign(c,{speed:0,steer:0,slip:0,drift:0,pitch:0,roll:0,braking:false,yawRate:0,gear:0,
+      shiftTime:0,vy:0,airborne:false,suspension:0,rpm:876});
+  }
+  function align(yaw){
+    state.mode=0;state.offset=0;state.tilt=0;state.looking=0;follow=yaw;
+    state.shake=0;seatCooldown=.28;routeTimer=0;
+  }
+  function enter(){
+    if(seatCooldown>0)return;
+    if(state.race){notify('Finish or leave the run first');return}
+    let car=state.vehicle;
+    if(car){
+      if(abs(car.speed)>4||car.airborne){notify('Slow down to exit');return}
+      const yacht=car.kind==='boat';
+      for(let side of [-1,1,2,0]){
+        const ang=side*PI/2;
+        const w=abs(side)===1?(yacht?4.58:1.817):(yacht?8.11:3.29);
+        const x=car.x+sin(car.yaw+ang)*w,z=car.z-cos(car.yaw+ang)*w;
+        if(!inBay(x,z)||!physics.clear(x,z,.371,.1,yacht))continue;
+        if(roster.some(c=>c!==car&&hypot(x-c.x,z-c.z)<2.44))continue;
+        if(boats.some(b=>b!==car&&hypot(x-b.x,z-b.z)<4.28))continue;
+        const swim=!land(x,z);
+        settle(car);
+        state.vehicle=null;
+        state.ped={x,z,y:swim?-1.79:physics.elevation(x,z),yaw:car.yaw,speed:0,vy:0,phase:0,pace:0,swim};
+        align(car.yaw);
+        if(!yacht)sound.door?.();
+        else if(swim)notify('Swimming · Hold Shift for speed');
+        return;
+      }
+      notify('Find space to exit');return;
     }
-   }
-   p.vy-=19*dt;p.y+=p.vy*dt;
-   if(p.y<=groundLevel){p.y=groundLevel;p.vy=groundLevel>.24&&p.speed>5?min(10,abs(cos(p.yaw))*p.speed*.225):0}
-   brake=+(slide||gas<0);
- }
- function walk(p,dt){
-   let side=+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),forward=+down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),fast=down('ShiftLeft','ShiftRight');
-   p.pace=(side||forward)?fast?2:1:0;p.speed=p.pace===2?6.75:p.pace?2.65:0;
-   if(p.pace){
-    let dir=follow+state.offset+atan2(side,forward);
-    p.yaw+=nearAngle(p.yaw,dir)*clamp(dt*15);p.phase+=p.speed*dt*(fast?2.95:4);
-    if(p.swim)p.speed*=.68;
-    let oldX=p.x,oldZ=p.z,dx=sin(dir)*dt*p.speed,dz=-cos(dir)*dt*p.speed;
-    if(!land(p.x+dx,p.z+dz,.37)){
-      if(inBay(p.x+dx,p.z+dz)){p.x+=dx;p.z+=dz}
-    }else move(p,dx,dz,.36);
+    car=closest();
+    if(!car){notify(state.ped.swim?'Swim closer to a boat':'Move closer to a stopped car');return}
+    if(car.route){heat(1);traffic.unlock(car)}
+    car.route=null;settle(car);state.vehicle=car;state.ped=null;
+    align(car.yaw);
+    if(car.kind!=='boat')sound.door?.();
+    notify(carTitles[car.kind]);
+  }
+  function reset(caught=false){
+    const p=player();
+    if(p.kind==='boat'&&!caught){
+      [p.x,p.z,p.yaw]=p.home;p.y=-.42;settle(p);align(p.yaw);seatCooldown=0;
+      Object.assign(p.body,{x:p.x,z:p.z,a:PI-p.yaw,y:p.y});notify('Back at the mooring');return;
+    }
+    if(caught){
+      pursuit.length=0;state.heat=state.heatTime=state.pinned=0;
+    }
+    const q=network.project(caught?HOME:p);
+    const pos={x:q.x,z:q.z};
+    const nearest=network.edges.flatMap(e=>{
+      const yaw=atan2(e.dx,-e.dz);
+      const sign=cos(yaw-p.yaw)>=0?1:-1;
+      return [22,42,66].flatMap(t=>[2.18,5.89].map(offset=>({
+        x:e.a.x+e.dx*t-e.dz*sign*offset,z:e.a.z+e.dz*t+e.dx*sign*offset,
+        yaw:sign===1?yaw:yaw+PI
+      })));
+    }).sort((a,b)=>dist(a,pos)-dist(b,pos));
+    const spot=nearest.find(o=>physics.footprints(o.x,o.z,o.yaw,1.02,.05)&&
+      roster.every(c=>c===p||dist(c,o)>6.7))||HOME;
+    settle(p);
+    Object.assign(p,{x:spot.x,z:spot.z,y:ground(spot.x,spot.z),yaw:spot.yaw,pace:0,swim:false});
+    align(p.yaw);seatCooldown=0;fx.clear();cameraTarget=null;
+    notify(caught?'Caught · Back on Ocean Drive':'Back on the road');
+  }
+  function sail(p,dt,control){
+    const {gas,brake,steer,handbrake}=control;
+    const throttle=gas-brake;
+    p.speed=clamp(p.speed+throttle*(p.speed*throttle<0?14:8.4)*dt,-10,34);
+    p.speed=Math.sign(p.speed)*max(0,abs(p.speed)-dt*(handbrake?16.91:.55+.065*abs(p.speed)));
+    p.steer=approach(p.steer,steer,4.27,dt);
+    const yaw=p.yaw+p.steer*dt*(p.speed<0?-1:1)*(1.21-abs(p.speed)*.016)*clamp(abs(p.speed)*.4);
+    const x=p.x+sin(yaw)*p.speed*dt,z=p.z-cos(yaw)*p.speed*dt;
+    const afloat=inBay(x,z)&&[-6,0,6].every(l=>!land(x+l*sin(yaw),z-l*cos(yaw),-1.82));
+    if(!afloat||boats.some(b=>b!==p&&hypot(b.x-x,b.z-z)<8.39)){
+      if(abs(p.speed)>5)bump(abs(p.speed)*.63,null);
+      p.speed*=-.253;
+    }else{
+      p.x=x;p.z=z;p.yaw=yaw;
+    }
+    p.roll=approach(p.roll,p.steer*clamp(p.speed/117,-.11,.16),3,dt);
+    p.pitch=approach(p.pitch,clamp(-p.speed*.0024,-.076,0),2,dt);
+  }
+  function walk(p,dt,control){
+    const {gas,brake,steer,fast,handbrake}=control;
+    let forward=gas-brake;
+    const total=hypot(steer,forward),active=total>.08;
+    p.pace=active?fast?2:1:0;
+    const stride=(fast?6.78:2.78)*clamp(total)*(p.swim?.688:1.);
+    p.speed=approach(p.speed,stride,active?14:23,dt);
+    if(p.speed<.038)p.speed=0;
+    if(active){
+      const dir=follow+state.offset+atan2(steer,forward);
+      p.yaw=smoothTurn(p.yaw,dir,16.44,dt);
+      const oldX=p.x,oldZ=p.z,dx=sin(dir)*dt*p.speed,dz=-cos(dir)*dt*p.speed;
+      if(!land(p.x+dx,p.z+dz,.354)){
+        if(inBay(p.x+dx,p.z+dz)&&physics.clear(p.x+dx,p.z+dz,.31,p.y,true)){p.x+=dx;p.z+=dz}
+      }else physics.translate(p,dx,dz,.344);
+      for(let c of roster.concat(pursuit)){
+        let x=p.x-c.x,z=p.z-c.z;
+        if(abs(x*cos(c.yaw)+z*sin(c.yaw))<1.275&&abs(x*sin(c.yaw)-z*cos(c.yaw))<2.589&&p.y<c.y+1.22){
+          p.x=oldX;p.z=oldZ;
+        }
+      }
+      const moved=hypot(p.x-oldX,p.z-oldZ);
+      p.phase=(p.phase+moved*(p.swim?2.86:fast?2.89:4.23))%TAU;
+      if(moved<.0001)p.pace=0;
+    }
+    let water=!land(p.x,p.z);
+    if(water&&!p.swim)notify('Swim close to a boat to board');
+    p.swim=water;
+    if(water){p.y=-1.79+.039*sin(state.elapsed*3.6);p.vy=0;return}
+    const y=physics.elevation(p.x,p.z);
+    if(handbrake&&!wasJump&&p.y<=y+.045)p.vy=5.72;
+    wasJump=handbrake;
+    p.vy-=15.45*dt;p.y=max(y,p.y+p.vy*dt);if(p.y===y)p.vy=0;
+  }
+
+
+  function planPursuit(c,p){
+    const to=network.project(p);
+    const path=network.path(c,p);
+    const far=path.find(v=>dist(c,v)>7.36);
+    const straight=directPath(c,p,1.061);
+    c.aim=straight&&dist(c,p)<61?p:far||to;
+    c.aimTime=.29+random()*.115;
+  }
+  function directPath(a,b,r){
+    const n=dist(a,b)/2.11;
+    for(let j=1;j<n;j++){
+      if(!physics.clear(mix(a.x,b.x,j/n),mix(a.z,b.z,j/n),r,.1))return false;
+    }
+    return true;
+  }
+  function police(dt){
+    if(!state.heat)return;
+    const p=player();
+    let nearest=Infinity,seen=false;
+    if(pursuit.length<min(4,state.heat)){
+      // Spawn on a legal edge, preferentially behind the camera.
+      const angle=state.camera.yaw??p.yaw;
+      let candidate,score=-Infinity;
+      for(let edge of network.edges){
+        const pos={x:edge.a.x+edge.dx*edge.length*.5,z:edge.a.z+edge.dz*edge.length*.5};
+        const d=dist(pos,p);
+        if(d<31||d>179||roster.some(c=>dist(c,pos)<7)||pursuit.some(c=>dist(c,pos)<23))continue;
+        const merit=-d+61*cos(headingTo(pos,p)-angle);
+        if(merit>score){candidate=pos;score=merit}
+      }
+      if(candidate){
+        const c=auto('police','#172544',candidate.x,candidate.z,headingTo(candidate,p));
+        c.speed=8.43;c.aimTime=0;c.immobile=0;pursuit.push(c);
+      }
+    }
+    for(let c of pursuit){
+      const l=dist(c,p);
+      nearest=min(l,nearest);
+      if(l<47&&directPath(c,p,.208))seen=true;
+      c.aimTime-=dt;
+      if(c.aimTime<=0||dist(c,c.aim)<4.6)planPursuit(c,p);
+      let desired=headingTo(c,c.aim),difference=nearAngle(c.yaw,desired);
+      if(c.immobile>.47){
+        c.backup=.84;c.immobile=0;c.aimTime=0;
+      }
+      const reverse=c.backup>0;
+      if(reverse)c.backup-=dt;
+      c.steer=clamp(difference*1.93,-1,1);
+      c.yaw+=clamp(difference,-dt*2.64,dt*2.64);
+      const limit=min(l<18?max(0,(l-3.42)*1.6):32+state.heat*3.07,
+        8+max(0,dist(c,c.aim)-5)*1.06,45/(1+abs(difference)*2.8));
+      const target=reverse?-5.4:limit;
+      c.braking=target<c.speed;
+      c.speed=approach(c.speed,target,target<c.speed?5.16:1.89,dt);
+      const dx=sin(c.yaw)*dt*c.speed,dz=-cos(c.yaw)*dt*c.speed;
+      if(l>3.46||reverse){
+        const oldX=c.x,oldZ=c.z;
+        let amount=physics.translate(c,dx,dz,.884,c.yaw,true);
+        for(const o of [...roster,...pursuit]){
+          if(o===c||o===p||abs(o.x-c.x)>5.32||abs(o.z-c.z)>5.32)continue;
+          if(carContact(c,o)){
+            c.x=oldX;c.z=oldZ;amount=0;
+            c.yaw+=.74*dt;
+            break;
+          }
+        }
+        if(amount<.5)c.speed*=.41;
+        c.immobile=amount<.25&&!reverse?c.immobile+dt:0;
+      }else c.speed=0;
+      c.y=ground(c.x,c.z);drivetrain(c,dt);
+    }
+    const atSea=p.swim||p.kind==='boat';
+    state.pinned=!atSea&&nearest<5.41&&abs(p.speed)<2.6?state.pinned+dt:max(0,state.pinned-1.6*dt);
+    if(state.pinned>4.5){reset(true);return}
+    state.seen=seen&&!atSea;
+    state.heatTime-=dt*(state.seen?(nearest<12?.083:.541):1.55);
+    if(state.heatTime<=0){
+      state.heat=state.pinned=state.heatTime=0;
+      pursuit.length=0;notify('Pursuit evaded');
+    }
+  }
+  function setWaypoint(point){
+    state.waypoint=point||null;routeTimer=0;
+    state.route=navigation.describe(player(),point);
+  }
+  function navigate(x,z,site){
+    setWaypoint(navigation.destination(x,z,site,player()));
+  }
+  function updateRoute(p,dt){
+    routeTimer-=dt;
+    if(!state.waypoint){state.route=null;return}
+    if(dist(p,state.waypoint)<(p.kind==='boat'?11:p.kind?7.29:3.1)){
+      setWaypoint(null);notify('Destination reached');return;
+    }
+    if(routeTimer<=0){
+      state.route=navigation.describe(p,state.waypoint);
+      routeTimer=.125;
+    }
+  }
+  const context={collision:physics,wet:state.wet,impact:bump};
+  function step(dt){
+    if(dt<=0)return;
+    state.elapsed+=dt;impact-=dt;seatCooldown-=dt;state.looking-=dt;state.horn-=dt;
+    state.shake*=Math.exp(-8.81*dt);
+    if(state.started&&state.dayCycle)state.hour=(state.hour+dt/62)%24;
+    const p=player(),control=controls();
+    context.wet=state.wet;
+    if(p.kind==='boat')sail(p,dt,control);
+    else if(state.vehicle){driveVehicle(p,control,dt,context);collide(p)}
+    else walk(p,dt,control);
     for(let c of roster){
-     let x=p.x-c.x,z=p.z-c.z;
-     if(abs(x*cos(c.yaw)+z*sin(c.yaw))<1.275&&abs(x*sin(c.yaw)-z*cos(c.yaw))<2.54&&p.y<c.y+1.17){p.x=oldX;p.z=oldZ}
+      if(c.route)traffic.update(c,dt,state.elapsed,state.ped,pursuit);
+      if(c.route||c===p)drivetrain(c,dt);
     }
-   }
-   let water=!land(p.x,p.z);if(water&&!p.swim)notify('Swim near a boat and press F to board');
-   p.swim=water;
-   if(water){p.y=-1.79+.035*sin(state.elapsed*3.6);p.vy=0;return}
-   let y=ground(p.x,p.z);
-   for(let q of ramps)if(abs(q.x-p.x)<3.4&&abs(q.z-p.z)<5)y=.15+.198*(q.z+5-p.z);
-   if(down('Space')&&p.y<=y+.01)p.vy=5.7;
-   p.vy-=15*dt;p.y=max(y,p.y+p.vy*dt);if(p.y===y)p.vy=0
- }
- function police(dt){
-   let p=player();
-   if(!state.heat)return;
-   let closest=Infinity;
-   if(pursuit.length<min(4,state.heat)){
-    let x=roadsX.reduce((a,b)=>abs(a-p.x)<abs(b-p.x)?a:b)+2.3,z=p.z+(cos(p.yaw)>0?1:-1)*(33+9*pursuit.length);
-    if(!land(x,z,1))z=p.z-(z-p.z);
-    if(land(x,z,1))pursuit.push(auto('police','#172544',x,z,atan2(p.x-x,z-p.z)))
-   }
-   for(let c of pursuit){
-    let dx=p.x-c.x,dz=p.z-c.z,l=hypot(dx,dz);
-    closest=min(l,closest);
-    let head=atan2(dx,-dz),target=head;
-    if(l>6&&!clearAt(c.x+sin(head)*5,c.z-cos(head)*5,1)){
-      target=abs(dx)>abs(dz)?Math.sign(dx)*PI/2:dz>0?PI:0;
-      if(!clearAt(c.x+sin(target)*4,c.z-cos(target)*4,1))target=abs(dx)>abs(dz)?dz>0?PI:0:Math.sign(dx)*PI/2
+    for(let b of boats){
+      const phase=state.elapsed*1.586+b.x*.034+b.z*.093;
+      b.y=-.422+(.048+state.rain*.057)*sin(phase);
+      const motion=b.body.motion??=new Float32Array(4);
+      motion[2]=(b.pitch||0)+.012*sin(phase+.37);
+      motion[3]=(b.roll||0)+.019*sin(phase*.82);
+      Object.assign(b.body,{x:b.x,z:b.z,a:PI-b.yaw,y:b.y});
     }
-    c.yaw+=clamp(nearAngle(c.yaw,target),-dt*3.6,dt*3.6);
-    c.speed=mix(c.speed,clamp((l-3.5)*1.55,0,29+state.heat*4),clamp(2*dt));
-    if(l>3.5&&!move(c,sin(c.yaw)*dt*c.speed,-cos(c.yaw)*dt*c.speed,1))c.speed=0;
-    c.y=ground(c.x,c.z)
-   }
-   state.pinned=closest<5&&abs(p.speed)<2.6?state.pinned+dt:max(0,state.pinned-1.6*dt);
-   if(state.pinned>4.5){reset(true);return}
-   state.heatTime-=dt*(closest<12?.09:closest<33?.64:1.5);
-   if(state.heatTime<=0){state.heat=state.pinned=0;pursuit.length=0;notify('Pursuit evaded')}
- }
- function step(dt){
-   state.elapsed+=dt;impact-=dt;seatCooldown-=dt;state.looking-=dt;
-   if(state.started&&state.dayCycle)state.hour=(state.hour+dt/52)%24;
-   let p=player();
-   if(p.kind==='boat')sail(p,dt);else if(state.vehicle)drive(p,dt);else walk(p,dt);
-   for(let c of roster)if(c.route)ai(c,dt);
-   for(let c of roster)c.spin=((c.spin||0)+dt*c.speed/(c.kind==='sport'?.363:c.kind==='suv'?.396:.337))%TAU;
-   for(let w of crowd){
-    w.z+=w.dir*w.pace*dt;if(abs(w.z)>w.limit)w.dir=-Math.sign(w.z);
-    w.motion+=dt*w.pace*4.3;
-    let d=dist(w,p);if(d<4.3&&state.vehicle)w.x+=Math.sign(w.x-p.x||1)*dt*3.8;
-    else w.x=mix(w.x,w.base,dt*1.2)
-   }
-   police(dt);
-   if(state.waypoint&&dist(p,state.waypoint)<7){state.waypoint=null;notify('Waypoint reached')}
-   if(down('KeyQ')&&!state.vehicle)state.offset-=2*dt;
-   if(down('KeyE')&&!state.vehicle)state.offset+=2*dt;
-   if(state.vehicle&&state.looking<0&&abs(p.speed)>.7){
-    follow+=nearAngle(follow,p.yaw-p.drift*.38)*min(1,dt*5.3);
-    state.offset+=nearAngle(state.offset,0)*min(1,dt*4);
-    state.tilt*=1-min(1,dt*3)
-   }
- }
- function camera(dt,aspect){
-   let p=player(),car=state.vehicle,far=state.mode===1,hood=state.mode===2;
-   let yaw=(hood?p.yaw:follow)+state.offset+(down('KeyV')?PI:0);
-   let zoom=clamp((1.48-aspect)*.65,0,.8);
-   let distance=hood?(car ? .49 : 0):car?(far?9.6:6.23)+zoom*3.1:far?5.85:3.55;
-   let y=car?(hood?1.45:far?3.68:1.93+zoom*.38):(hood?1.73:far?2.45:1.84);
-   if(p.kind==='boat'){distance=hood?0:far?25:17;y=hood?4.65:far?9:6.25}
-   if(p.swim)y=hood?2.05:far?4.85:3.19;
-   let offset=hood?0:car?0:.43;
-   camHeight=mix(camHeight,y+p.y,min(1,dt*16));
-   let x=p.x+cos(yaw)*offset,z=p.z+sin(yaw)*offset;
-   if(!hood){
-    for(let k=.38;k<distance;k+=.27){
-      let a=x-sin(yaw)*k,b=z+cos(yaw)*k;
-      if(bounds.some(t=>t.w>1&&t.h>camHeight&&abs(t.x-a)<t.w+.3&&abs(t.z-b)<t.d+.3)){distance=max(.42,k-.36);break}
+    moveCrowd(crowd,roster,p,city,physics,dt,state.elapsed,state.horn);
+    police(dt);
+    state.odometer+=abs(p.speed)*dt;
+    fx.step(dt,p,state,sound);updateRoute(p,dt);
+    if(down('KeyQ')&&!state.vehicle)state.offset-=2.11*dt;
+    if(down('KeyE')&&!state.vehicle)state.offset+=2.11*dt;
+    if(state.vehicle&&state.looking<0&&abs(p.speed)>.45){
+      const guided=p.yaw-p.drift*.52;
+      follow=smoothTurn(follow,guided,6.45,dt);
+      state.offset=smoothTurn(state.offset,0,4.68,dt);
+      state.tilt=approach(state.tilt,0,3.88,dt);
     }
-   }
-   state.camera={pos:[x-sin(yaw)*distance,camHeight-state.tilt*(hood?0:distance*.74),z+cos(yaw)*distance],pitch:(hood?-.062:car?far?-.194:-.083:far?-.178:-.13)+state.tilt,yaw,fov:(car?1.04:1.02)+min(.106,abs(p.speed)*.0024)+zoom*.3};
-   if(car&&p.kind!=='boat')state.camera.headlamp=[p.x,p.z,sin(p.yaw),-cos(p.yaw)];
-   state.camera.subject=[p.x,p.y+1.16,p.z];state.camera.speed=abs(p.speed);
-   state.camera.patrol=pursuit.some(c=>dist(c,p)<16)?1:0;
-   return state.camera
- }
+  }
+
+  function camera(dt,aspect,photo=null){
+    const p=player(),car=state.vehicle,far=state.mode===1,hood=!photo&&state.mode===2;
+    const behind=down('KeyV')?PI:0;
+    const tilt=photo?photo.tilt:state.tilt;
+    const yaw=photo?photo.yaw:(car&&hood?p.yaw:follow)+state.offset+behind;
+    const zoom=clamp((1.48-aspect)*.65,0,.98);
+    const boat=p.kind==='boat',speed=abs(p.speed),motion=state.reduceMotion?0:1;
+    let distance=car?(far?9.64:6.23)+zoom*3.89:far?5.91:3.65+zoom*.61;
+    let height=car?(far?3.72:1.93+zoom*.54):far?2.51:1.965;
+    let aim=car?(far?-.194:-.083):far?-.182:-.135;
+    let center=car?1.04:1.39;
+    let offset=car?0:.451;
+    if(boat){center=2.24;distance=(far?24.1:16.17)+zoom*5.44;height=far?9:6.52;aim=far?-.223:-.183}
+    if(p.swim){center=1.86;height=far?4.58:3.12;aim=-.263}
+    if(hood){
+      distance=car&&!boat?.53:0;offset=0;height=boat?4.71:car?1.44:p.swim?2.18:1.714;aim=-.067;
+    }
+    if(photo){
+      distance=photo.distance;offset=0;aim=0;height=center+photo.height;
+    }else if(!hood&&car){
+      distance+=motion*clamp(speed/62)*.67;
+      height+=min(.42,speed*.012);
+      aim-=motion*min(.026,speed*.0007);
+    }
+    const side=offset*(aspect<.84?.68:1);
+    const target=p.y+center;
+    if(cameraTarget===null||photo)camHeight=height+p.y;
+    else camHeight=approach(camHeight,height+p.y,hood?31:car?10.96:16,dt);
+    cameraTarget=p;
+    let x=p.x+cos(yaw)*side,z=p.z+sin(yaw)*side,y=camHeight;
+    let pitch=aim+tilt;
+    if(!hood){
+      const extension=distance*cos(tilt);
+      const lift=-sin(tilt)*distance*(photo?1.:.91);
+      const slope=(y+lift-target)/max(.01,extension);
+      const clip=physics.cameraDistance(x,target,z,-sin(yaw),slope,cos(yaw),extension);
+      arm=photo?clip:min(clip,approach(arm,clip,7.66,dt));
+      distance=arm;
+      y=target+slope*arm;
+      if(photo)pitch=Math.atan2(target-y,max(.01,distance));
+    }else arm=distance;
+    const shake=motion*state.shake*(photo?0:1);
+    const bob=motion&&!car&&p.pace&&!p.swim&&!photo?.014*sin(p.phase*2):0;
+    x-=sin(yaw)*distance;z+=cos(yaw)*distance;
+    let limit=land(x,z)?physics.elevation(x,z)+.295:-.164;
+    y=max(limit,y+bob+shake*.126*sin(state.elapsed*113));
+    let fov=photo?photo.fov:(car?1.04:1.02)+motion*min(.126,speed*.00238)+zoom*.29;
+    const cam={pos:[x,y,z],pitch:pitch+shake*.0182*sin(state.elapsed*97),yaw:yaw+shake*.013*sin(state.elapsed*129),
+      fov,subject:[p.x,target,p.z],speed:photo?0:speed,hideSubject:hood||(!photo&&car&&distance<2.39),
+      sparks:fx.sprites()};
+    if(car&&!boat)cam.headlamp=[p.x,p.z,sin(p.yaw),-cos(p.yaw)];
+    cam.patrol=pursuit.some(c=>dist(c,p)<16)?1:0;
+    state.camera=cam;return cam;
+  }
+
  function scene(){
-   let p=player(),out=p.kind==='boat'&&state.mode===2?objects.filter(o=>o!==p.body):objects.slice();
+   let p=player(),hidden=state.camera.hideSubject??(state.mode===2),out=p.kind==='boat'&&hidden?objects.filter(o=>o!==p.body):objects.slice();
+   out.push(...fx.stamps);
    // Coastal gulls circle offshore, alternately flapping and gliding.
    for(let i=0;i<15;i++){
     let phase=state.elapsed*.22+i*1.847,group=floor(i/5),x=34+21*cos(phase)+group*4,z=-64+sin(phase)*22+(group===1?-165:group===2?245:0);
@@ -300,14 +470,14 @@ function game(city,sound,notify){
    for(let c of roster.concat(pursuit)){
      if(dist(c,p)>195)continue;
      c.body.self=c===p;
-     c.body.vehicle[0]=c===p?brake:c.braking?1:0;
+     c.body.vehicle[0]=c.braking?1:0;
      c.body.vehicle[1]=+(!!c.route||c===p||!!c.bar);
      c.body.motion.set([c.spin||0,(c.steer||0)*.43,c.pitch||0,c.roll||0]);
      for(let o of [c.body,c.shadow,c.bar]){
       if(!o)continue;
       o.x=c.x;o.z=c.z;o.a=-c.yaw;o.y=o===c.shadow?ground(c.x,c.z)+.035:c.y;
       if(o===c.bar){let i=floor(state.elapsed*8)%2;o.g=getG('bar'+i,g=>bar(g,i));o.mesh=null}
-      if(c!==state.vehicle||state.mode!==2||o===c.shadow)out.push(o)
+      if(c!==state.vehicle||!hidden||o===c.shadow)out.push(o)
      }
 
    }
@@ -319,18 +489,32 @@ function game(city,sound,notify){
     let sh=baseObject(getG('feet',g=>g.plane(0,0,1.14,.88,0,'_#302739')),c.x,c.z,-yaw,ground(c.x,c.z)+.021,2,70);
     sh.flat=sh.decal=true;out.push(sh)
    }
-   if(state.ped&&state.mode!==2)human(p,0,p.yaw,p.phase,p.pace,p.y);
-   for(let w of crowd)if(dist(w,p)<85)human(w,w.seed,w.dir===1?PI:0,w.motion,1,ground(w.x,w.z));
+   if(state.ped&&!hidden)human(p,0,p.yaw,p.phase,p.pace,p.y);
+   for(let w of crowd)if(dist(w,p)<85)human(w,w.seed,w.yaw,w.motion,w.moving?1:0,ground(w.x,w.z));
    return out
  }
- function action(code){
-   state.started=true;
-   if(code==='KeyF')enter();
-   if(code==='KeyC'){state.mode=(state.mode+1)%3;state.tilt=state.offset=0;follow=player().yaw;notify(['Chase camera','Wide camera',state.vehicle?.kind==='boat'?'Deck camera':state.vehicle?'Hood camera':'First person'][state.mode])}
-   if(code==='KeyH'&&state.vehicle)sound.horn();
-   if(code==='KeyR'){state.station=(state.station+1)%3;notify(['Radio off','93.7  ·  Nightwave','106.2  ·  Calypso FM'][state.station])}
-   if(code==='KeyT')reset();
-   if(code==='KeyL'){state.hour=state.hour<8?12:state.hour<16?17.78:state.hour<19?22:7.3;notify(state.hour<8?'Morning':state.hour<16?'Midday':state.hour<19?'Golden hour':'Night')}
- }
- return {state,key,action,player,step,scene,camera,closest,reset,down}
+  function changeWeather(index){
+    state.weather=index;state.wet=[.57,0,1][index];state.rain=index===2?1:0;
+  }
+  function action(code){
+    state.started=true;
+    if(code==='KeyF')enter();
+    if(code==='KeyC'){
+      state.mode=(state.mode+1)%3;state.tilt=state.offset=0;
+      if(state.vehicle)follow=player().yaw;
+      notify(['Chase camera','Wide camera',state.vehicle?.kind==='boat'?'Deck camera':state.vehicle?'Hood camera':'First person'][state.mode]);
+    }
+    if(code==='KeyH'&&state.vehicle){sound.horn?.();state.horn=.82}
+    if(code==='KeyR'){
+      state.station=(state.station+1)%3;
+      notify(['Radio off','93.7  ·  Nightwave','106.2  ·  Calypso FM'][state.station]);
+    }
+    if(code==='KeyT')reset();
+    if(code==='KeyL'){
+      const period=(periodOf(state.hour)+1)%4;state.hour=timePresets[period];notify(timeNames[period]);
+    }
+    if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
+  }
+  return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,
+    physics,navigate,setWaypoint,repaint,changeWeather};
 }

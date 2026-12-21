@@ -166,7 +166,7 @@ function start(){
   canvas.width=max(1,round(innerWidth*px));canvas.height=max(1,round(innerHeight*px))
  }
  window.addEventListener('resize',resize);resize();
- const bindings=[['Drive or walk','WASD'],['Steer or move','Arrows'],['Enter or exit','F'],['Brake or reverse','S'],['Slide or jump','Space'],['Sprint or swim fast','Shift'],['Look around','Drag'],['Turn on foot','Q / E'],['Camera','C'],['Look back','V'],['Radio','R'],['Horn','H'],['Sound','B'],['Map','M'],['Time of day','L'],['Reset position','T']];
+ const bindings=[['Drive or walk','WASD'],['Steer or move','Arrows'],['Enter or exit','F'],['Brake or reverse','S'],['Slide or jump','Space'],['Sprint or swim fast','Shift'],['Look around','Drag'],['Turn on foot','Q / E'],['Camera','C'],['Look back','V'],['Radio','R'],['Horn','H'],['Sound','B'],['Map','M'],['Time of day','L'],['Weather','G'],['Reset position','T']];
  document.querySelector('.shortcuts').innerHTML=bindings.map(([t,k])=>'<div>'+t+'<kbd>'+k+'</kbd></div>').join('');
  function options(){
    $('music').textContent=['Radio off','93.7 Nightwave','106.2 Calypso'][s.station];
