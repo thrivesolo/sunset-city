@@ -22,55 +22,67 @@ float hash(vec2 p){
 }
 float noise(vec2 p){return textureLod(surface,p*.25,0.).r;}
 float sq(float n){return n*n;}
+float twilight(){return (1.-rain*.92)*(day*(1.-day)*4.);}
 vec3 horizon(vec3 d){
   float facing=sat(dot(d,sun)*.55+.45);
-  vec3 late=mix(vec3(.84,.62,.63),vec3(1.09,.78,.48),facing*facing);
-  vec3 duskCol=mix(vec3(.788,.882,.93),late,dusk);
-  vec3 rgb=mix(vec3(.061,.115,.157),duskCol,day);
+  vec3 late=mix(vec3(.803,.596,.636),vec3(1.075,.759,.48),facing*facing);
+  vec3 duskCol=mix(vec3(.761,.865,.913),late,dusk);
+  vec3 rgb=mix(vec3(.061,.118,.177),duskCol,day);
+  rgb+=twilight()*mix(vec3(-.035,.025,.176),vec3(.361,.082,.097),pow(facing,4.));
   return mix(rgb,mix(vec3(.069,.085,.118),vec3(.559,.63,.69),day),rain*.84);
 }
 vec3 skyTint(vec3 d){
   float h=max(d.y,.0), disk=distance(d,sun);
   float west=pow(max(0.,dot(d,sun)),4.);
-  vec3 zenith=mix(vec3(.062,.31,.591),vec3(.07,.208,.391),dusk);
-  vec3 middle=mix(vec3(.251,.645,.88),mix(vec3(.35,.55,.708),vec3(.63,.56,.59),west),dusk);
-  vec3 top=mix(vec3(.012,.024,.056),mix(middle,zenith,smoothstep(.16,.81,h)),day);
-  vec3 rgb=mix(horizon(d),top,smoothstep(-.035,.24+.155*dusk,h));
+  vec3 zenith=mix(vec3(.056,.281,.552),vec3(.066,.169,.342),dusk);
+  vec3 middle=mix(vec3(.261,.659,.883),mix(vec3(.262,.446,.681),vec3(.546,.48,.586),west),dusk);
+  vec3 top=mix(vec3(.014,.029,.069),mix(middle,zenith,smoothstep(.172,.81,h)),day);
+  top+=twilight()*vec3(-.023,.028,.151);
+  vec3 rgb=mix(horizon(d),top,smoothstep(-.035,.241+.123*dusk,h));
   float a=exp(-disk*2.35);
   vec3 glare=mix(vec3(.52,.42,.28),vec3(.98,.46,.117),dusk);
   rgb+=day*glare*(a*(.21+.25*dusk)+.45*exp(-disk*9.4)+.66*exp(-disk*19.));
-  rgb+=(1.-day)*vec3(.07,.133,.21)*exp(-disk*7.);
+  rgb+=(1.-day)*vec3(.087,.141,.218)*exp(-disk*6.31);
   vec3 overcast=mix(vec3(.037,.052,.083),mix(vec3(.62,.69,.73),vec3(.167,.217,.315),smoothstep(.02,.6,h)),day);
   return mix(rgb,overcast,rain*.82);
 }
 vec3 cloudLayer(vec3 sky,vec3 d){
   float h=max(.0,d.y);
-  vec2 p=d.xz/(h+.065)*vec2(.129,.173)+time*vec2(.00138,.00028);
+  // Perspective projection onto two wind layers, with a curved horizon.
+  // Rotate the second octave to break up the repeating rows near the sea.
+  vec2 p=d.xz/(h+sqrt(.0094+h*h)*.46)*vec2(.217,.291)+time*vec2(.00151,.00029);
+  mat2 twist=mat2(.8,.6,-.6,.8);
   vec4 lo=textureLod(surface,p,0.);
-  vec2 q=p*1.74+.062*lo.rg;
+  vec2 q=twist*(p*1.852)+.074*lo.rg;
   vec4 hi=textureLod(surface,q,0.);
-  float puff=lo.r*.56+lo.g*.066+hi.r*.226+hi.g*.044+textureLod(surface,q*3.71,0.).r*.105;
-  float density=smoothstep(.44-rain*.225,.644-rain*.14,puff);
+  vec2 gust=twist*q*2.846+time*vec2(.00217,.0013);
+  float fleck=textureLod(surface,gust,0.).r;
+  float puff=lo.r*.526+lo.g*.066+hi.r*.226+hi.g*.044+fleck*.138;
+  float density=smoothstep(.459-rain*.225,.671-rain*.142,puff);
   float skirting=textureLod(surface,q+sun.xz*.037,0.).r;
-  float rim=smoothstep(.44,.72,skirting)*.42+(1.-density)*.4;
+  float rim=sat((skirting-hi.r)*1.91+.44*(1.-density)+.06);
   float scatter=pow(max(0.,dot(sun,d)),6.);
-  vec3 silver=mix(vec3(.99,1.,1.04),vec3(1.15,.759,.49),dusk);
-  vec3 shade=mix(vec3(.536,.658,.766),vec3(.476,.397,.466),dusk);
-  vec3 rgb=mix(shade,silver,sat(1.18+rim-puff*1.46));
+  vec3 silver=mix(vec3(.989,.993,1.04),vec3(1.15,.773,.532),dusk);
+  vec3 shade=mix(vec3(.546,.68,.794),vec3(.431,.389,.483),dusk);
+  vec3 rgb=mix(shade,silver,sat(1.33+rim*.74-puff*1.36));
   rgb+=scatter*(.4+.64*rim)*mix(vec3(.57,.64,.69),vec3(.99,.465,.08),dusk);
-  rgb=mix(rgb,vec3(.198,.264,.333)+rim*.44,rain*.9);
-  rgb=mix(vec3(.041,.073,.112)+scatter*.1,rgb,day);
-  float wisps=textureLod(surface,p*vec2(.76,4.)+lo.gb*.025,0.).g;
-  sky=mix(sky,mix(vec3(.122,.16,.203),silver,day),.27*smoothstep(.54,.79,wisps)*smoothstep(.05,.38,h));
-  return mix(sky,rgb,density*smoothstep(.012,.107,h)*.91);
+  rgb=mix(rgb,vec3(.179,.246,.323)+rim*.42,rain*.9);
+  vec3 nocturne=vec3(.042,.078,.132)*(1.19-.57*puff+rim*.37)+scatter*vec3(.092,.13,.174);
+  rgb=mix(nocturne,rgb,day);
+  rgb+=twilight()*(vec3(.096,.013,.157)+.31*scatter*vec3(.75,.22,.082));
+  vec2 cirrus=twist*(p*vec2(.38,1.216))+lo.gb*.024;
+  float wisps=textureLod(surface,cirrus,0.).g;
+  sky=mix(sky,mix(vec3(.102,.13,.203),silver,day),.171*smoothstep(.56,.83,wisps)*smoothstep(.11,.41,h));
+  return mix(sky,rgb,density*smoothstep(.018,.129,h)*.93);
 }
 vec3 aerial(vec3 rgb,vec3 dir,float dist){
-  float mist=1.-exp(-dist*mix(.00355,.00232,day)*(1.+rain*1.44));
-  mist=max(mist,smoothstep(302.,486.,dist));
+  float mist=1.-exp(-dist*mix(.00307,.00204,day)*(1.+rain*1.44));
   vec3 haze=horizon(dir);
   float l=pow(max(0.,dot(dir,sun)),15.)*day*(1.-rain);
-  haze+=l*vec3(.255,.108,.016);
-  return mix(rgb,haze,mist)+vec3(.112,.046,.009)*l*smoothstep(4.,79.,dist);
+  haze+=l*vec3(.195,.086,.016);
+  vec3 c=mix(rgb,haze,mist)+vec3(.112,.046,.009)*l*smoothstep(4.,79.,dist);
+  if(dist>363.)c=mix(c,skyTint(dir),smoothstep(363.,511.,dist)*.93);
+  return c;
 }
 `;
 
@@ -83,11 +95,13 @@ void main(){
   vec3 d=normalize(basis*vec3((uv*2.-1.)*lens,1.));
   float l=distance(sun,d);
   vec3 rgb=cloudLayer(skyTint(d),d);
-  float r=mix(.012,.024,day*dusk);
+  float r=mix(.016,.022,day*dusk);
   float disc=(1.-smoothstep(r-.0014,r+.0014,l))*(1.-.92*rain);
-  float star=hash(floor((d.xy+d.zy*.64)*879.));
-  rgb+=smoothstep(.9985,1.,star)*smoothstep(.06,.4,d.y)*(1.-day)*.84*(1.-rain);
-  rgb=mix(rgb,mix(vec3(.87,.978,1.12),vec3(1.65,1.52,1.18),day),disc);
+  float star=hash(floor(d.xz*482.+d.y*115.));
+  rgb+=smoothstep(.9981,1.,star)*smoothstep(.06,.36,d.y)*(1.-day)*.83*(1.-rain);
+  float crater=textureLod(surface,(d.xy-sun.xy)*13.,0.).g;
+  vec3 moon=vec3(.9,.963,1.071)*(.839+.28*crater);
+  rgb=mix(rgb,mix(moon,vec3(1.65,1.52,1.18),day),disc*smoothstep(0.,.024,sun.y));
   rgb+=(hash(gl_FragCoord.xy)-.5)*.006;
   frag=vec4(rgb*.69,disc);
 }`;
@@ -418,10 +432,18 @@ vec3 localLighting(vec3 n,vec3 dir,float dist,vec3 baseColor,float mode,vec4 lig
   vec2 d=world.xz-headlamp.xy;
   float range=dot(d,headlamp.zw);
   float width=abs(dot(d,vec2(-headlamp.w,headlamp.z)));
-  float shoulder=width/(1.+.135*max(0.,range));
-  float cone=smoothstep(1.95,3.01,range)*(1.-smoothstep(7.,32.,range))*
-    (1.-smoothstep(1.35,2.39,shoulder))*(1.-smoothstep(.43,1.48,world.y+range*.016));
-  vec3 diffuse=vec3(.602,.72,.869)*cone*(.42+.58*night);
+  // Two overlapping low beams. The upper cutoff keeps light on the
+  // road and the bottom of vehicles without flooding whole facades.
+  float throwDist=max(0.,range-2.04);
+  float axis=.714+throwDist*.049;
+  float spread=.51+throwDist*.152;
+  float beams=exp(-sq((width-axis)/spread))+.68*exp(-sq((width+axis)/spread));
+  float pool=exp(-sq(width/(1.22+throwDist*.397)));
+  float cutoff=1.-smoothstep(.587,1.438,world.y+range*.013);
+  float cone=smoothstep(1.989,2.935,range)*(1.-smoothstep(8.4,41.,range))*cutoff;
+  float nearRoad=exp(-sq((range-8.2)/7.4));
+  vec3 diffuse=vec3(.556,.693,.873)*cone*(.21*pool+beams*(.68+.47*nearRoad))*(.52+.48*night);
+  diffuse+=vec3(.065,.083,.118)*pool*cutoff*smoothstep(.4,2.7,range)*(1.-smoothstep(4.,16.,range));
   diffuse+=lightMap.rgb*(1.-smoothstep(4.,10.,world.y))*(.58+.55*max(n.y,0.));
   vec3 moving=vec3(0.);
   if(dist<82.&&world.y<5.)for(int i=0;i<6;i++){
@@ -472,7 +494,7 @@ void main(){
   vec3 bounce=mix(vec3(.457,.39,.326),vec3(.532,.337,.235),dusk);
   vec3 direct=mix(vec3(.703,.649,.556),vec3(1.02,.584,.245),dusk);
   vec3 ambient=mix(bounce,shadeColor,height)*(.77+.27*height);
-  ambient=mix(vec3(.122,.167,.246)*(.58+.46*height),ambient,day);
+  ambient=mix(vec3(.135,.181,.261)*(.58+.46*height),ambient,day);
   ambient+=rain*day*vec3(.082,.09,.099);
   vec3 sunlight=mix(vec3(.123,.159,.222),direct,day)*(1.-rain*.8);
   vec3 lit=ambient+sunlight*incidence*shadow;
@@ -744,7 +766,7 @@ void main(){
   c+=(glow*.363+veil*.31)*mix(1.21,.69,day);
   vec2 sp=(solar-.5)*vec2(aspect,1.);
   float inFrame=1.-smoothstep(.491,.533,max(abs(solar.x-.5),abs(solar.y-.5)));
-  if(inFrame>0.&&day>.01){
+  if(inFrame>0.&&day>.01&&sun.y>0.){
     float visibility=.0;
     for(int i=0;i<6;i++){
       float a=float(i)*1.0472;

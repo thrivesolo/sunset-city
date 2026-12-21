@@ -144,7 +144,7 @@ function createDashboard(sim,atlas,options){
     if(floor(s.hour*60)!==lastClock){
       lastClock=floor(s.hour*60);uiText($('time').querySelector('span'),localClock(s.hour));
     }
-    uiIcon($('time'),s.rain?'rain':periodOf(s.hour)===3?'moon':'sun');
+    uiIcon($('time'),s.rain?'rain':periodOf(s.hour)>=3?'moon':'sun');
     uiIcon($('audio'),s.enabled?'sound':'mute');
     $('audio').setAttribute('aria-pressed',String(s.enabled));
     $('radioLine').hidden=!s.station||!car||!s.enabled||!!r;

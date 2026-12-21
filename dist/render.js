@@ -300,9 +300,14 @@ function renderer(canvas){
    const instant=previousHour===undefined||abs(hour-previousHour)>.1||previousQuality!==quality||
      hypot(previousEye[0]-eye[0],previousEye[2]-eye[2])>19||main.w!==w||main.h!==h;
    previousHour=hour;previousEye=eye;previousQuality=quality;
-   const alt=sin((hour-6.25)*PI/12),day=clamp((alt+.145)*5.32);
+   const angle=(hour-6.25)*PI/12,alt=sin(angle),day=clamp((alt+.145)*5.32);
    const dusk=1-clamp((alt-.117)*2.59);
-   const sun=norm([.346-.23*max(0,alt),max(.047,abs(alt)*.94),-.974+alt*.54]);
+   // Morning throws shadows inland. The low evening sun grazes Ocean
+   // Drive and the moon rises beyond the water after the blue hour.
+   const east=clamp(.5+cos(angle)*.535),moon=clamp((-alt-.094)*5.26);
+   const path=mix(.328,1.914,east)+moon*.423;
+   const elevation=mix(alt*1.202,-alt*.74,moon);
+   const sun=[sin(path)*cos(elevation),sin(elevation),-cos(path)*cos(elevation)];
    const light=norm([sun[0],max(.39,sun[1]*1.29),sun[2]]);
    const focus=cam.subject||[eye[0]+forward[0]*6,1.22,eye[2]+forward[2]*6];
    const night=max(1-day,rain*.31);

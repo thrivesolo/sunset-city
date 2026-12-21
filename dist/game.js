@@ -4,9 +4,9 @@ const paints=['#e72a15','#f3ecdb','#078c88','#953042','#2356ad','#e4a720','#151b
 const paintNames=['Vermilion','Porcelain','Laguna','Merlot','Cobalt','Saffron','Obsidian','Titanium','Iris'];
 const HOME={x:5.9,z:61.64,yaw:0};
 const weatherNames=['After rain','Clear','Showers'];
-const timeNames=['Morning','Midday','Golden hour','Night'];
-const timePresets=[7.46,12.15,17.61,22.16];
-const periodOf=hour=>hour<6||hour>=19?3:hour<10?0:hour<16?1:2;
+const timeNames=['Morning','Midday','Golden hour','Blue hour','Night'];
+const timePresets=[7.29,12.15,17.61,18.537,22.16];
+const periodOf=hour=>hour<5.8||hour>=18.94?4:hour<10?0:hour<16?1:hour<18.17?2:3;
 const inBay=(x,z)=>x>-960&&x<310&&abs(z)<590;
 function game(city,sound,notify){
   const random=rng(987),{objects}=city,roster=[],crowd=[],pursuit=[],cache=new Map();
@@ -737,7 +737,7 @@ function game(city,sound,notify){
     }
     if(code==='KeyT')reset();
     if(code==='KeyL'){
-      const period=(periodOf(state.hour)+1)%4;state.hour=timePresets[period];notify(timeNames[period]);
+      const period=(periodOf(state.hour)+1)%timePresets.length;state.hour=timePresets[period];notify(timeNames[period]);
     }
     if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
   }

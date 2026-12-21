@@ -408,7 +408,7 @@ function start(){
     if(section){show(layer===section?'':section);return}
     if(layer==='photo'){
       if(code==='KeyG')sim.changeWeather((s.weather+1)%3);
-      if(code==='KeyL')s.hour=timePresets[(periodOf(s.hour)+1)%4];
+      if(code==='KeyL')s.hour=timePresets[(periodOf(s.hour)+1)%timePresets.length];
       photoLabels();return;
     }
     if(code==='KeyT'&&layer==='pause')show();
