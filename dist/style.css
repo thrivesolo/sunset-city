@@ -430,3 +430,5 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
   #hud.touch #stick {height:86px;width:86px}
 }
 #startLights.alert #restoreGate {margin:12px auto 0;background:#101923eb;color:white;padding:7px 11px;font-size:12px;border-radius:4px;pointer-events:auto}
+#hud.riding :is(#quick button:not([data-action="KeyC"]),#location,#stick,#hints) {display:none}
+#hud.riding #feet {bottom:var(--bottom)}

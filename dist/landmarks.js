@@ -114,3 +114,59 @@ function pierDetails(stand,geo,metal,props){
   stand(rail,98.76,-76,PI/2,.142,21,222);
   stand(cable,41.575,-76,0,.134,20,218);
 }
+
+// Seat centres follow the same 24 suspended gondolas as the wheel mesh.
+// Keep the player on the platform while the view rides. Dismounting can
+// never drop the pedestrian into the bay or alter their waypoint.
+function wheelRide(objects){
+  const wheel=objects.find(o=>o.g.wheel);
+  const speed=.081,spacing=TAU/24;
+  function near(p){
+    return wheel&&!p.kind&&!p.swim&&abs(p.vy)<.06&&
+      p.x>=wheel.x-24.48&&p.x<=wheel.x-13.61&&abs(p.z-wheel.z)<6.31;
+  }
+  function board(time){
+    const angle=round((PI+time*speed)/spacing)*spacing;
+    return {angle,start:time,end:time+TAU/speed,view:0};
+  }
+  function camera(ride,time,offset,tilt,aspect,photo,otherSide){
+    const angle=ride.angle-time*speed;
+    const x=18.45*sin(angle),base=wheel.y+22.95+18.45*cos(angle);
+    const sn=sin(wheel.a),cs=cos(wheel.a);
+    const seat=[wheel.x+x*cs,base-1.208,wheel.z-x*sn];
+    const side=otherSide?-1:1;
+    const height=clamp((base-4.3)/36.9);
+    const baseYaw=PI-wheel.a+side*(.324+.263*height)+(side<0?PI:0);
+    let yaw=baseYaw+clamp(offset,-1.143,1.143),pitch=-.019-height*.259+tilt;
+    const zoom=clamp((1.36-aspect)*.644);
+    let pos=[seat[0]+sn*1.969*side,seat[1]+.097,seat[2]+cs*1.969*side];
+    let fov=1.069+.27*zoom;
+    let rail={x:seat[0]+sn*.431*side,z:seat[2]+cs*.431*side,y:seat[1]-.091*height,a:wheel.a+(side<0?PI:0)};
+    if(photo||ride.view){
+      rail=null;
+      yaw=photo?photo.yaw:baseYaw+.155+offset;
+      const distance=photo?photo.distance:7.16+zoom*3.51;
+      const lift=photo?photo.height:1.313;
+      const aim=photo?photo.tilt:tilt-height*.174;
+      const arm=max(.1,distance*cos(aim));
+      pos=[seat[0]-sin(yaw)*arm,max(.879,seat[1]+lift-distance*sin(aim)),seat[2]+cos(yaw)*arm];
+      pitch=atan2(seat[1]-pos[1],arm);
+      fov=photo?photo.fov:1.16+zoom*.17;
+    }
+    return {pos,yaw,pitch,fov,subject:seat,hideSubject:true,speed:0,rail};
+  }
+  return {near,board,camera};
+}
+function wheelRail(g){
+  const bar=',#a8b8c6',paint='%#186073';
+  // The front safety rail sits outside the glazed pod.
+  g.rod([-1.334,-.44,2.279],[1.334,-.44,2.279],.027,.027,bar,9);
+  g.rod([-1.334,-.483,2.279],[1.334,-.483,2.279],.019,.019,paint,8);
+  for(let side of [-1,1]){
+    const x=1.291*side;
+    g.rod([x,-.763,2.273],[x,.732,2.273],.034,.034,bar,8);
+    g.rod([x,-.441,2.263],[x,-.441,1.01],.029,.029,bar,8);
+    g.box(x,-.441,2.271,.091,.093,.091,paint);
+  }
+  g.box(0,-.746,2.216,2.66,.164,.144,paint);
+}

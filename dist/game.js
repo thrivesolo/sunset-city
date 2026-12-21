@@ -12,7 +12,7 @@ function game(city,sound,notify){
   const random=rng(987),{objects}=city,roster=[],crowd=[],pursuit=[],cache=new Map();
   const network=makeRoadNetwork(),navigation=createNavigation(network,city);
   const physics=createCollisionWorld(city),traffic=trafficSystem(network,roster,crowd,random);
-  const fx=roadEffects(),wake=wakeTrail();
+  const fx=roadEffects(),wake=wakeTrail(),wheel=wheelRide(objects);
   const boats=city.boats.map(o=>({
     kind:'boat',x:o.x,z:o.z,y:o.y,yaw:PI-o.a,speed:0,steer:0,drift:0,body:o,home:[o.x,o.z,PI-o.a]
   }));
@@ -20,7 +20,7 @@ function game(city,sound,notify){
     boats,hour:timePresets[2],wet:.57,rain:0,weather:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,
     mode:0,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
     looking:0,offset:0,tilt:0,started:false,shake:0,horn:0,odometer:0,reduceMotion:false,worldTime:0,
-    analog:{throttle:0,brake:0,x:0,y:0},race:null
+    analog:{throttle:0,brake:0,x:0,y:0},race:null,ride:null
   };
   let follow=-.27,camHeight=1.899,arm=6.23,impact=0,seatCooldown=0,routeTimer=0,wasJump=false;
   let cameraTarget=null,changeSeat=null,returnTo=null;
@@ -178,9 +178,25 @@ function game(city,sound,notify){
     state.mode=0;state.offset=0;state.tilt=0;state.looking=0;follow=yaw;
     state.shake=0;seatCooldown=.28;routeTimer=0;
   }
+  function rideAvailable(){
+    return !!(!state.heat&&state.ped&&!state.ride&&wheel.near(state.ped)&&!closest());
+  }
+  function dismount(){
+    state.ride=null;cameraTarget=null;
+    align(state.ped.yaw);notify('Back on Sundial Pier');
+  }
   function enter(){
     if(seatCooldown>0)return;
     if(state.race){notify('Finish or leave the run first');return}
+    if(state.ride){dismount();return}
+    if(rideAvailable()){
+      const p=state.ped;
+      state.ride=wheel.board(state.elapsed);
+      p.pace=p.speed=p.vy=0;changeSeat=null;
+      align(p.yaw);sound.cue?.('arrive');
+      notify('Sundial Wheel  ·  Drag to look around');
+      return;
+    }
     let car=state.vehicle;
     if(car){
       if(abs(car.speed)>4||car.airborne){notify('Slow down to exit');return}
@@ -281,7 +297,7 @@ function game(city,sound,notify){
       run.time+=3;run.penalty+=3;run.penaltyFlash=2;run.flash=0;
       gridPosition();sound.cue?.('count');return;
     }
-    const p=player();changeSeat=null;wasJump=false;
+    const p=player();state.ride=null;changeSeat=null;wasJump=false;
     if(p.kind==='boat'&&!caught){
       [p.x,p.z,p.yaw]=p.home;p.y=-.42;settle(p);align(p.yaw);seatCooldown=0;
       Object.assign(p.body,{x:p.x,z:p.z,a:PI-p.yaw,y:p.y});notify('Back at the mooring');return;
@@ -499,7 +515,11 @@ function game(city,sound,notify){
     if(state.started&&state.dayCycle&&!state.race)state.hour=(state.hour+dt/62)%24;
     const p=player(),control=controls();
     context.wet=state.wet;
-    if(state.race)advanceRun(dt,p,control);
+    if(state.ride){
+      state.offset+=control.steer*dt*1.47;
+      state.tilt=clamp(state.tilt+(control.brake-control.gas)*dt*.71,-.654,.32);
+      if(state.elapsed>=state.ride.end)dismount();
+    }else if(state.race)advanceRun(dt,p,control);
     else if(p.kind==='boat')sail(p,dt,control);
     else if(state.vehicle){driveVehicle(p,control,dt,context);collide(p)}
     else walk(p,dt,control);
@@ -525,6 +545,7 @@ function game(city,sound,notify){
     glance=state.reduceMotion?peek:approach(glance,peek,12.4,dt);
     if(down('KeyQ')&&!state.vehicle)state.offset-=2.11*dt;
     if(down('KeyE')&&!state.vehicle)state.offset+=2.11*dt;
+    if(state.ride&&!state.ride.view)state.offset=clamp(state.offset,-1.143,1.143);
     if(state.vehicle&&state.looking<0&&abs(p.speed)>.45){
       const guided=p.yaw-p.drift*.52;
       follow=smoothTurn(follow,guided,6.45,dt);
@@ -534,6 +555,10 @@ function game(city,sound,notify){
   }
 
   function camera(dt,aspect,photo=null,k=1){
+    if(state.ride){
+      state.camera=wheel.camera(state.ride,renderTime(k),state.offset,state.tilt,aspect,photo,down('KeyV'));
+      return state.camera;
+    }
     const oldArm=arm,oldHeight=camHeight,oldTarget=cameraTarget;
     const p=pose(player(),k),car=state.vehicle,far=state.mode===1;
     const cabin=!photo&&state.mode===3&&car&&p.kind!=='boat';
@@ -615,6 +640,11 @@ function game(city,sound,notify){
      b.body.self=b===active;b.body.x=t.x;b.body.z=t.z;b.body.y=t.y;b.body.a=PI-t.yaw;
    }
    out.push(...fx.stamps);
+   if(state.camera.rail){
+     const {x,y,z,a}=state.camera.rail;
+     const rail=baseObject(getG('rail',wheelRail),x,z,a,y,3.1,12);
+     rail.cabin=rail.self=true;out.push(rail);
+   }
    if(state.camera.cockpit||state.camera.bonnet){
      const cockpit=!!state.camera.cockpit,paint=p.kind==='taxi'?'#ffb821':p.kind==='police'?'#192439':p.color||'#263044';
      const shape=getG((cockpit?'cabin':'hood')+p.kind+paint,g=>{
@@ -723,6 +753,11 @@ function game(city,sound,notify){
   function action(code){
     state.started=true;
     if(code==='KeyF')enter();
+    if(code==='KeyC'&&state.ride){
+      state.ride.view=1-state.ride.view;
+      state.offset=state.tilt=0;
+      notify(state.ride.view?'Wheel camera':'Skyline camera');return;
+    }
     if(code==='KeyC'){
       prevTime=-1;
       if(!state.vehicle)follow+=state.offset;
@@ -742,5 +777,5 @@ function game(city,sound,notify){
     if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
   }
   return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,
-    physics,navigate,setWaypoint,repaint,changeWeather,startRun,endRun,snapshot,renderTime};
+    physics,navigate,setWaypoint,repaint,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
 }

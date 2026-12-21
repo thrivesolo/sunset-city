@@ -2,7 +2,7 @@
 const controlGuide={
   keys:[
     ['Drive or move','W A S D'],['Move or steer','Arrow keys'],['Brake, then reverse','S'],['Handbrake or jump','Space'],
-    ['Sprint or swim fast','Shift'],['Enter or exit','F'],['Change camera','C'],['Look around','Drag'],
+    ['Sprint or swim fast','Shift'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
     ['Look behind','V'],['Look left or right','Q / E'],['Horn','H'],['Radio','R'],
     ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City map','M'],
     ['Time trials','J'],['Garage','K'],['Photo mode','O'],['Reset position','T'],
@@ -10,14 +10,14 @@ const controlGuide={
   ],
   gamepad:[
     ['Steer or move','Left stick'],['Look around','Right stick'],['Accelerate','RT'],['Brake or reverse','LT'],
-    ['Handbrake or jump','A'],['Sprint or swim fast','LB'],['Enter or exit','Y'],['Horn','X'],
+    ['Handbrake or jump','A'],['Sprint or swim fast','LB'],['Enter, exit or ride','Y'],['Horn','X'],
     ['Change camera','RB'],['Look behind','Right stick click'],['Radio','D-pad left'],['Weather','D-pad right'],
     ['Time of day','D-pad up'],['Time trials','D-pad down'],['City map','View'],['Pause','Menu'],
     ['Navigate menus','D-pad'],['Select or back','A / B']
   ],
   touch:[
     ['Steer or move','Left thumb stick'],['Accelerate','Up pedal'],['Brake or reverse','Down pedal'],
-    ['Look around','Drag the scene'],['Handbrake','Slide'],['Enter or exit','Enter / Exit'],
+    ['Look around','Drag the scene'],['Handbrake','Slide'],['Enter, exit or ride','Tap the prompt'],
     ['Sprint or swim fast','Run / Fast'],['Change camera','Camera'],['Jump on foot','Jump'],
     ['Route to a place','Map, then tap street'],['Clock and weather','Menu · Settings'],['Trials and garage','Menu']
   ]

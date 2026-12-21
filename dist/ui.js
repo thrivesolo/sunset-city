@@ -190,7 +190,7 @@ function start(){
     show();
   }
   function pauseDetails(){
-    const p=sim.player(),name=carTitles[p.kind]|| (p.swim?'Swimming':'On foot');
+    const p=sim.player(),name=s.ride?'Sundial Wheel':carTitles[p.kind]|| (p.swim?'Swimming':'On foot');
     uiText($('where').querySelector('b'),s.race?.course.name||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
     $('abandon').hidden=!s.race;
@@ -359,6 +359,7 @@ function start(){
     const p=sim.player(),boat=p.kind==='boat';
     orbit={yaw:s.camera.yaw??p.yaw,tilt:-.036,distance:boat?18:p.kind?6.7:4.1,height:boat?3.1:p.kind?.42:.22,
       fov:52*PI/180,ev:0,focus:false};
+    if(s.ride)Object.assign(orbit,{distance:8.45,tilt:-.283,height:1.439});
     photoBar.classList.remove('clean');$('gridLines').hidden=true;
     $('lensDistance').min=boat?10:p.kind?3.42:1.61;$('lensDistance').max=boat?36:18;
     setDistance(orbit.distance);$('lensAngle').value=52;$('lensLift').value=orbit.height;$('lensEV').value=0;

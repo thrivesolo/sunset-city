@@ -93,12 +93,12 @@ function createDashboard(sim,atlas,options){
   const distance=m=>distanceLabel(m,options.metric);
   function instrument(now,device){
     const p=sim.player(),car=s.vehicle,boat=car?.kind==='boat',r=s.race;
-    const mode=boat?'boat':car?'car':p.swim?'swim':'walk',pad=device==='gamepad';
+    const mode=s.ride?'ride':boat?'boat':car?'car':p.swim?'swim':'walk',pad=device==='gamepad';
     const touch=options.touch===1||options.touch===0&&device==='touch';
     const reduced=options.lite;
     const intro=hintTime===Infinity;
     if(prevVehicle!==car||mode!==priorMode||device!==previousDevice){
-      root.classList.toggle('walk',!car);
+      root.classList.toggle('walk',!car);root.classList.toggle('riding',!!s.ride);
       const noun=boat?'Sail':car?'Drive':p.swim?'Swim':'Walk';
       uiText($('move'),noun);uiText($('moveKey'),pad?(car?'RT':'L'):'WASD');
       uiText($('brakeKey'),pad?(p.swim?'LB':'A'):p.swim?'Shift':'Space');
@@ -172,11 +172,13 @@ function createDashboard(sim,atlas,options){
       uiText($('warning'),s.pinned>.4?'Move to evade  ·  '+Math.ceil(4.5-s.pinned):s.seen?'Police pursuit':'Out of sight');
       bars.style.transform='scaleX('+clamp(s.pinned>.4?s.pinned/4.5:s.heatTime/(16+3*s.heat))+')';
     }
-    const ready=sim.closest();
+    const ride=s.ride||sim.rideAvailable();
+    const ready=ride||sim.closest();
     $('feet').hidden=!ready;
     if(ready){
       uiText($('feet').querySelector('kbd'),pad?'Y':touch?'Tap':'F');
-      uiText($('feet').querySelector('span'),(ready.kind==='boat'?'Board ':'Enter ')+carTitles[ready.kind]);
+      uiText($('feet').querySelector('span'),ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
+        (ready.kind==='boat'?'Board ':'Enter ')+carTitles[ready.kind]);
     }
     hints.classList.toggle('out',!!ready||now>hintTime||abs(p.speed)>5.7);
   }

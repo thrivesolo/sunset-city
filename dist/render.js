@@ -345,7 +345,10 @@ function renderer(canvas){
    for(const o of objects){
      if(!o.g.n)continue;
      const dx=o.x-eye[0],dz=o.z-eye[2],ds=dx*dx+dz*dz,r=o.r;
-     if(ds>(r+min(487,o.far||487))**2)continue;
+     // The view from the wheel can see past the nearest block. Retain
+     // entire facades instead of leaving gaps behind the hotel roofs.
+     const skyline=eye[1]>9&&(o.g.front||r>=44&&o.far>180);
+     if(ds>(r+min(487,skyline?481:o.far||487))**2)continue;
      if(o.cabin){visible.push(o);continue}
      if(!o.flat&&!o.decal){
        if(ds<(r+267)**2)casters.push(o);
