@@ -97,8 +97,9 @@ void main(){
   vec3 rgb=cloudLayer(skyTint(d),d);
   float r=mix(.016,.022,day*dusk);
   float disc=(1.-smoothstep(r-.0014,r+.0014,l))*(1.-.92*rain);
-  float star=hash(floor(d.xz*482.+d.y*115.));
-  rgb+=smoothstep(.9981,1.,star)*smoothstep(.06,.36,d.y)*(1.-day)*.83*(1.-rain);
+  vec3 tile=floor(d*609.);
+  float star=hash(tile.xy+tile.z*vec2(.173,1.718));
+  rgb+=smoothstep(.99891,1.,star)*smoothstep(.06,.36,d.y)*sq(1.-day)*.831*(1.-rain);
   float crater=textureLod(surface,(d.xy-sun.xy)*13.,0.).g;
   vec3 moon=vec3(.9,.963,1.071)*(.839+.28*crater);
   rgb=mix(rgb,mix(moon,vec3(1.65,1.52,1.18),day),disc*smoothstep(0.,.024,sun.y));
@@ -135,6 +136,11 @@ void main(){
     float a=.016+motion.x*.693*(1.-cos(time*5.09));
     vec2 q=rotate(a)*(v.xy-extra.xy);
     v=extra.xyz+vec3(q.x,.78*q.y,.625*q.y+(v.z-extra.z));
+  }else if(extra.w==8.){ // periodic pump pressure along a stream
+    float t=clamp((length(v.xz)-extra.y)/(extra.z-extra.y),0.,1.);
+    float pulse=sin(time*2.69+extra.x*3.-t*3.1);
+    v.y+=t*(1.-t)*(pulse*.941+.07*sin(23.*t-time*5.91));
+    v.x+=.11*t*(1.-t)*sin(time+extra.x*8.);
   }else if(extra.w==2.){ // boardwalk wheel
     v.xy=rotate(time*.081)*(v.xy-extra.xy)+extra.xy;
   }else if(extra.w==3.){ // cabin pivot
@@ -151,13 +157,39 @@ void main(){
     world.x+=smoothstep(1.,11.,v.y)*.128*sin(time*1.42+pose.x*.32+pose.y*.13);
     if(color.a==-3.) world.y+=.072*sin(time*2.4+world.x*.84+world.z*.57)*smoothstep(.8,3.7,length(pos.xz));
   }
+  if(color.a<=-19.&&color.a>=-21.){
+    float breeze=sin(time*1.56+pose.x*.47+pose.y*.666)+.35*sin(time*2.77+world.x*.88+world.z);
+    world.x+=.064*breeze*uv.y;
+    world.y+=.052*sin(world.z*2.6+time*1.74)*uv.y;
+  }
   tint=color;tex=uv;gl_Position=vp*vec4(world,1.);
 }`;
 
-const meshInputs=`
-in vec3 world,normalHint;
+const leafMaskGL=`
 in vec2 tex;
 in vec4 tint;
+uniform sampler2D leaves;
+bool foliage(float mode){return mode<=-19.&&mode>=-21.;}
+vec3 leafColor(){
+  vec4 leaf=texture(leaves,tex);
+  if(leaf.a<.364)discard;
+  vec3 col=tint.rgb;
+  if(tint.a< -19.5){
+    vec3 blossom=tint.a< -20.5?vec3(1.,.744,.087):vec3(.958,.216,.079);
+    col=mix(col,blossom,smoothstep(.32,.72,leaf.g));
+  }
+  return col*(.61+.64*min(1.,leaf.r/max(.42,leaf.a)));
+}
+`;
+const shadowFragment=`#version 300 es
+precision highp float;
+`+leafMaskGL+`
+void main(){
+  if(foliage(tint.a)&&texture(leaves,tex).a<.41)discard;
+}`;
+
+const meshInputs=leafMaskGL+`
+in vec3 world,normalHint;
 uniform sampler2D atlas,irradiance;
 uniform vec4 vehicle;       // brake, active lights, siren, directional signal phase
 uniform float signalPhase;
@@ -192,6 +224,7 @@ void main(){
   float l=length(dir);dir/=max(.001,l);
   float facing=max(0.,dot(n,light));
   vec3 col=tint.rgb;
+  if(foliage(mode))col=leafColor();
   if(mode>=10.)col=signColor(mode);
   vec3 lit=mix(vec3(.166,.223,.319),vec3(.66,.719,.81),day)+facing*mix(vec3(.13),vec3(.67,.48,.27),day);
   float glow=0.;
@@ -331,7 +364,12 @@ vec3 sea(vec3 dir,float dist,float shade){
   vec3 reflected=mirror(ref,n.xz*vec2(.116,.293),.44+rain*.64);
   col=mix(col,reflected,.21+.62*grazing);
   col+=vec3(1.32,1.06,.61)*(.4*pow(glint,47.)+2.2*pow(glint,820.))*(.38+.62*day)*shade*(1.-.86*rain);
-  if(pond)return col;
+  if(pond){
+    float r=length(q-pose.xy);
+    col+=nightfall()*vec3(.025,.216,.241)*(.75+.58*b.g);
+    col+=vec3(.137,.151,.162)*sat(1.-abs(r-4.45)*.47)*sat(1.6*(b.g+t.b-.83));
+    return col;
+  }
   float shore=tide(q)+t.g*.98;
   float foam=(1.-smoothstep(.24,1.31,abs(shore)))*smoothstep(.35,.61,salt);
   foam+=max(0.,1.-abs(shore-3.8-b.r*1.5)*1.32)*sat((t.g+salt-1.03)*3.);
@@ -405,8 +443,9 @@ vec3 glazing(vec3 baseColor,vec3 dir,vec3 n,float dist,bool shop){
   float levels=.41+variety*.45+.24*ceiling+.37*strip-.29*floorMask-.21*divider-.24*blind;
   float lamps=shop?.83:step(.614,variety);
   float living=mix(lamps*levels,shop?.196:.029,day);
-  float slot=shop?floor(hash(floor(pose.xy)) * 16.):16.+floor(variety*15.99);
-  vec2 roomUV=shop?tex:b;
+  float key=floor(tex.x*.5+.21);
+  float slot=shop?floor(hash(floor(pose.xy)+vec2(key,1.17*key))*15.999):16.+floor(variety*15.99);
+  vec2 roomUV=shop?tex-vec2(key*2.,0.):b;
   roomUV+=side*.098/(.6+abs(dot(dir,n)));
   roomUV=clamp(roomUV,vec2(.011),vec2(.989));
   vec2 address=(vec2(mod(slot,4.),floor(slot/4.))+vec2(roomUV.x,1.-roomUV.y))/vec2(4.,8.);
@@ -508,6 +547,15 @@ void main(){
     rgb=paint*mix(.74+.39*lit,vec3(1.17),night*.9);
     if(world.y<1.27)rgb=paint*(.87-.29*night);
     emission=night*smoothstep(.46,.98,max(rgb.r,max(rgb.g,rgb.b)))*.68;
+  }else if(mode==-22.){
+    float d=length(world.xz-pose.xy);
+    float v=d>3.2?-d:d;
+    vec3 b=texture(surface,vec2(v*.334-time*.31,world.y*.314+time*.061)).rgb;
+    float ripple=smoothstep(.29,.66,b.g);
+    rgb=mix(vec3(.199,.587,.669),vec3(.872,.994,1.),.23+.65*ripple);
+    rgb=mix(rgb,skyTint(ref),.161+.181*fresnel);
+    rgb*=mix(vec3(.218,.894,1.15),vec3(.79)+.29*lit,day);
+    emission=smoothstep(.49,.77,b.r)*night*.92;
   }else if(mode==4.){
     rgb=sea(dir,dist,shadow);
     emission=max(0.,rgb.r-1.1);
@@ -575,6 +623,12 @@ void main(){
           rgb=mix(rgb,coast,max(smoothstep(-.84,.14,surf),smoothstep(50.2,51.,world.x)));
         }
       }
+    }else if(foliage(mode)){
+      vec3 leaf=leafColor();
+      float angle=abs(dot(n,light));
+      float backlit=pow(max(0.,dot(dir,light)),3.);
+      vec3 through=vec3(.374,.37,.064)*backlit*(.4+.61*angle)*shadow*day;
+      rgb=leaf*(ambient*.91+sunlight*(.31+.611*angle)*shadow)+through*leaf;
     }else if(mode==-3.||mode==-6.){
       float edge=abs(dot(n,light));
       vec3 transmittance=vec3(.28,.242,.039)*edge*shadow*day;

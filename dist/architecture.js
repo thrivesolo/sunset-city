@@ -57,6 +57,12 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY') {
       const x = (j-(n-1)*.5)*pitch, y=.38+H/2, b=pitch-.20;
       const door = i===0 && j===Math.floor(n/2);
       panel(x,y,-.475,b,H,door?'#10304a':random()<.35?'}#344c55':'}'+glassTint.slice(1));
+      // Store an integer room key in the unused margin between texture
+      // coordinates. All six vertices of a pane agree, including the edges.
+      if(!door){
+        const room=2*(j+i*11);
+        for(let k=g.n-54;k<g.n;k+=9)g.raw[k+7]+=room;
+      }
       panel(x,base-.84,-.456,b,.18,random()<.2?'*#ffe7b9':ink);
       if (!door) {
         // Recessed jambs, kick plate and a full-height display mullion.

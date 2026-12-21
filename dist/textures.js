@@ -251,3 +251,54 @@ function makeInteriors(){
   }
   return sheet;
 }
+
+// One alpha-tested branch is reused at varying angles, slopes and scales.
+// The red channel shades the leaves and the green channel masks blossoms.
+function leafSpray(){
+  const image=document.createElement('canvas');image.width=image.height=512;
+  const c=image.getContext('2d'),r=rng(47248);
+  const color=(b,f=0)=>'rgb('+round(255*b)+','+round(255*f)+',0)';
+  const line=(x,y,X,Y,w)=>{
+    c.strokeStyle=color(.52);c.lineWidth=w;c.lineCap='round';
+    c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();
+  };
+  function leaf(x,y,a,len,b,w){
+    c.save();c.translate(x,y);c.rotate(-a);c.scale(w,len);
+    c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-.82,.36,0,1.04);
+    c.quadraticCurveTo(1,.37,0,0);
+    c.fillStyle=color(b);c.fill();
+    c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-.82,.36,0,1.04);
+    c.fillStyle=color(b*.73);c.fill();c.restore();
+  }
+  function bloom(x,y){
+    for(let j=0;j<9;j++){
+      const X=x+(r()-.5)*44,Y=y+(r()-.5)*43;
+      c.beginPath();c.ellipse(X,Y,5+r()*6,3+r()*8,r()*3,0,TAU);
+      c.fillStyle=color(.58+r()*.4,.77+.22*r());c.fill();
+      c.fillStyle=color(.94,1);c.fillRect(X-1.4,Y-1.2,3.2,2.7);
+    }
+  }
+  let x=256,y=0;
+  for(let i=1;i<=9;i++){
+    const t=i/9,xx=256+17*sin(t*7.79),yy=t*435;
+    line(x,y,xx,yy,10-8*t);
+    for(let side of [-1,1]){
+      const span=side*(60+99*pow(sin(t*PI),.64))*(.75+.36*r());
+      const reach=(111+45*r())*(1-.77*t);
+      const X=xx+span,Y=yy+reach;
+      line(xx,yy,X,Y,4.7-2*t);
+      for(let k=0;k<9;k++){
+        const u=k*.118;
+        const m=mix(xx,X,u),n=mix(yy,Y,u);
+        let a=atan2(span,reach)+(k%2?.86:-.86)+.7*(r()-.5);
+        const len=26+31*r();
+        leaf(m,n,a,len,.46+r()*.337+.203*t,12+r()*15);
+        leaf(m,n,a-.74,19+r()*28,.491+r()*.369+.14*t,13+r()*12);
+      }
+      if(t>.16&&r()<.82)bloom(X,Y);
+    }
+    x=xx;y=yy;
+  }
+  leaf(x,y,0,71,.95,33);
+  return image;
+}

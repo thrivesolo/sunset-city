@@ -39,6 +39,10 @@ function palm(g, seed, height = 10) {
     const q=a+tau*i/6;
     g.tri(old[i],old[(i+1)%6],[dx+Math.cos(q)*.46, y-.42-r()*.53,dz+Math.sin(q)*.46],i%2?'#886439':'#70572e');
   }
+  for(let k=0;k<7;k++){
+    const t=k*2.4;
+    g.ball(dx+.25*cos(t),y-.235-.34*r(),dz+.25*sin(t),.127,.181,.121,k%2?'#a2743e':'#6f6a29',6,4);
+  }
   // Three tiers of swept fronds. Each leaflet has an individual tip,
   // separated from its neighbor all the way to the central ridge.
   const leafColors=[
@@ -60,22 +64,22 @@ function palm(g, seed, height = 10) {
     }
     // Long arcing midribs and individually tapering pinnae. Broken tips and
     // overlap give the crown a soft, irregular silhouette in backlight.
-    const steps=17+Math.floor(r()*4);
+    const steps=26+Math.floor(r()*9);
     for(let i=0; i<steps; i++){
       const t=i/steps,n=(i+1)/steps;
       const left=leaf(t),right=leaf(n);
       const width0=Math.pow(Math.sin(Math.PI*(t+.5/steps)),.57);
       if(i%2===0)g.quad(leaf(t,-.032),leaf(t,.032),leaf(n+1/steps,.018),leaf(n+1/steps,-.018),'?#596832');
       for(const side of [-1,1]){
-        const w=side*width0*(.84+.34*r());
-        const drag=(.045+r()*.155)*(1-t);
+        const w=side*width0*(.738+.524*r());
+        const drag=(.059+r()*.136)*(1-t);
         const index=Math.max(0,Math.min(4,Math.floor(.98+2.23*t+.45*side+tint+r()*.85)));
         const tip=leaf(n+drag,w);
-        tip[1]-=r()*.23;
-        const mid=leaf(n+drag*.69,w*.60);
-        const near=leaf(t+drag*.70,w*.65);
+        tip[1]-=(.09+r()*.347)*width0;
+        const mid=leaf(n-(n-t)*.127+drag*.69,w*.532);
+        const near=leaf(t+drag*.72,w*.535);
         const color='?'+leafColors[tier][index];
-        g.quad(left,right,mid,near,color);
+        g.quad(left,i%3===2?leaf(t+(n-t)*.74):right,mid,near,color);
         g.tri(near,mid,tip,color);
       }
     }

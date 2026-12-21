@@ -82,7 +82,13 @@ function worldData(){
    if(park){
      g.plane(0,0,68,68,.147,';#628449');g.plane(0,0,4,69,.156,'&#f2deaa');g.plane(0,0,69,4,.156,'&#f2deaa');
      g.rod([0,.145,0],[0,.52,0],11,11,'#fbe1bd',28);g.rod([0,.52,0],[0,.54,0],10.5,10.5,'~#44bcc6',28);
-     for(let j=0;j<16;j++)tree(x+sin(j*2.4)*(18+random()*15),z+cos(j*2.4)*(18+random()*15));
+     for(let j=0;j<16;j++){
+       // Keep the two crossing paths and the kiosk steps clear.
+       const lane=t=>abs(t)<3.354?(t<0?-3.354:3.354):t;
+       let dx=lane(sin(j*2.4)*(18+random()*15)),dz=lane(cos(j*2.4)*(18+random()*15));
+       if(abs(abs(dx)-24)<4&&abs(abs(dz)-25)<4&&dx*dz>0)dz+=5;
+       tree(x+dx,z+dz);
+     }
      for(let i of [-1,1])place(geo(kiosk,seed+i),x+24*i,z+i*25,PI*(i+1)/2,.14);
    }else if(plaza||apron){
      g.plane(0,0,73,73,.15,'@#686472');
@@ -207,7 +213,7 @@ function worldData(){
    }
    Object.assign(o,{x,y,z,a})
  }
- const furniture=dressCity(objects,place,geo);
+ const furniture=dressCity(objects,place,geo,bounds);
  return {objects,bounds,ramps,mapFootprints,boats,furniture}
 }
 function land(x,z,r=0){

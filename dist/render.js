@@ -25,7 +25,7 @@ function renderer(canvas){
  const sky=program('Sky',screenVertex,skyFragment);
  const city=program('City',meshVertex,shadedFragment);
  const reflection=program('Reflection',meshVertex,reflectedFragment);
- const depth=program('Sunlight',meshVertex,'#version 300 es\nprecision highp float;void main(){}');
+ const depth=program('Sunlight',meshVertex,shadowFragment);
  const lights=program('Lights',lightVertex,lightFragment);
  const bloom=program('Bloom',screenVertex,bloomFragment);
  const finish=program('Color grade',screenVertex,finishFragment);
@@ -60,6 +60,9 @@ function renderer(canvas){
  }
  const surface=fillTexture(512,materialSheet(),true),atlas=texture(T,gl.LINEAR_MIPMAP_LINEAR);
  anisotropy(surface,4);anisotropy(atlas,8);
+ const leaves=texture(T,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,leafSpray());
+ gl.generateMipmap(T);anisotropy(leaves,2);
  const interiors=texture(T,gl.LINEAR_MIPMAP_LINEAR);
  gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeInteriors());
  gl.generateMipmap(T);anisotropy(interiors,4);
@@ -335,6 +338,7 @@ function renderer(canvas){
    }
    function meshes(pr,matrix){
      use(pr);lastMotion=null;lastVehicle=null;
+     sampler('leaves',10,leaves);
      gl.uniform1f(u.time,time);gl.uniformMatrix4fv(u.vp,false,matrix);
    }
    const visible=[],decals=[],casters=[],surroundings=[],planar=[];

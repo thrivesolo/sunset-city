@@ -219,7 +219,7 @@ function parkingNotice(g,variant){
   }
 }
 
-function dressCity(objects,place,geo){
+function dressCity(objects,place,geo,bounds){
   const props=[],r=rng(41735);
   const stand=(g,x,z,a=0,y=.153,radius=3,distance=104,w=0,d=0,h=1)=>{
     const o=place(g,x,z,a,y,radius,distance);
@@ -303,6 +303,8 @@ function dressCity(objects,place,geo){
   for(let i=0;i<6;i++)for(let s of [-1,1])
     stand(metal,25+i*6.63,-76+s*6.85,0,.134,4,186,.39,.39,4.25);
   pierDetails(stand,geo,metal,props);
+  parkDetails(stand,geo,props,bench,metal);
+  landscape(stand,geo,props,bounds);
   return props;
 }
 
