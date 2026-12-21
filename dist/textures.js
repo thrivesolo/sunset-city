@@ -159,6 +159,116 @@ function makeInteriors(){
     poly('#284b4a',x+3,y+h-3,x+3,y+h*.69,x+w*.58,y+h*.5,x+w-3,y+h*.78,x+w-3,y+h-3);
     for(let i=0;i<5;i++)box(x+w*.14,y+h*(.76+i*.036),w*.71,1,'#e4cba2');
   }
+  function disc(x,y,size,col){
+    c.fillStyle=col;c.beginPath();c.arc(x,y,size,0,TAU);c.fill();
+  }
+  function word(text,x,y,size,color,width){
+    c.textAlign='center';c.font='700 '+size+'px Arial, sans-serif';c.fillStyle=color;c.fillText(text,x,y,width);
+  }
+  function couch(x,y,w,pad){
+    box(x+7,y-9,w-14,10,'#221e20');
+    box(x+9,y-52,w-18,28,pad);
+    box(x+7,y-24,w-14,16,'#261d1c');
+    for(let i=0;i<3;i++){
+      const span=(w-20)/3;
+      box(x+10+i*span,y-49,span-2,24,pad);
+      box(x+10+i*span,y-47,span-3,18,'#ffddaa33');
+      box(x+9+i*span,y-27,span-1,13,pad);
+    }
+    for(let i of [0,1])box(x+(w-12)*i,y-38,12,31,pad);
+  }
+  function stripLight(x,y,width){
+    box(x,y,width,3,'#fff2cc');glow(x+width/2,y,width*.61,'#ffdb9d76');
+  }
+  function foyer(index,accent){
+    if(index===8){
+      // Night market record racks. Each jacket has its own sleeve art.
+      box(31,36,447,109,'#1b2127');
+      for(let row=0;row<2;row++){
+        for(let i=0;i<10;i++){
+          const x=42+i*43,y=41+row*51;
+          const hue=pick(['#028480','#d85945','#b57472','#c9954a','#355878']);
+          box(x,y,36,36,hue);disc(x+18,y+16,11,'#1d1c25');disc(x+18,y+16,4,pick([accent,'#fff2c7']));
+          box(x+7,y+30,22,2,'#ffdfae');
+        }
+        stripLight(34,82+row*51,442);
+      }
+      for(let j=0;j<4;j++){
+        const x=32+j*114;
+        box(x,152,105,56,wood);
+        for(let i=0;i<10;i++)box(x+3+i*10,145+8*r(),8,17,pick(['#b6976b','#795151','#d9af93','#372e35']));
+        box(x,162,105,5,'#ffd194');
+        word(['JAZZ','FUNK','DUB','SOUL'][j],x+51,190,11,'#ffe1ab',88);
+      }
+    }else if(index===9){
+      // Florist's display and a hanging garden.
+      box(34,37,444,154,'#213736');
+      word('P A L M   &   V I N E',256,71,20,'#f9deb7',392);
+      for(let j=0;j<6;j++)plant(43+j*81,157,.73+r()*.56);
+      box(19,155,476,42,wood);stripLight(22,157,471);
+      for(let j=0;j<10;j++){
+        const x=28+j*49;
+        plant(x,217,.69+r()*.71);
+        for(let i=0;i<9;i++)disc(x-14+28*r(),154+23*r(),2+r()*4,pick(['#f99e63','#ede9be','#fa6069']));
+      }
+      for(let i of [0,1])pendant(i?436:76,63,black);
+    }else if(index===10||index===11){
+      // Hotel reception with brass clocks and a luggage stand.
+      box(59,22,394,151,index===10?'#12615d':'#66333a');
+      for(let i=-2;i<3;i++){
+        const x=256+i*57;
+        disc(x,74,21,'#c49756');disc(x,74,19,'#f6dec0');
+        poly(black,x-1,75,x,58,x+2,74,x+14*sin(i*2),74+14*cos(i*2));
+        box(x-14,103,28,2,'#dfca96');
+      }
+      box(91,147,327,61,wood);
+      for(let i=0;i<32;i++)box(94+i*10,155,4,40,'#d49555');
+      box(84,141,339,11,'#d9d1bf');
+      for(let x of [173,339]){
+        box(x,123,37,20,black);box(x+2,125,33,15,'#315464');
+        pendant(x+16,39,'#664535');
+      }
+      plant(61,218,1.57);plant(453,219,1.42);
+    }else if(index===12||index===13||index===14){
+      box(42,30,428,139,index===12?'#325045':'#79433b');
+      if(index===12){
+        for(let i=0;i<20;i++)box(42+i*22,30,4,136,'#f0bf7f2e');
+        poster(165,47,181,79,'#3e898c');
+      }else for(let i=0;i<3;i++)poster(108+i*104,46,86,90,i%2?accent:'#bd793f');
+      couch(90,205,142,accent);couch(288,205,142,accent);
+      box(252,176,9,43,black);box(198,168,116,11,'#deb275');box(226,214,60,6,black);
+      for(let i of [60,452]){pendant(i,90,'#553635');plant(i,222,1.19)}
+    }else{
+      // A three-window exhibition gallery.
+      box(26,31,457,167,'#cab596');box(211,43,89,127,'#253840');
+      disc(255,93,32,'#fcac5b');
+      for(let j=0;j<7;j++)box(210,93+j*9,90,4,'#253840');
+      for(let x of [111,401]){
+        box(x-37,150,74,57,'#edcca1');box(x+18,151,19,55,'#8d7561');
+        disc(x,120,33,accent);disc(x+6,114,17,'#d0b694');
+        stripLight(x-39,37,78);
+      }
+      for(let x of [40,473])plant(x,225,.91);
+    }
+  }
+  function studio(index,accent){
+    // Vary the darker upper floors with desks and shelves instead of putting
+    // a bed behind every window in a tower.
+    box(26,37,463,149,index%2?'#63534a':'#414353');
+    if(index%3===1)poster(217,48,91,70,accent);
+    for(let i=0;i<2;i++){
+      const x=63+214*i;
+      box(x,139,171,11,'#d2aa78');box(x+6,148,11,53,black);box(x+150,148,11,53,black);
+      box(x+33,89,89,45,'#191e25');box(x+73,133,8,9,black);
+      box(x+36,91,83,39,index%2?'#60979e':'#38587d');
+      for(let j=0;j<6;j++)box(x+39,94+j*5,14+41*r(),2,'#efecb6a8');
+      box(x+45,126,59,46,'#2d2b32');box(x+41,165,66,8,'#393435');
+      box(x+69,171,10,33,black);box(x+46,201,54,5,black);
+      stripLight(x+14,43,116);
+    }
+    plant(index%2?62:447,226,.91);
+    if(index%3===0)for(let i=0;i<17;i++)box(0,4+i*9,512,5,'#1f28385c');
+  }
   const wood='#8a4926',black='#221e20';
   for(let i=0;i<32;i++){
     c.save();c.translate(i%4*512,floor(i/4)*256);
@@ -171,7 +281,9 @@ function makeInteriors(){
     for(let t=0;t<13;t++)box(0,198+t*t*.47,512,1,'#352c2777');
     for(let t=0;t<14;t++)poly('#432d2988',t*39,196,t*39+1,196,(t-2)*57+3,256,(t-2)*57,256);
     for(let t=0;t<34;t++)box(t*16,27,1,169,'#20181e3d');
-    if(i<16){
+    if(i>=24)studio(i,accent);
+    else if(i>=8&&i<16)foyer(i,accent);
+    else if(i<8){
       if(i%4===0){
         // An espresso bar with a menu board, cups, stools and pendant lights.
         box(38,38,428,99,'#211c21');box(48,44,404,85,'#343336');

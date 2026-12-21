@@ -47,6 +47,23 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY') {
   const faces = [0,1,2,3].map(face);
   const front = faces[0], base = shop?Math.min(3.72,h*.674):hotel?4.26:5.15;
   const inset = .49;
+  // Keep the central windows consistent with the entrance. Side windows
+  // may include a second store, a bar or an office next to the lobby.
+  function roomFor(side,index,count){
+    const key=Math.abs(seed+side*13+index*7);
+    const shopRooms={
+      'SURF CO':[2,6,3,6],SCUBA:[6,2,7,2],RECORDS:[8,8,15,3],
+      FLAMINGO:[9,3,9,15],CAFE:[0,4,1,4],COFFEE:[4,1,0,4],BAKERY:[4,0,4,7],
+      CITRUS:[9,0,4,9],JUICE:[0,9,5,4],TACOS:[5,0,1,4],PIZZA:[4,1,5,0],
+      DELI:[1,0,5,4],GELATO:[4,9,0,1],DINER:[1,4,0,5]
+    };
+    if(shop)return (shopRooms[name]||[8,15,9,3])[key%4];
+    const proximity=Math.abs(index-(count-1)*.5);
+    if(!side&&proximity<=1)return proximity===0?10+seed%2:12+key%3;
+    if(side===2)return [3,12,13,7,15,14][key%6];
+    const displays=hotel?[0,8,9,13,3,14,1,12,2,7,10,5]:[12,15,8,12,9,4,13,15,3];
+    return displays[key%displays.length];
+  }
   // Recessed storefronts and shadowed foundation.
   course(base/2,base,-inset,'#1d394b');
   course(.19,.38,-.39,ink);
@@ -61,7 +78,7 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY') {
       // Store an integer room key in the unused margin between texture
       // coordinates. All six vertices of a pane agree, including the edges.
       if(!door){
-        const room=2*(j+i*11);
+        const room=2*(64+roomFor(i,j,n)+(j%2)*16+(i%2)*32);
         for(let k=g.n-54;k<g.n;k+=9)g.raw[k+7]+=room;
       }
       panel(x,base-.84,-.456,b,.18,random()<.2?'*#ffe7b9':ink);
@@ -76,10 +93,18 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY') {
       } else {
         for (const side of [-1,1]) {
           panel(side*.58,1.26,-.425,1.11,2.49,'#bfd9d8');
-          panel(side*.58,1.26,-.407,1.0,2.37,'+#17394b');
-          panel(side*.15,1.17,-.38,.046,.5,'#ffd495');
+          panel(side*.58,1.26,-.407,1.0,2.37,'}#14344b');
+          const group=2*(64+roomFor(i,j,n));
+          // Both sides of the door look into the same interior.
+          for(let k=g.n-54;k<g.n;k+=9)
+            g.raw[k+7]=group+.5+(side<0?-.246:.004)+g.raw[k+7]*.242;
+          slab(side*.15,1.17,-.308,.036,.59,.037,',#ffd495');
+          for(let h of [.921,1.415])slab(side*.15,h,-.35,.039,.039,.116,',#d39d52');
+          panel(side*.58,1.48,-.391,.998,.029,'#f8e8c3');
         }
         slab(0,.074,-.12,2.78,.145,.84,trim);
+        slab(0,2.548,-.317,2.562,.105,.297,',#bba171');
+        for(let s of [-1,1])slab(s*1.185,1.29,-.358,.098,2.481,.246,',#94785b');
       }
     }
     for (let j=1;j<n;j++) {

@@ -473,22 +473,37 @@ vec3 glazing(vec3 baseColor,vec3 dir,vec3 n,float dist,bool shop){
   float lamps=shop?.83:step(.614,variety);
   float living=mix(lamps*levels,shop?.196:.029,day);
   float key=floor(tex.x*.5+.21);
-  float slot=shop?floor(hash(floor(pose.xy)+vec2(key,1.17*key))*15.999):16.+floor(variety*15.99);
+  float slot=shop?(key>=64.?mod(key,16.):floor(hash(floor(pose.xy)+vec2(key,1.17*key))*15.999)):
+    (world.y>25.?24.+floor(variety*7.99):16.+floor(variety*7.99));
   vec2 roomUV=shop?tex-vec2(key*2.,0.):b;
-  roomUV+=side*.098/(.6+abs(dot(dir,n)));
+  if(shop&&mod(floor(key/16.),2.)>.5)roomUV.x=1.-roomUV.x;
+  roomUV+=side*(shop?.143:.081)/(.6+abs(dot(dir,n)));
   roomUV=clamp(roomUV,vec2(.011),vec2(.989));
   vec2 address=(vec2(mod(slot,4.),floor(slot/4.))+vec2(roomUV.x,1.-roomUV.y))/vec2(4.,8.);
-  vec3 detail=textureLod(interiors,address,clamp(log2(max(1.,dist*.158)),0.,5.)).rgb;
+  vec3 detail=textureLod(interiors,address,clamp(log2(max(1.,dist*(shop?.093:.147))),0.,5.)).rgb;
   float visibility=1.-smoothstep(36.,100.,dist);
   vec3 room=detail*mix(vec3(.94,1.,1.18),interior,.18)*mix(shop?1.37:lamps*1.34+.083,shop?.553:.23,day);
-  if(!shop)room*=.86;
-  if(shop)metal=.098;
+  if(!shop){
+    room*=.71+.27*hash(cell.yx+vec2(.1,.7));
+    room*=1.-.36*blind;
+  }else{
+    // Fade towards the jamb and vary illumination across each premises.
+    float border=min(roomUV.y,1.-roomUV.y);
+    float strip=smoothstep(.01,.134,border);
+    room*=mix(.59,.92,strip)*(.921+.125*hash(pose.xy+key));
+    metal=.097;
+  }
   vec3 col=baseColor*(.13+.28*day)*(.64+.32*variety);
   float fresnel=pow(1.-sat(dot(-dir,n)),3.);
   float street=1.-smoothstep(3.,23.,world.y);
-  vec3 nearby=textureLod(probe,ref,1.67).rgb/.69;
+  vec3 wallProject=normalize(ref+clamp((world-probePos)*.016,-.285,.285));
+  vec3 nearby=textureLod(probe,wallProject,shop?.77:1.43).rgb/.69;
   vec3 reflection=mix(sky,nearby,street*(1.-smoothstep(32.,90.,dist))*.68);
-  col+=reflection*(.121+.294*fresnel+.103*day);
+  col+=reflection*((shop?.081:.137)+.347*fresnel+.159*day);
+  if(shop){
+    float sweep=abs(fract(a*.14+world.y*.097)-.313);
+    col+=vec3(.052,.061,.079)*day*(1.-smoothstep(.083,.203,sweep))*fresnel;
+  }
   col+=mix(interior*living,room,visibility)*(1.-fresnel*.39);
   col*=1.-.51*metal*(1.-smoothstep(60.,145.,dist));
   return col;
