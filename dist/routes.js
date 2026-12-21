@@ -72,8 +72,112 @@ function makeRoadNetwork(){
   return {nodes,edges,project,path,at};
 }
 
-function createNavigation(network,world){
-  const sea=waterGraph();
+// A short walking leg joins the street to the actual entrance. Use the
+// collision grid for permanent obstacles and include the parked car a player
+// just stepped out of. Vehicle navigation still uses the road graph.
+function walkingPaths(physics,world,roster){
+  const step=1.5;
+  const neighbors=[];
+  for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)if(x||z)neighbors.push([x,z,step*hypot(x,z)]);
+  function local(a,b,parked=false){
+    const cars=[];
+    if(parked)for(const c of roster){
+      if(c.route||abs(c.x-a.x)>96||abs(c.z-a.z)>96)continue;
+      cars.push({x:c.x,z:c.z,sn:sin(c.yaw),cs:cos(c.yaw)});
+    }
+    function free(x,z){
+      if(!physics.clear(x,z,.438,.09))return false;
+      for(const r of world.ramps)if(abs(x-r.x)<3.88&&abs(z-r.z)<5.41)return false;
+      for(const c of cars){
+        const dx=x-c.x,dz=z-c.z;
+        if(abs(dx*c.cs+dz*c.sn)<1.37&&abs(dx*c.sn-dz*c.cs)<2.69)return false;
+      }
+      return true;
+    }
+    function visible(from,to){
+      const steps=Math.ceil(range2D(from,to)/.37);
+      for(let i=1;i<=steps;i++)if(!free(mix(from.x,to.x,i/steps),mix(from.z,to.z,i/steps)))return false;
+      return true;
+    }
+    const start={x:a.x,z:a.z},finish={x:b.x,z:b.z};
+    if(visible(start,finish))return [start,finish];
+    if(!free(b.x,b.z)||range2D(a,b)>121)return null;
+    // A bounded, slightly goal-biased A* search around planters, parked
+    // vehicles and buildings. Pull the resulting path into straight sections.
+    const first={...start,i:0,j:0,cost:0,score:0};
+    const open=[first],seen=new Map([[0,first]]);
+    for(let attempt=0;open.length&&attempt<1400;attempt++){
+      let index=0;
+      for(let i=1;i<open.length;i++)if(open[i].score<open[index].score)index=i;
+      const u=open[index],last=open.pop();
+      if(index<open.length)open[index]=last;
+      if(u.closed)continue;
+      u.closed=true;
+      if(range2D(u,b)<3.5&&visible(u,b)){
+        const points=[finish];
+        for(let q=u;q;q=q.parent)points.push(q);
+        const result=[start];
+        for(let k=points.length-1;k>0;){
+          let i=0;
+          while(i<k-1&&!visible(points[k],points[i]))i++;
+          result.push({x:points[i].x,z:points[i].z});k=i;
+        }
+        return result;
+      }
+      for(const [dx,dz,length] of neighbors){
+        const i=u.i+dx,j=u.j+dz,key=i*4096+j,cost=u.cost+length;
+        const old=seen.get(key);
+        if(old&&(old.closed||old.cost<=cost+.001))continue;
+        const v={x:start.x+i*step,z:start.z+j*step,i,j,cost,parent:u};
+        if(!visible(u,v))continue;
+        if(old)old.closed=true;
+        v.score=cost+range2D(v,b)*1.113;
+        open.push(v);seen.set(key,v);
+      }
+    }
+    return null;
+  }
+  // Reuse a solution until the person has moved about one step.
+  let previous;
+  function route(player,target,roads){
+    if(previous&&previous.goal===target&&range2D(previous,player)<.72)return previous.path;
+    let path=range2D(player,target)<116?local(player,target,true):null;
+    if(!path){
+      const first=roads[0],last=roads.at(-1);
+      const begin=local(player,first,true)||[player,first];
+      const end=local(last,target,true)||[last,target];
+      path=[...begin,...roads.slice(1),...end.slice(1)];
+    }
+    previous={x:player.x,z:player.z,path,goal:target};
+    return path;
+  }
+  return {route,local};
+}
+function pathLength(line){
+  let d=0;
+  for(let i=1;i<line.length;i++)d+=range2D(line[i-1],line[i]);
+  return d;
+}
+
+
+function createNavigation(network,world,physics=createCollisionWorld(world),roster=[]){
+  const sea=waterGraph(),foot=walkingPaths(physics,world,roster),entrances=new Map();
+  function entrance(site){
+    if(entrances.has(site))return entrances.get(site);
+    const q=network.project(site),gap=range2D(q,site);
+    if(gap<11)return null;
+    // A pier visit ends at the boarding point. Both garden markers sit
+    // over fountains, so stop just short of the water on the paved walk.
+    const curb={x:mix(q.x,site.x,5.8/gap),z:mix(q.z,site.z,5.8/gap)};
+    const end={x:site===poi[1]?62:site.x,z:site.z};
+    for(let i=0;i<gap&&!physics.clear(end.x,end.z,.85,.1);i++){
+      end.x+=(q.x-site.x)/gap;end.z+=(q.z-site.z)/gap;
+    }
+    const leg=foot.local(curb,end);
+    if(!leg)return null;
+    const dest={...end,name:site.name,marine:false,driveEnd:curb,leg,walk:pathLength(leg)};
+    entrances.set(site,dest);return dest;
+  }
   // The marker may be in a plaza or on the beach. Pick a legal stopping
   // point on the facing street when the pin falls inside a building.
   function destination(x,z,site,player){
@@ -86,10 +190,17 @@ function createNavigation(network,world){
       const label=site?site.name+' shore':nearLand?'Shoreline':zone(closest.x,closest.z);
       return {...closest,name:label,marine:true};
     }
+    // Leave stunt areas drivable right up to the marker. The remaining
+    // off-street landmarks include a short, marked walk from the curb.
+    const plaza=site===poi[5]||site===poi[6];
+    if(site&&!plaza){
+      const door=entrance(site);
+      if(door)return door;
+    }
     const q=network.project(target);
     const blocked=world.bounds.some(b=>abs(target.x-b.x)<b.w+1.25&&abs(target.z-b.z)<b.d+1.25);
     const offRoad=range2D(target,q)>11;
-    if(!land(target.x,target.z,1)||blocked||(player.kind&&offRoad&&site)){
+    if(!land(target.x,target.z,1)||blocked||(player.kind&&offRoad&&site&&!plaza)){
       const d=range2D(q,target)||1;
       const curb=site?5.8:0;
       target={x:q.x+(target.x-q.x)*curb/d,z:q.z+(target.z-q.z)*curb/d};
@@ -99,16 +210,31 @@ function createNavigation(network,world){
   function describe(player,target,customPath=null){
     if(!target)return null;
     const direct=target.marine||player.kind==='boat'||player.swim;
-    const path=customPath?customPath.slice():direct?sea.path(player,target):network.path(player,target);
+    const stop=!direct&&!customPath&&player.kind&&target.driveEnd?target.driveEnd:target;
+    const path=customPath?customPath.slice():direct?sea.path(player,target):network.path(player,stop);
     if(!path)return null;
+    if(!direct&&!customPath&&!player.kind){
+      const line=foot.route(player,target,path),meters=pathLength(line);
+      return {path:line,turn:'walk',distance:meters,meters,street:target.name};
+    }
+    if(stop!==target&&range2D(player,stop)<12){
+      const leg=foot.local(player,target)||target.leg,meters=pathLength(leg);
+      return {path:[],leg,turn:'park',distance:meters,meters,walk:meters,street:target.name};
+    }
+    if(!direct&&!customPath&&stop===target&&range2D(player,target)<65&&range2D(path.at(-1),target)>9.25){
+      // Inside an open plaza, point at the goal instead of turning the
+      // driver back towards the street they just left.
+      const meters=range2D(player,target);
+      return {path:[{x:player.x,z:player.z},target],turn:'finish',distance:meters,meters,street:target.name};
+    }
     if(!direct&&!customPath){
       // Only show the off-road connector when actually off the roadway.
       if(range2D(path[0],player)>9.25)path.unshift({x:player.x,z:player.z});
-      const d=range2D(path.at(-1),target);
-      if(d>9.25||path.length===1)path.push(target);
+      const d=range2D(path.at(-1),stop);
+      if(d>9.25||path.length===1||stop!==target)path.push(stop);
     }
-    let meters=0;
-    for(let j=1;j<path.length;j++)meters+=range2D(path[j-1],path[j]);
+    const meters=pathLength(path);
+    const walk=stop===target?0:target.walk;
     let turn='finish',distance=meters,streetName=target.name;
     if(path.length>1){
       const [a,b,c]=path;
@@ -116,7 +242,7 @@ function createNavigation(network,world){
       const carBehind=abs(nearAngle(player.yaw,bearing))>2.28;
       if(carBehind&&range2D(a,b)>8&&!direct){
         turn='uturn';distance=0;streetName='Turn around';
-      }else if(c&&!direct){
+      }else if(c&&!direct&&!(walk&&c===stop)){
         const delta=nearAngle(bearing,headingTo(b,c));
         turn=delta>0?'right':'left';
         distance=range2D(a,b);streetName=roadName(b,c);
@@ -126,7 +252,8 @@ function createNavigation(network,world){
         if(c)streetName='Follow the coast';
       }
     }
-    return {path,turn,distance,meters:max(meters,range2D(player,target)),street:streetName};
+    return {path,turn,distance,meters:max(meters,range2D(player,stop))+walk,street:streetName,
+      walk,leg:walk?target.leg:null};
   }
   return {destination,describe,sea};
 }

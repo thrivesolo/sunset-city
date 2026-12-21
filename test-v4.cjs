@@ -31,7 +31,8 @@ function world(){
   assert.deepEqual([sim.network.nodes.length,sim.network.edges.length],[66,111]);
   for(const dest of api.poi){
     assert(sim.navigate(dest.x,dest.z,dest));
-    assert(s.route.meters>0&&s.route.path.length>=2,dest.name);
+    assert(s.route.meters>0&&(s.route.path.length>=2||s.route.leg?.length>=2),dest.name);
+    if(s.route.leg)assert(s.route.meters>=range2D(p,s.waypoint)-1,dest.name);
   }
   const sea=sim.navigation.sea,start={x:59,z:58},north={x:59,z:-138};
   const path=sea.path(start,north);
@@ -56,6 +57,29 @@ function world(){
   }
   assert.deepEqual(before,[p.x,p.z,p.yaw],'Interpolation must leave physics alone');
   console.log('World, GPS, boat clearances, vehicle changes and interpolation passed');
+}
+function walks(){
+  const {sim,s,run}=spawn();
+  const launch=api.poi[0];
+  sim.navigate(launch.x,launch.z,launch);
+  assert.equal(s.route.turn,'park');
+  assert(s.route.meters>42&&s.route.meters<50);
+  sim.action('KeyF');run(.42);
+  assert.equal(s.route.turn,'walk');
+  const leg=s.route.path;
+  assert(leg.length>2,'Guide the driver around their own car');
+  for(let i=1;i<leg.length;i++){
+    const a=leg[i-1],b=leg[i];
+    for(let j=0;j<=100;j++){
+      const x=a.x+(b.x-a.x)*j/100,z=a.z+(b.z-a.z)*j/100;
+      assert(sim.physics.clear(x,z,.35,.09),'A walking path crosses an obstacle');
+      assert(Math.abs(x-5.9)>=1.275||Math.abs(z-61.64)>=2.589,'Path crosses parked car');
+    }
+  }
+  close(leg.at(-1).x,launch.x);close(leg.at(-1).z,launch.z);
+  Object.assign(s.ped,{x:47,z:58});run(.28);
+  assert.equal(s.waypoint,null,'Clear only when the player has reached the beach');
+  console.log('Drive-to-walk handoff, beach path and arrival passed');
 }
 function rides(){
   const {sim,s,run}=spawn();
@@ -232,5 +256,5 @@ function controls(){
   }
   console.log('Controller mapping, profile validation, weather and cameras passed');
 }
-world();controls();rides();stunts();wheel();timing();driveCourses();
+world();controls();walks();rides();stunts();wheel();timing();driveCourses();
 traffic(process.argv.includes('--long')?600:60);

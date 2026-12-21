@@ -205,8 +205,9 @@ function createDashboard(sim,atlas,options){
       const slowDown=ticket&&turn==='finish'&&p.speed>3&&route.distance<p.speed*p.speed/36.4+p.speed*.39+1;
       const braking=corner||slowDown;
       guide.classList.toggle('braking',braking);
-      uiIcon(guide,turn==='finish'?r?'flag':'pin':turn);
-      uiText($('turnDistance'),braking?'Brake · '+distance(route.distance):turn==='uturn'?'U-turn':distance(route.distance));
+      const park=turn==='park';
+      uiIcon(guide,turn==='finish'?r?'flag':'pin':park?'walk':turn);
+      uiText($('turnDistance'),park?(abs(p.speed)>4?'Park here':touch?'Exit to walk':pad?'Y · Exit':'F · Exit'):braking?'Brake · '+distance(route.distance):turn==='uturn'?'U-turn':distance(route.distance));
       uiText($('turnName'),turn==='uturn'?(r?'Follow the course':'When safe'):route.street);
       uiText($('distance'),distance(route.meters));
     }

@@ -165,6 +165,12 @@ function createAtlas(city,sim,onPin){
       line(path,small?6:7,'#0a1726e0');line(path,small?3.34:4.46,color);
       if(full&&k>1)for(const joint of path.slice(1,-1))mark(joint,()=>fillCircle(2.45,'#fff4c9'));
     }
+    if(!course&&!run&&s.route?.leg){
+      c.save();
+      c.setLineDash([2.23/k,4.7/k]);
+      line(s.route.leg,5.2,'#0a1726de');line(s.route.leg,2.93,'#ffce7a');
+      c.restore();
+    }
     if(!run&&!course)for(let item of poi){
       if(s.waypoint?.name===item.name||small&&range2D(item,p)*k<20)continue;
       mark(item,()=>{
@@ -173,7 +179,8 @@ function createAtlas(city,sim,onPin){
         c.save();c.scale(r/14.82,r/14.82);
         c.strokeStyle='#152532';c.lineWidth=2.16;c.stroke(marks[item.symbol]);c.restore();
         if(full&&k>.46){
-          const right=false,edge=item.x< -670||item.x>0;
+          const edge=item.x< -670||item.x>0;
+          const right=edge&&cx+(item.x-origin.x)*k+r+item.name.length*7.6+10>W;
           label(item.name,right?-r-5:edge?r+5:0,right||edge?0:r+10,clamp(k*17,11,13),right?'right':edge?'left':'center');
         }
       });

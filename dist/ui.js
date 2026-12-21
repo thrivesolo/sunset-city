@@ -257,7 +257,10 @@ function start(){
     if(w||r){
       const b=document.createElement('b');
       b.textContent=r?r.course.name:w.name;
-      $('mapHint').append(b,distance(s.route?.meters||0)+(s.trip?'  ·  Bay Rides  /  Route locked':r?' remaining  ·  Route locked':'  ·  Follow the amber line'));
+      const route=s.route,walk=route?.walk;
+      const note=s.trip?'Bay Rides  /  Route locked':r?'Remaining  /  Route locked':
+        route?.turn==='park'?'Park here and walk':walk?'Walk the last '+distance(walk):'Follow the amber line';
+      $('mapHint').append(b,distance(route?.meters||0)+'  ·  '+note);
     }else set('mapHint','Choose a place or tap a street. Drag to pan and scroll or pinch to zoom.');
     Array.from($('places').children).forEach((el,i)=>{
       const item=poi[i];el.disabled=!!r||!!s.trip;

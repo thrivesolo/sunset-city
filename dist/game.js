@@ -15,8 +15,9 @@ const inBay=(x,z)=>x>-960&&x<310&&abs(z)<590;
 function game(city,sound,notify,profile=driverHistory()){
   const stunts=stuntMeter(profile,sound);
   const random=rng(987),{objects}=city,roster=[],crowd=[],pursuit=[],cache=new Map();
-  const network=makeRoadNetwork(),navigation=createNavigation(network,city);
-  const physics=createCollisionWorld(city),traffic=trafficSystem(network,roster,crowd,random);
+  const network=makeRoadNetwork(),physics=createCollisionWorld(city);
+  const navigation=createNavigation(network,city,physics,roster);
+  const traffic=trafficSystem(network,roster,crowd,random);
   const fx=roadEffects(),wake=wakeTrail(),wheel=wheelRide(objects);
   const boats=city.boats.map(o=>({
     kind:'boat',x:o.x,z:o.z,y:o.y,yaw:PI-o.a,speed:0,steer:0,drift:0,body:o,home:[o.x,o.z,PI-o.a]
