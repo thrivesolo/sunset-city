@@ -383,17 +383,33 @@ function start(){
   $('raceBtn').onclick=$('retry').onclick=launch;
   $('abandon').onclick=$('leave').onclick=$('freeRoam').onclick=()=>{sim.endRun();show()};
 
+  // Every car and nine base colours are available immediately. The final
+  // three finishes can always be previewed in the actual street lighting.
+  function paintGoal(index){
+    const k=paintFinish(paints[index]),d=s.profile;
+    if(k===1&&!d.fares)return 'Complete a trip';
+    if(k===2&&!d.bestChain)return 'Bank a stunt';
+    if(k===3&&!records.size)return 'Finish a trial';
+    return '';
+  }
   function choosePaint(index){
     sim.repaint(paints[index]);dirty=true;
-    set('paintName','Paint   /   '+paintNames[index]);
+    const goal=paintGoal(index);
+    set('paintName',goal?paintNames[index]+'  /  '+goal:'Paint   /   '+paintNames[index]);
+    $('saveCar').disabled=!!goal;
+    set('saveCar',goal?'Preview only':'Apply');
     Array.from($('swatches').children).forEach((el,i)=>{
+      el.classList.toggle('locked',!!paintGoal(i));
+      el.title=paintNames[i]+(paintGoal(i)?' · '+paintGoal(i):'');
       el.classList.toggle('selected',i===index);el.setAttribute('aria-pressed',String(i===index));
     });
     $('revert').disabled=paints[index]===originalCar.color&&s.vehicle.kind===originalCar.kind;
   }
   paints.forEach((paint,j)=>{
     const button=document.createElement('button');button.setAttribute('aria-label',paintNames[j]);
-    button.title=paintNames[j];button.style.setProperty('--paint',paint);
+    const flip=[null,'#233cba','#fdd43c','#c32f8c'][paintFinish(paint)];
+    button.title=paintNames[j];
+    button.style.setProperty('--paint',flip?'linear-gradient(115deg,'+paint+' 26%,'+flip+' 110%)':paint);
     button.onclick=()=>choosePaint(j);$('swatches').append(button);
   });
   function garage(){

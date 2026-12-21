@@ -1,8 +1,11 @@
 'use strict';
 const garageModels=['sport','classic','sedan','suv'];
 const carTitles={classic:'Cielo 72',sport:'Vela GT',boat:'Marlin 42',sedan:'Aero S',taxi:'City Cab',suv:'Ridge LX',police:'Patrol'};
-const paints=['#e72a15','#f3ecdb','#078c88','#953042','#2356ad','#e4a720','#151b25','#93acbf','#6c3ea4'];
-const paintNames=['Vermilion','Porcelain','Laguna','Merlot','Cobalt','Saffron','Obsidian','Titanium','Iris'];
+const standardPaints=['#e72a15','#f3ecdb','#078c88','#953042','#2356ad','#e4a720','#151b25','#93acbf','#6c3ea4'];
+const pearlPaints=['#098a79','#ab2c42','#3648aa'];
+const paints=standardPaints.concat(pearlPaints);
+const paintFinish=paint=>pearlPaints.indexOf(paint)+1;
+const paintNames=['Vermilion','Porcelain','Laguna','Merlot','Cobalt','Saffron','Obsidian','Titanium','Iris','Sea Glass','Fire Opal','Northern Lights'];
 const HOME={x:5.9,z:61.64,yaw:0};
 const weatherNames=['After rain','Clear','Showers'];
 const timeNames=['Morning','Midday','Golden hour','Blue hour','Night'];
@@ -118,7 +121,7 @@ function game(city,sound,notify,profile=driverHistory()){
   park('classic',paints[1],-6.79,-54.28,PI);
   park('suv',paints[6],-6.8,-25,PI);park('taxi','#ffd136',-6.7,74,PI);
   for(let x of roadsX)for(let z=-244;z<=270;z+=96)if(x!==0||abs(z)>105){
-    park(['sedan','suv','sport','taxi'][floor(random()*4)],paints[floor(random()*paints.length)],x===0?-6.91:x+6.91,z,x===0?PI:0);
+    park(['sedan','suv','sport','taxi'][floor(random()*4)],standardPaints[floor(random()*standardPaints.length)],x===0?-6.91:x+6.91,z,x===0?PI:0);
   }
   // Car placement is seeded so that cold starts and tests agree.
   for(let i=0;i<79;i++){
@@ -687,7 +690,7 @@ function game(city,sound,notify,profile=driverHistory()){
      });
      const [x,y,z]=state.camera.pos;
      const shell=baseObject(shape,x,z,-p.yaw,y,3,12);
-     shell.cabin=shell.self=true;
+     shell.cabin=shell.self=true;shell.finish=paintFinish(paint);
      shell.motion=new Float32Array([state.rain&&!state.reduceMotion?1:0,(p.steer||0)*1.15,0,0]);
      out.push(shell);
    }
@@ -721,14 +724,21 @@ function game(city,sound,notify,profile=driverHistory()){
      c.body.vehicle[0]=c.braking?1:0;
      c.body.vehicle[1]=+(!!c.route||c===p||!!c.bar);
      c.body.vehicle[2]=0;
+     c.body.finish=paintFinish(c.color);
+     const turn=c.route?c.route.inlet.l-c.route.along<31?c.route.turn:0:
+       item===active&&state.route&&state.route.distance<32?
+         (state.route.turn==='left'?-1:state.route.turn==='right'?1:0):0;
+     c.body.blink=turn&&renderTime(k)% .806<.411?turn:0;
+     c.body.reverse=c.speed<-.16;
      const passengerDoor=state.trip?.open&&item===active;
      if((changeSeat?.car===item||passengerDoor)&&!hidden){
        const side=passengerDoor?1:changeSeat.side;
        const open=passengerDoor?state.trip.open:sin(PI*changeSeat.t),x=side*chassis[c.kind].width,z=c.kind==='classic'?-.719:-.827;
        c.body.vehicle[2]=open;c.body.vehicle[3]=side;
        const door=getG('door'+c.kind+c.color+side,g=>doorGeometry(g,c.kind,c.color,side));
-       out.push(baseObject(door,c.x+x*cos(c.yaw)-z*sin(c.yaw),c.z+x*sin(c.yaw)+z*cos(c.yaw),
-         -c.yaw+side*open*1.041,c.y,2.12,64));
+       const frame=baseObject(door,c.x+x*cos(c.yaw)-z*sin(c.yaw),c.z+x*sin(c.yaw)+z*cos(c.yaw),
+         -c.yaw+side*open*1.041,c.y,2.12,64);
+       frame.finish=c.body.finish;out.push(frame);
      }
      c.body.motion.set([c.spin||0,(c.steer||0)*.43,c.pitch||0,c.roll||0]);
      if(c.kind==='classic'&&(item!==active||!hidden)){

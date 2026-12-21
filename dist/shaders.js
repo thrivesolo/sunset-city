@@ -268,6 +268,7 @@ uniform vec3 probePos;
 uniform vec4 pointLight[6]; // closest traffic headlights and flashing light bars
 uniform vec3 pointColor[6];
 uniform float decalFade;
+uniform vec3 trim; // colour-shift finish, reverse and turn signal
 
 float sunVisibility(vec3 n,float dist){
   vec3 a=(sm*vec4(world+n*.047,1.)).xyz*.5+.5;
@@ -583,6 +584,12 @@ void main(){
     float phase=-mode-9.;
     float on=1.-step(.5,abs(phase-signalPhase));
     rgb=albedo*(.108+on*1.37);emission=on;
+  }else if(mode==-24.||mode==-25.){
+    vec2 d=world.xz-pose.xy;
+    float x=dot(d,vec2(pose.z,-pose.w));
+    float on=mode==-24.?trim.y:step(.18,trim.z*x);
+    rgb=albedo*((.116+.265*day)+on*1.623);
+    emission=on;
   }else if(mode==-7.||mode==-8.){
     float on=mode==-7.?(.76+night*.29+vehicle.x*1.17):(.61+night*.81)*vehicle.y;
     rgb=albedo*(on+.13*day);
@@ -603,6 +610,16 @@ void main(){
     environment=mix(environment,skyTint(ref)*(.44+.38*sat(ref.y+.1)),smoothstep(18.,115.,length(local)));
     float glint=pow(facing,434.)+.21*pow(facing,40.);
     float specular=1.18*glint*shadow*day*(1.-rain);
+    // Multi-layer interference pigments travel toward a second hue at
+    // grazing angles. Keep the darker tint on the lower body panels.
+    if(enamel&&trim.x>.5){
+      float u=smoothstep(.07,.873,1.-sat(-dot(n,dir))+.124*dot(n,light));
+      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):vec3(.708,.087,.469);
+      float v=clamp(max(albedo.r,max(albedo.g,albedo.b))*1.628,.13,1.);
+      albedo=mix(albedo*1.13,side*v,u);
+      float flake=texture(surface,world.xz*1.82+world.y*vec2(.97,1.17)).b;
+      specular+=max(0.,flake-.613)*4.16*day*shadow*pow(sat(dot(n,light)),4.);
+    }
     vec3 pearl=pow(max(albedo,vec3(.001)),vec3(.76));
     if(enamel){
       rgb=albedo*lit*(.66+.34*height);

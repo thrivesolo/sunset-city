@@ -177,7 +177,7 @@ function renderer(canvas){
    gpu.set(g,m);return m;
  }
  const still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
- let lastMotion,lastVehicle,clock=0;
+ let lastMotion,lastVehicle,lastTrim,clock=0;
  function draw(o){
    const m=upload(o.g);
    gl.uniform4f(u.pose,o.x,o.z,cos(o.a),sin(o.a));
@@ -185,6 +185,11 @@ function renderer(canvas){
    let motion=o.motion||still;
    if(motion!==lastMotion){gl.uniform4fv(u.motion,motion);lastMotion=motion}
    if(u.vehicle!==null){
+     if(u.trim!==null){
+       const finish=o.finish||0,reverse=o.reverse?1:0,blink=o.blink||0;
+       const style=finish*8+reverse*3+blink;
+       if(style!==lastTrim){gl.uniform3f(u.trim,finish,reverse,blink);lastTrim=style}
+     }
      let v=o.vehicle||lampsOn;
      if(v!==lastVehicle){gl.uniform4fv(u.vehicle,v);lastVehicle=v}
      if(o.signal!==undefined)gl.uniform1f(u.signalPhase,signalState(o.signal,clock));
@@ -256,6 +261,15 @@ function renderer(canvas){
        const a=rear?.068+brake*.66+night*.48:night*.99*(o.vehicle?.[1]??1);
        dot(o.x+x*cs+z*sn,o.y+h,o.z+z*cs-x*sn,rear?1.65:2.45,
          rear?1:.706,rear?.031:.862,rear?.011:1,a);
+     }
+     if(o.reverse){
+       if(rear)for(let k of [-1,1])dot(o.x+k*.5*cs+z*sn,o.y+.654,o.z+z*cs-k*.5*sn,1.379,.86,.925,1,.47+.33*night);
+       sources.push([o.x+sn*4.058,o.y+.556,o.z+cs*4.058,5.73,.49,.54,.623]);
+     }
+     if(o.blink){
+       const x=o.blink*(classic?.756:.83);
+       dot(o.x+x*cs+z*sn,o.y+(classic?.665:suv?.974:gt&&!rear?.506:.814),
+         o.z+z*cs-x*sn,1.92,1,.355,.033,.86);
      }
      if(car?.kind==='police'){
        const blink=floor(clock*8)%2;
@@ -339,7 +353,7 @@ function renderer(canvas){
      use(sky);common(camera,b,field);quad();gl.enable(gl.DEPTH_TEST);
    }
    function meshes(pr,matrix){
-     use(pr);lastMotion=null;lastVehicle=null;
+     use(pr);lastMotion=null;lastVehicle=null;lastTrim=null;
      sampler('leaves',10,leaves);
      gl.uniform1f(u.time,time);gl.uniformMatrix4fv(u.vp,false,matrix);
    }
