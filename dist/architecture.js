@@ -7,7 +7,7 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
   const hotel = style === 'hotel', shop = style === 'shop';
   const variant = Math.floor(random() * 4);
   // Stucco, trim, dark enamel, neon, curtain glass, sunlit reflections.
-  const [wall,trim,ink,neon,glassTint,sky] = pick(hotel || shop ? [
+  let [wall,trim,ink,neon,glassTint] = pick(hotel || shop ? [
     ['#ffab90','#fff2d9','#833c4e','!#ffec97','+#167d91','#71d3d7'],
     ['#91e4d0','#fff5dd','#106875','!#ff6b86','+#2a6682','#77c9d3'],
     ['#fbe7bb','#fff9ec','#bc4568','!#ff649d','+#19758b','#73c6cf'],
@@ -23,6 +23,10 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
     ['#dbb4ad','#fff2dc','#504069','!#ffc092','+#575579','#987a94'],
     ['#9cbbdf','#eff4ff','#344674','!#ffc8fa','+#3f678e','#6f91bf']
   ]);
+  if(hotel){
+    const palette=hotelSchemes[name]||hotelSchemes.SAVOY;
+    wall='s'+palette[1];trim=palette[2];ink=palette[3];neon='!'+palette[4];glassTint='+'+palette[6];
+  }
   const glass = '$'+glassTint.slice(1);
   g.front={w,d,h,name,style,tint:colorInfo(neon).slice(0,3)};
   const box = (...a) => g.box(...a);
@@ -174,162 +178,6 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
     if(variant===0) rooftop(h+.1);
     return;
   }
-  if(hotel) {
-    const floors = Math.max(2,Math.round((h-base)/3.28));
-    const rise = (h-base)/floors;
-    const cut = variant===0 ? 1.8 : variant===2 ? 2.45 : 0;
-    // Chamfered corners for streamline moderne facades.
-    function deck(y,t,e,color) {
-      if (!cut) return course(y,t,e,color);
-      const X=w/2+e,Z=d/2+e,k=cut;
-      const ring=[[X-k,Z],[-X+k,Z],[-X,Z-k],[-X,-Z+k],[-X+k,-Z],[X-k,-Z],[X,-Z+k],[X,Z-k]];
-      const vertex=(i,s)=>[ring[i][0],y+s*t/2,ring[i][1]];
-      for(let i=0;i<8;i++){
-        const j=(i+1)%8;
-        g.quad(vertex(i,1),vertex(j,1),vertex(j,-1),vertex(i,-1),color);
-        g.tri([0,y+t/2,0],vertex(j,1),vertex(i,1),color);
-        g.tri([0,y-t/2,0],vertex(i,-1),vertex(j,-1),color);
-      }
-    }
-    deck((base+h)/2,h-base,0,wall);
-    deck(h,.36,.37,trim);
-    deck(h-.42,.13,.13,ink);
-    deck(base+.16,.25,.25,trim);
-    const ribbon = variant===0 || variant===1;
-    for (let f=0;f<floors;f++) {
-      const y = base+(f+.51)*rise;
-      if (f>0 && (variant===0 || variant===3 || f%2===0))
-        deck(base+f*rise,.15,.31,trim);
-      faces.forEach(({L,panel},i) => {
-        const len = L-2*cut-1.30;
-        const n = Math.max(3,Math.floor(len/(ribbon?4.3:4.7)));
-        const a = len/n;
-        const H = rise*(ribbon ? .54 : .61);
-        if(ribbon) {
-          panel(0,y,.019,len,H,glass);
-          panel(0,y+.27*H,.034,len,.35*H,sky);
-          for(let j=1;j<n;j++) panel(len*(j/n-.5),y,.047,.24,H+.06,trim);
-        } else {
-          for(let j=0;j<n;j++) {
-            const x=(j-(n-1)/2)*a;
-            panel(x,y,.021,a-.75,H,random()<.13?'#fce0af':glass);
-            if(i===0 || f%2===0) panel(x,y+.26*H,.042,a-.75,.25*H,sky);
-          }
-        }
-      });
-      if(cut && ribbon) {
-        for(const side of [-1,1]) for(const end of [-1,1]) {
-          const x=side*(w/2+.024),z=end*(d/2+.024),b=y-rise*.27,t=y+rise*.27;
-          g.quad([x,b,z-end*cut],[x,t,z-end*cut],[x-side*cut,t,z],[x-side*cut,b,z],glass);
-        }
-      }
-    }
-    const shift = variant===1?-.23*w : variant===2 ? .18*w : 0;
-    const blade = variant===3 ? 2 : Math.min(4,w*.16);
-    const crown = variant===0 ? 3.7 : variant===1 ? 2.9 : 2.3;
-    // Stepped vertical tower with inset luminous fluting.
-    front.slab(shift,(h+base+crown*.34)/2,-.44,blade+1.33,h-base+crown*.34,1.56,trim);
-    front.slab(shift,(h+base+crown*.67)/2,-.38,blade,h-base+crown*.67,1.73,wall);
-    const top = h+crown;
-    front.slab(shift,(top+base)/2,-.12,blade*.50,top-base,1.51,ink);
-    for(const r of [-1,0,1]){
-      const height = top-base-Math.abs(r)*.48-.31;
-      front.panel(shift+r*blade*.14,base+height/2,.647,.091,height,neon);
-    }
-    const tw = Math.min(w*.56,w-2*Math.abs(shift)-.56,Math.max(6,name.length*1.38));
-    const sy=h-rise*.5;
-    front.slab(shift,sy,.69,tw+.37,2.12,.35,trim);
-    front.sign(shift,sy,.88,tw,1.84,'#fff6cf',ink);
-    // Side marquees stay visible when travelling along the street.
-    for(const i of [1,3]){
-      const side=faces[i], span=Math.min(d*.62,tw);
-      const x = (i===1?-1:1)*(side.L/2-span/2-cut-.54);
-      side.slab(x,sy,.13,span+.29,2.14,.37,trim);
-      side.sign(x,sy,.33,span,1.84,'#fff6cf',ink);
-    }
-    const aw=Math.min(w*.68,11);
-    front.slab(0,base-.53,.23,aw,.39,1.83,ink);
-    front.slab(0,base-.30,.27,aw+.35,.16,1.8,trim);
-    front.panel(0,base-.53,1.16,aw-.1,.088,neon);
-    for (const r of [-1,1]) front.slab(r*(aw/2-.3),(base-.65)/2,.85,.19,base-.65,.19,ink);
-    // A cantilevered blade can be read along the street. Use a separate
-    // lettering layout from the horizontal parapet signs.
-    const coral=['#ff8461','#57ebe2','#ff79a1','#ffd370'][seed%4];
-    const glow='*'+coral;
-    const bladeX=(w*.366-cut)*(seed%2?1:-1);
-    const bladeH=Math.min(8.19,h-base-.36);
-    const bladeY=base+.61+bladeH/2;
-    if(variant!==2||name==='OCEANA'||name==='MIRAGE'){
-      for(let y of [bladeY-bladeH*.404,bladeY+bladeH*.404])
-        front.slab(bladeX,y,.73,.158,.13,1.35,',#445359');
-      front.slab(bladeX,bladeY,1.622,.47,bladeH+.127,1.678,'#252e39');
-      for(let side of [-1,1]){
-        g.label(name,bladeX+side*.239,bladeY,d/2+1.62,1.56,bladeH,side*PI/2,coral,'#1b2533','blade');
-        front.slab(bladeX+side*.164,bladeY,2.487,.064,bladeH,.059,glow);
-      }
-      front.slab(bladeX,bladeY+bladeH/2+.115,1.625,.503,.081,1.711,glow);
-    }
-    // Balconies, railings and sunshades occupy different depths to break up
-    // reflections and cast narrow bands of shade on the floors below.
-    const bevel=w/2-cut;
-    for(let f=0;f<floors;f++){
-      const z=d/2,y=base+f*rise+.157;
-      if(variant!==3){
-        for(let s of [-1,1]){
-          const x=s*(bevel*.645),span=bevel*.544;
-          const protrude=variant===0?1.426:1.067;
-          front.slab(x,y,protrude*.46,span+.21,.183,protrude+.23,trim);
-          front.slab(x,y+.927,protrude,span+.123,.063,.067,',#778d90');
-          front.slab(x,y+.233,protrude,span+.123,.054,.059,ink);
-          for(let j=0;j<7;j++)front.slab(x+span*(j/6-.5),y+.512,protrude,.049,.809,.047,ink);
-          for(let k of [-1,1])front.slab(x+k*span/2,y+.917,protrude/2,.051,.079,protrude,',#657e82');
-          if((seed+f+2*s)%3===1){
-            front.slab(x+span*.32,y+.279,.46,.47,.376,.47,'#a96143');
-            g.ball(x+span*.32,y+.747,z+.46,.484,.467,.456,';#3c7142',7,4);
-          }
-          if(f%3===0)front.slab(x,y-.082,protrude+.123,span,.041,.028,glow);
-        }
-      }else{
-        front.slab(0,y+.16,.387,w-.08,.227,.854,trim);
-        front.panel(0,y+.116,.828,w-.18,.067,glow);
-      }
-      for(let s of [1,3]){
-        const wing=faces[s];
-        if(f%2===0)wing.slab(0,y+.092,.236,wing.L-2*cut,.176,.499,trim);
-        if(f%2===0&&variant!==1)wing.panel(0,y+.085,.494,wing.L-2*cut,.058,glow);
-      }
-    }
-    for(let j=0;j<3;j++){
-      const y=h+.21+j*.169,span=w-2*cut;
-      front.slab(0,y,.045,span+.57-j*.171,.079,.66, j===1?ink:glow);
-      if(j===0)for(let i of [1,3])faces[i].slab(0,y,.164,d-2*cut,.078,.551,glow);
-    }
-    // A deep porte-cochère with downlights, a nameplate, and double brass rails.
-    const entrance=Math.min(9.6,aw-.517);
-    front.slab(0,base-.663,1.331,entrance,.27,2.917,ink);
-    front.slab(0,base-.778,1.334,entrance+.066,.084,2.997,glow);
-    front.slab(0,base-.428,1.302,entrance+.162,.238,3.128,trim);
-    front.panel(0,base-.458,2.883,entrance+.017,.056,glow);
-    front.slab(0,base-.477,2.894,4.91,.851,.085,'#172333');
-    front.sign(0,base-.478,2.941,4.782,.778,'#fff4d8','#172333');
-    for(let j=-4;j<=4;j++)front.slab(j*1.079,base-.845,2.472,.107,.051,.129,'*#ffdda4');
-    for(let s of [-1,1]){
-      const x=s*(entrance*.5-.331);
-      g.rod([x,.12,d/2+2.167],[x,base-.72,d/2+2.167],.113,.09,',#998459',8);
-      g.rod([x,.02,d/2+2.167],[x,.413,d/2+2.167],.185,.17,',#7b664b',8);
-      front.slab(s*1.562,1.91,-.161,.133,1.42,.25,'*#ffdaa6');
-      front.slab(s*1.562,1.91,-.204,.263,1.64,.14,ink);
-    }
-    front.slab(0,.029,.817,2.871,.051,2.288,ink);
-    if(variant===2||variant===1)for(let j=-4;j<=4;j++){
-      const v=j*1.295;
-      front.slab(v,h+1.039,-4.73,.283,2.245,.265,trim);
-      front.slab(v,h+2.236,-3.48,.281,.184,4.39,trim);
-    }
-
-    rooftop(h+.19);
-    return;
-  }
-
+  if(hotel)return hotelDesign(g,site,seed,w,d,h,base,faces);
   highRise(g,{w,d,h,seed,form:site.form||'rib',base,faces,front,course});
 }

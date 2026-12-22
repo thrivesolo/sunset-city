@@ -1204,6 +1204,16 @@ void main(){
       vec3 transmittance=vec3(.28,.242,.039)*edge*shadow*day;
       rgb=albedo*(ambient+.63*sunlight*edge*shadow)+transmittance*(.38+.35*fresnel);
       if(mode==-6.)rgb*=.78+texture(surface,world.xz*.58).g*.42;
+    }else if(mode==-34.){
+      vec2 at=abs(n.y)>.75?world.xz:vec2(world.x+world.z,world.y);
+      vec3 grit=texture(surface,at*vec2(.334,.58)).rgb-.5;
+      float rough=texture(surface,at*.857).z-.5;
+      float runs=texture(surface,at*vec2(.187,.019)+grit.xy*.013).r;
+      float wear=.119*grit.g+.296*grit.b+.19*rough+.17*(runs-.5);
+      float stain=(1.-smoothstep(.22,2.67,world.y+.312*grit.x));
+      vec3 chalk=albedo*(1.+wear-.163*stain);
+      rgb=mix(chalk,vec3(.66,.504,.41),.21*stain)*lit;
+      rgb+=pow(facing,23.)*shadow*(.025+.098*wet);
     }else if(mode==-31.){
       vec2 local=world.xz-lensOrigin.xz;
       float r=length(local);

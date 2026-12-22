@@ -29,6 +29,7 @@ const materialCodes=Object.freeze({
   'f':-19,'g':-20,'y':-21, // foliage, red and yellow blossom
   'j':-22, // fountain jets
   'h':-23, // transparent safety glass
+  's':-34, // lime stucco
   'n':-33, // glazing with floor-aligned room coordinates
   'm':-31, // painted masonry
   'v':-32, // signal cloth

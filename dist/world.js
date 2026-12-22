@@ -89,6 +89,7 @@ function worldData(){
    if(style==='shop'&&x<-576&&z<-100){
      style='depot';name=['BAY CARGO','TRANSIT','COLD STORAGE','BONDED','FREIGHT'][s%5];
    }
+   if(style==='hotel')name=seasideName(x,z,name);
    const form=style==='tower'?chooseTower(x,z,s):null;
    let g=geo(building,style,w,d,h,s,name,{x,z,a,form});
    place(g,x,z,a,.14,hypot(w,d)*.5+2,style==='tower'?480:310);
