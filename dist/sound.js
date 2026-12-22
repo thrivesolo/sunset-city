@@ -271,6 +271,31 @@ function createSound() {
       voice(out,now,'sine',1083,.086,.295,.001,126);
     }
   }
+  let lastRail=-1;
+  function pin(kind,index=0){
+    if(!audible())return;
+    const now=ctx.currentTime;
+    if(kind==='rail'&&now-lastRail<.069)return;
+    const bell=(pitch,length=.147,amp=.073,start=0)=>{
+      voice(uiBus,now+start,'sine',pitch,amp,length,.002);
+      voice(uiBus,now+start,'sine',pitch*2.518,amp*.265,length*.69,.001);
+    };
+    if(kind==='flip'||kind==='rubber'||kind==='rail'||kind==='kick'){
+      lastRail=now;
+      const hit=kind==='flip'||kind==='kick';
+      voice(out,now,'noise',1,hit?.072:.031,hit?.082:.04,.002,null,hit?1847:3104);
+      voice(out,now,'sine',hit?193:357,hit?.097:.041,.052,.001,hit?43:101);
+    }else if(kind==='launch'){
+      voice(out,now,'noise',1.4,.072,.27,.006,null,3883);
+      voice(out,now,'triangle',91,.099,.17,.002,626);
+    }else if(kind==='hit')bell([988,1319,1175,784,1175,880,1047,659,587][index]);
+    else if(kind==='lane')bell(1174*pow(2,index/4),.261);
+    else if(kind==='tilt'||kind==='lost')voice(uiBus,now,'triangle',kind==='tilt'?193:476,.17,.407,.003,62);
+    else{
+      const line=kind==='jackpot'?[523,659,784,1046,1318,1568,2093]:kind==='save'?[988,1318,988]:[587,739,880,1174];
+      line.forEach((n,i)=>bell(n,.253,.051,i*.062));
+    }
+  }
   function drink(kind){
     if(!audible())return;
     const now=ctx.currentTime;
@@ -436,5 +461,5 @@ function createSound() {
     if(patrol.pan)glide(patrol.pan,state.patrolPan||0,.113);
     schedule(state.record||(vehicle&&(state.station===1||state.station===2)?state.station:0),now);
   }
-  return {unlock,update,horn,hail,impact,indicator,parking,roadKnock,door,step:footstep,reel,cue,buoy,drink};
+  return {unlock,update,horn,hail,impact,indicator,parking,roadKnock,door,step:footstep,reel,cue,buoy,drink,pin};
 }

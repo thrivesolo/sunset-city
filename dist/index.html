@@ -105,6 +105,16 @@
    <button data-open="rides" id="rescueHint" hidden><kbd>X</kbd><span>Coast Watch</span></button>
    <button data-open="controls"><kbd>?</kbd>Controls</button>
  </div>
+ <section id="pinGame" hidden aria-label="Riptide pinball">
+  <div id="pinScore"><div><b>RIPTIDE</b><span id="pinCount"></span></div><strong></strong>
+   <div><span id="pinBest"></span><b id="pinMulti"></b></div></div>
+  <div id="pinHelp"><b id="pinCue"></b><i><em></em></i><span id="pinTip"></span></div>
+  <button id="pinExit" data-action="KeyF">Leave</button>
+  <div id="pinTouch">
+   <button data-key="KeyA" aria-label="Left flipper">Left</button><button data-key="Space">Launch</button>
+   <button data-key="KeyD" aria-label="Right flipper">Right</button><button data-action="KeyX">Nudge</button>
+  </div>
+ </section>
  <section id="station" hidden>
   <div><b id="watchName"></b><span id="watchCount"></span></div>
   <i><em></em></i><strong id="watchCue"></strong><small id="watchHelp"></small>
@@ -278,6 +288,9 @@
 <script src="mainstreet.js"></script>
 <script src="shops.js"></script>
 <script src="rooms.js"></script>
+<script src="cabinets.js"></script>
+<script src="pinball.js"></script>
+<script src="arcade.js"></script>
 <script src="architecture.js"></script>
 <script src="people.js"></script>
 <script src="animation.js"></script>

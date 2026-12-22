@@ -387,6 +387,7 @@ function start(){
       ['At sea',format(p.sail)],['Airborne',format(p.flight)+'  ·  '+precise(p.peakHeight)+' high'],
       ['Smooth landings',p.softLandings+' / '+p.landings],['Sky Trail',p.flyby?elapsedText(p.flyby):'—'],
       ['Keeper’s log',lookoutCount(p)+' / 3 sightings'],['Gallery visits',p.visits],
+      ['Riptide pinball',p.pinBest?p.pinBest.toLocaleString('en-US')+' pts  ·  '+p.pinGames+' games':'—'],
       ['Mirage 50 m',p.bestSwim?elapsedText(p.bestSwim)+'  ·  '+p.swims+' finished':'—'],
       ['Pier fishing',fishCount(p)+' / '+pierFish.length+' species  ·  '+p.catches+' released'],['Longest fish',fishLength(p.bestFish,options.metric)],
       ['Diving',discCount(p)+' / '+sunDiscs.length+' discs  ·  '+precise(p.deepest)],['Coast Watch',p.rescues+' saved  ·  $'+p.rescuePay],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Trials completed',records.size+' / '+runCatalog.length]];

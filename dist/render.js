@@ -535,6 +535,7 @@ function renderer(canvas){
    sampler('probe',5,probe.tex,C);sampler('mirrorTex',6,plane.tex);sampler('interiors',7,interiors);
    sampler('rearView',8,rear.tex);sampler('display',9,displayTexture);
    gl.uniform4fv(u.dinerRoom,interiorsLit.get('diner')||still);
+   gl.uniform4fv(u.gameRoom,interiorsLit.get('arcade')||still);
    gl.uniform4fv(u.tailLight,cam.tailLight||still);
    gl.uniform4fv(u.playerLights,cam.damage?.lamps||intact);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);

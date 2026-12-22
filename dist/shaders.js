@@ -364,7 +364,7 @@ void main(){
 const meshInputs=leafMaskGL+`
 in vec3 world,normalHint;
 uniform sampler2D atlas,irradiance;
-uniform vec4 dinerRoom;
+uniform vec4 dinerRoom,gameRoom;
 uniform vec4 vehicle;       // brake, active lights, siren, directional signal phase
 uniform float signalPhase;
 out vec4 frag;
@@ -1058,6 +1058,15 @@ void main(){
     lit=ambient*.52+vec3(1.,.787,.582)*(.431+spots*.59+.128*wall+.106*height)
        +vec3(.091,.017,.009)*rail+sunlight*incidence*shadow*.571;
   }
+  vec2 hall=world.xz-gameRoom.xy;
+  bool arcade=world.y>.138&&world.y<4.01&&all(lessThan(abs(hall),gameRoom.zw));
+  if(arcade){
+    float lamp=1.-smoothstep(.45,2.86,length(hall));
+    float rim=sin(hall.y*1.36)*.5+.5;
+    vec3 wash=mix(vec3(.34,.13,.26),vec3(.11,.21,.49),rim);
+    vec3 spotlight=vec3(1.09,1.131,1.19)*lamp*(.45+.433*height);
+    lit=ambient*.27+vec3(.188,.121,.213)+wash+spotlight;
+  }
   float occlusion=lightMap.a*(1.-smoothstep(.13,1.28,world.y))*.45;
   float night=nightfall();
   vec3 ref=reflect(dir,n);
@@ -1081,7 +1090,7 @@ void main(){
     rgb=sea(dir,dist,shadow);
     emission=max(0.,rgb.r-1.1);
   }else if(mode==1.||mode==8.){
-    float intensity=mode==1.?1.:night;
+    float intensity=mode==1.||arcade?1.:night;
     rgb=albedo*mix(lit,vec3(1.12+intensity*night*.58),intensity);
     emission=intensity*(.47+.51*night);
   }else if(mode<=-9.&&mode>=-11.){
@@ -1108,6 +1117,15 @@ void main(){
     emission=night*smoothstep(.66,1.16,max(rgb.r,rgb.b))*.69;
   }else if(mode==3.||mode==-5.){
     rgb=asphalt(albedo,dir,n,dist,mode,shadow,lit);
+  }else if(mode==-35.){
+    // Concentrated specular response from both fluorescent rails. A
+    // bright perimeter lets the player see the steel against the artwork.
+    vec3 chrome=textureLod(probe,ref,1.33).rgb;
+    float edge=pow(1.-sat(dot(-dir,n)),1.67);
+    float band=max(0.,1.-abs(ref.y-.261)*3.22);
+    rgb=vec3(.578,.819,1.03)*(.551+.54*sat(ref.y)+edge*2.32)+chrome*.385
+       +vec3(1.212,.973,.624)*band;
+    emission=.201+edge*.579;
   }else if(mode==2.||mode==-1.||mode==-15.){
     bool enamel=mode==-1.;
     bool chrome=mode==-15.||(mode==2.&&albedo.r>.54);

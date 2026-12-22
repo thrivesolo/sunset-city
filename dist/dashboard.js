@@ -118,6 +118,7 @@ function createDashboard(sim,atlas,options){
     if(prevVehicle!==car||mode!==priorMode||device!==previousDevice){
       root.classList.toggle('walk',!car);root.classList.toggle('riding',!!s.ride);root.classList.toggle('fishing',!!s.fishing);
       root.classList.toggle('visiting',!!s.visit);
+      root.classList.toggle('pinning',mode==='arcade');
       const noun=p.flight?'Fly':boat?'Sail':car?'Drive':p.swim?'Swim':'Walk';
       uiText($('move'),noun);uiText($('moveKey'),pad?(car?'RT':'L'):'WASD');
       uiText($('brakeKey'),pad?(p.swim?'LB':'A'):p.swim?'Shift':'Space');
@@ -300,6 +301,8 @@ function createDashboard(sim,atlas,options){
       bars.style.transform='scaleX('+clamp(s.pinned>.4?s.pinned/4.5:s.heatTime/(16+3*s.heat))+')';
     }
     const ride=s.ride||sim.rideAvailable(),destination=sim.visits.near();
+    $('pinGame').hidden=mode!=='arcade';
+    if(mode==='arcade')pinDisplay(s.visit,touch,pad);
     root.classList.toggle('onDeck',mode==='pool'&&s.visit.phase==='deck'||mode==='seat');
     $('station').hidden=mode!=='light'&&mode!=='pool'&&mode!=='seat';$('scope').hidden=!s.visit?.scope;
     if(s.visit?.seat){
@@ -338,7 +341,7 @@ function createDashboard(sim,atlas,options){
     if(p.swim)uiText(exit,disc?.ready?'Take':'Board');
     if(p.swim)exit.hidden=!disc?.ready&&!sim.closest();
     if(mode==='walk'||mode==='fishing'){
-      uiText(exit,destination?.kind==='seat'?'Sit':destination?.kind==='jukebox'?'Record':destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
+      uiText(exit,destination?.kind==='seat'?'Sit':destination?.kind==='arcade'?'Play':destination?.kind==='jukebox'?'Record':destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
       exit.hidden=!!s.fishing||!!s.inside&&!destination;
     }
     const ready=s.visit||destination||disc?.ready||rescue?.ready||valve||fishing||ride||sim.closest();
@@ -499,4 +502,23 @@ function seatedDisplay(v,touch,pad,slide,crouch,sprint,hour){
   slide.hidden=false;uiText(slide,'Wait');
   crouch.hidden=!drink;uiText(crouch,'Sip');
   sprint.hidden=true;
+}
+
+function pinDisplay(v,touch,pad){
+  const q=v.board,box=$('pinGame'),ready=q.stage==='ready',over=q.stage==='over';
+  const launch=touch?'Launch':pad?'A':'Space',nudge=touch?'Nudge':pad?'B':'X';
+  const flippers=touch?'Left / Right':pad?'LT / RT':'A / D';
+  uiText($('pinCount'),over?'Final':'Ball '+q.ball+' / 3');
+  uiText($('pinBest'),'Best '+max(v.record,q.score).toLocaleString('en-US'));
+  uiText($('pinMulti'),'×'+q.multiplier);
+  uiText($('pinScore').querySelector('strong'),q.score.toLocaleString('en-US'));
+  uiText($('pinExit'),(touch?'':pad?'Y  ·  ':'F  ·  ')+'Leave');
+  box.classList.toggle('pulling',ready||over);
+  uiText($('pinCue'),over?(q.score>v.record?'New record!':'Game over'):
+    ready?(q.drawback?'Release to fire':'Hold '+launch+' to fire'):
+    q.tilt?'Tilt  ·  Locked':q.flash?q.cue:q.save>0?'Ball save  '+Math.ceil(q.save)+'s':
+    q.targets?'Hit all four gold targets':'Light the three top lanes');
+  uiText($('pinTip'),over?launch+' to play again':touch?'Tap each side to flip':flippers+' flippers  ·  '+nudge+' to nudge');
+  box.querySelector('em').style.transform='scaleX('+(ready?q.drawback:q.save/5.8)+')';
+  uiText($('pinTouch').querySelector('[data-key="Space"]'),over?'Again':'Launch');
 }

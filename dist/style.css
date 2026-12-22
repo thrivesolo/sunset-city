@@ -591,3 +591,57 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
 #station.tempo i {background:linear-gradient(90deg,#ffffff24 0 65%,#30c189 65% 82%,#ffffff24 82%);height:6px}
 #station.tempo em {background:#ffe2a1;opacity:.84}
 #station.tempo em:after {content:"";position:absolute;right:-2px;top:-1px;width:4px;height:8px;background:white}
+
+/* Arcade controls sit off the actual playfield, even with both thumbs down. */
+#hud.pinning :is(#touch,#feet,#time,#atlas,#wordmark,#paceLabel,#guide,#trip,#skill) {display:none}
+#pinGame {position:absolute;inset:0}
+#pinScore,#pinHelp,#pinExit,#pinTouch button {
+  background:linear-gradient(138deg,#141731f5,#110f26ea);
+  border:1px solid #dec5fe49;border-radius:9px;box-shadow:0 5px 20px #08102449;
+  position:absolute;font-weight:680
+}
+#pinScore,#pinHelp {left:var(--left);padding:13px 17px;width:clamp(182px,19vw,246px)}
+#pinScore {top:var(--top)}
+#pinScore div {font-size:12px;display:flex;align-items:center;justify-content:space-between}
+#pinScore b {color:#75ffe1;letter-spacing:2px;font-weight:900}
+#pinScore strong {display:block;font:900 clamp(26px,2.8vw,45px)/1.3 ui-monospace,monospace;
+  letter-spacing:-1.5px;color:#ffd87d;text-shadow:0 0 20px #ff6855a1}
+#pinBest {color:#ecdaf8}
+#pinMulti {font-size:16px}
+#pinHelp {bottom:var(--bottom);font-size:15px}
+#pinHelp i {display:block;margin:9px 0;height:4px;border-radius:5px;background:#ffffff14;overflow:hidden}
+#pinHelp em {display:block;height:100%;background:linear-gradient(90deg,#3dffde,#ffcd4d,#ff4d71);transform-origin:0}
+#pinTip {display:block;color:#ccbfde;font-size:12px;line-height:1.5}
+#pinExit {right:var(--right);bottom:var(--bottom);height:42px;padding:0 15px;font-size:13px}
+#pinTouch {display:none}
+#hud.touch #pinTouch {display:block}
+#pinTouch button {width:clamp(84px,15vw,146px);height:66px;font-size:15px;bottom:var(--bottom);touch-action:none}
+#pinTouch button:first-child {left:var(--left);border-bottom:4px solid #ff738b}
+#pinTouch button:nth-child(3) {right:var(--right);border-bottom:4px solid #75ffe1}
+#pinTouch button:nth-child(2),#pinTouch button:nth-child(4) {right:var(--right);bottom:calc(var(--bottom) + 77px);height:49px;color:#ffc578}
+#pinGame.pulling button:nth-child(4),#pinGame:not(.pulling) button:nth-child(2) {display:none}
+#pinTouch button.held {background:#ffefb2;color:#252244;text-shadow:none}
+.touch #pinExit {top:calc(var(--top) + 51px);bottom:auto}
+.touch #pinHelp {bottom:calc(var(--bottom) + 78px)}
+@media (max-width:950px),(max-height:510px){
+  #pinScore,#pinHelp {width:min(25.6vw,190px);padding:9px 11px}
+  #pinScore strong {font-size:22px}
+  #pinScore div,#pinTip {font-size:10px}
+  #pinHelp {font-size:12px}
+  #pinScore b {letter-spacing:1px}
+  #pinHelp i {margin:5px 0}
+  #pinTouch button {height:56px}
+  #pinTouch button:nth-child(2),#pinTouch button:nth-child(4) {bottom:calc(var(--bottom) + 64px)}
+  .touch #pinExit {top:calc(var(--top) + 44px);height:38px}
+  .touch #pinHelp {bottom:calc(var(--bottom) + 65px)}
+}
+@media (max-aspect-ratio:1/1){
+  #pinScore {width:calc(100% - var(--left) - var(--right) - 98px);max-width:260px;display:grid;grid-template-columns:1fr auto;gap:0 12px}
+  #pinScore div {gap:7px}
+  #pinScore strong {font-size:19px;grid-column:2;grid-row:1/3;align-self:center}
+  #pinHelp,.touch #pinHelp {bottom:var(--bottom);width:calc(100% - var(--left) - var(--right) - 94px);max-width:325px}
+  .touch #pinHelp {bottom:calc(var(--bottom) + 64px);width:calc(100% - var(--left) - var(--right))}
+  #pinTouch button {width:28vw}
+  #pinTouch button:nth-child(2),#pinTouch button:nth-child(4) {bottom:var(--bottom);right:36vw;height:56px}
+  #pinHelp i {height:3px;margin:3px 0}
+}

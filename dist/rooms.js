@@ -3,8 +3,11 @@
 // camera travel and movement. Walking across the sill never moves the player.
 function walkInSite(site,w,d,base){
   const diner=site.x===starling.x&&site.z===starling.z;
-  if(!diner)return;
-  const F=d/2,depth=12.87;
+  const arcade=site.x===-319&&site.z===-127;
+  if(!diner&&!arcade)return;
+  const F=d/2,depth=arcade?14:12.87;
+  if(arcade)return {title:'The Arcade',kind:'arcade',hint:'Try the pinball table under the arrow',
+    F,depth,ceiling:base-.4,u:w*.5-.495,rear:F-depth,opening:.824,seats:[]};
   return {title:'Starling diner',kind:'diner',hint:'Take a seat or try the jukebox',F,depth,ceiling:base-.4,u:w*.5-.495,
     rear:F-depth,opening:.824,seats:[]};
 }
@@ -74,6 +77,7 @@ function openRooms(objects,place,geo,guests,bounds){
       }
     }
     if(r.kind==='diner')diningHall(decor,r,guests,solid,o.g.windows);
+    if(r.kind==='arcade')midtownArcade(decor,r,guests,solid,geo,place);
     decor.lighting={kind:site.kind,bounds:[x,z+(rear+F)*.5,u+.072,depth*.5]};
     place(decor,x,z,a,y,22.4,102);
   }

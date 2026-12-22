@@ -19,7 +19,7 @@ function game(city,sound,notify,profile=driverHistory()){
   // and steering uniforms belong to the current simulation only.
   const moored=new Map(city.boats.map(o=>[o,{...o}]));
   const optic={...city.objects.find(o=>o.g.optic)};
-  const shifts=restaurantStaff(city.rooms);
+  const shifts=restaurantStaff(city.rooms),pinball=arcadeAnimation(city.rooms);
   const objects=city.objects.map(o=>moored.get(o)||(o.g.optic?optic:o));
   const network=makeRoadNetwork(),physics=createCollisionWorld(city);
   const boats=Array.from(moored.values(),launchCraft),shipping=localShipping(boats,sound);
@@ -54,7 +54,9 @@ function game(city,sound,notify,profile=driverHistory()){
     const gas=max(+down('KeyW','ArrowUp'),pad.throttle,-pad.y);
     const brake=max(+down('KeyS','ArrowDown'),pad.brake,pad.y);
     const h=+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
-    return {gas,brake,steer:h||pad.x,digital:!!h,handbrake:down('Space'),fast:down('ShiftLeft','ShiftRight')};
+    const left=down('KeyA','ArrowLeft')||pad.x<-.368||pad.brake>.338;
+    const right=down('KeyD','ArrowRight')||pad.x>.368||pad.throttle>.338;
+    return {gas,brake,left,right,steer:h||pad.x,digital:!!h,handbrake:down('Space'),fast:down('ShiftLeft','ShiftRight')};
   }
   function getG(name,fn){
     if(!cache.has(name)){let g=new Geometry();fn(g);cache.set(name,g)}
@@ -996,6 +998,7 @@ function game(city,sound,notify,profile=driverHistory()){
    marker.motion[3]=.127*sin(waterTime*1.907+.913)*(.54+state.rain);
    out.push(marker);
    visibleDoors(out,city.rooms,p,state.camera.pos);
+   pinball(p,state.visit,out,waterTime,k);
    fixtures.draw(out,p);trail.draw(out,getG);
    for(const b of boats){
      const t=pose(b,k);
@@ -1229,7 +1232,7 @@ function game(city,sound,notify,profile=driverHistory()){
      else if(!hidden&&state.visit.kind==='pool'){
        if(p.pool)human(p,0,p.yaw,p.pace?p.phase:state.elapsed*1.32,p.pace,p.y,'swim');
        else walker(p,0);
-     }else if(!hidden)human({...p,perch:true},0,p.yaw,0,0,p.y,'idle');
+     }else if(!hidden)human(Object.assign(Object.create(p),{perch:true}),0,p.yaw,0,0,p.y,'idle');
    }else if(state.fishing)fishing.draw(out,human,getG,renderTime(k));
    else if(state.ped&&!hidden)walker(p,0);
    if(!closed)for(const unit of pursuit){

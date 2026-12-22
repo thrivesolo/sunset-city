@@ -29,7 +29,7 @@ const poi=[
  {x:-97,z:-336,name:'Skyline',symbol:'city',color:'#d49dfc'}
 ];
 // Destinations on the visitor map can have their own walk-up entrances.
-const sights=poi.concat([
+const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:gannet.door,z:gannet.z,name:gannet.title,symbol:'light',color:'#ffae71'},
  {x:100.58,z:-79.09,name:'Fishing rail',symbol:'fish',color:'#68e6d0'},
  {x:mirageSite.door,z:mirageSite.z,name:'Mirage pool',symbol:'pool',color:'#8cf3ed'},

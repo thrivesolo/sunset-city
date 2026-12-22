@@ -19,7 +19,9 @@ function citySeats(objects,props,guests){
       place(o,0,.046,.081,PI,'bench',area,'observe',{fixture:b});
     }else if(o.g.room){
       const r=o.g.room;
-      for(const q of r.seats)place(o,q.x,q.z,q.y,q.yaw,q.kind,r.title,'dine',{side:q.side,drink:true,inside:r.kind});
+      const meal=r.kind==='diner';
+      for(const q of r.seats)place(o,q.x,q.z,q.y,q.yaw,q.kind,r.title,
+        meal?'dine':'observe',{side:q.side,drink:meal,inside:r.kind});
     }else if(o.g.parasol){
       for(const s of [-1,1])place(o,s*1.03,.017,.04,PI,'lounge','Coral Beach','rest');
     }else if(o.g.dining){
