@@ -170,3 +170,39 @@ function clipped(planes,o,dx,dy,dz){
   }
   return false;
 }
+
+// Shadow passes are orthographic. A caster must overlap both projected
+// axes of the light's footprint, even on the far side of an intersection.
+// Keep a full spherical bound for moving assemblies, including the wheel.
+function shadowCaster(o,center,right,up,extent){
+  const g=o.g,v=g.volume;
+  const fixed=v&&!g.yacht&&!o.motion&&!g.parts&&!g.wheel;
+  const dx=o.x-center[0],dy=o.y-center[1]+(fixed?v.mid:0),dz=o.z-center[2];
+  const r=fixed?v.r:g.wheel?46:v?max(o.r+1,v.r+v.half+abs(v.mid)):o.r+4.61;
+  const a=abs(right[0]*dx+right[1]*dy+right[2]*dz);
+  if(a>extent+r)return false;
+  const b=abs(up[0]*dx+up[1]*dy+up[2]*dz);
+  const h=fixed?sqrt(max(0,1-up[1]*up[1]))*r+abs(up[1])*v.half:r;
+  return b<=extent+h;
+}
+
+// Keep one copy of the full building. Low-resolution reflection, rear-view
+// and distant shadow targets can point at a subset of its original faces.
+// Never simplify letters or the long lines that define a skyline silhouette.
+function facadeIndices(g){
+  if(!g.front||g.n<9000||g.dynamic)return;
+  const count=g.n/9;
+  const indices=count<=65535?new Uint16Array(count):new Uint32Array(count);
+  let at=0;
+  const a=g.raw;
+  for(let i=0;i<g.n;i+=27){
+    const x=a[i+9]-a[i],y=a[i+10]-a[i+1],z=a[i+11]-a[i+2];
+    const u=a[i+18]-a[i],v=a[i+19]-a[i+1],w=a[i+20]-a[i+2];
+    const area4=(y*w-z*v)**2+(z*u-x*w)**2+(x*v-y*u)**2;
+    const mode=a[i+6];
+    const important=mode===-33||mode===-2||mode===1||mode===8||mode>=10;
+    if(!important&&area4<.0396&&x*x+y*y+z*z<6.25&&u*u+v*v+w*w<6.25)continue;
+    indices[at++]=i/9;indices[at++]=i/9+1;indices[at++]=i/9+2;
+  }
+  if(at<.9*count&&at)return indices.subarray(0,at);
+}

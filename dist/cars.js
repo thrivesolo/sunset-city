@@ -1,5 +1,6 @@
 // All dimensions in metres. The car's nose points down the negative Z axis.
 function makeCar(g, kind, paint) {
+  g.proxy=distantCar(kind,paint);
   if(kind==='classic')return cielo(g,paint);
   const gt = kind === 'sport', suv = kind === 'suv', cop = kind === 'police', taxi = kind === 'taxi';
   const base = cop ? '#192439' : taxi ? '#ffb821' : (paint || '#ff391c');
@@ -510,4 +511,69 @@ function doorGeometry(g,kind,color,side){
   g.box(-side*.119,y*.654,width*.641,.034,.034,.172,',#abaeae');
   g.box(side*.026,y-.127,width-.157,.038,.038,.174,'%'+base);
   for(let [from,to] of (classic?[[c,d]]:[[d,e],[e,f],[f,c],[c,d]]))g.rod(from,to,.018,.018,black,5);
+}
+
+// Distant traffic, rear mirrors and small reflections use the same axle
+// positions and lamps as the detailed bodies. A 12-sided rim remains round
+// at this scale without drawing the brake callipers behind every spoke.
+function distantCar(kind,paint){
+  const g=new Geometry(),cfg=chassis[kind],r=cfg.tyre,w=cfg.width+.015,l=cfg.axle*.5;
+  const suv=kind==='suv',gt=kind==='sport',open=kind==='classic',police=kind==='police';
+  const base=police?'#192439':kind==='taxi'?'#ffb821':paint||'#ff391c';
+  const color='%'+base,black='#171b23',chrome=',#a7b2bc',glass='+#28435a';
+  const sill=suv?.239:.176,H=suv?1.117:gt?.812:.942;
+  const roof=suv?1.86:gt?1.288:open?1.331:1.491;
+  g.car=true;
+  const slice=(z,a,h)=>[[-a*.942,sill,z],[-a,h-.121,z],[-a*.88,h,z],[a*.88,h,z],[a,h-.121,z],[a*.942,sill,z]];
+  const spans=[slice(-2.302,w*.799,H-.173),slice(-1.851,w*.983,H-.034),
+    slice(-.777,w,H),slice(1.611,w,H+.044),slice(2.281,w*.914,H-.019)];
+  for(let k=0;k<5;k++){
+    const a=spans[k];
+    for(let i=1;i<6;i++){
+      if(k){
+        const b=spans[k-1];
+        g.quad(a[i-1],b[i-1],b[i],a[i],police&&k===3&&(i===5||i===1)?'#e2e8e8':color);
+      }
+    }
+    if(k===0||k===4)for(let j=1;j<5;j++)g.tri(a[0],a[j],a[j+1],color);
+  }
+  g.box(0,sill+.015,0,w*1.78,.082,4.47,black);
+  const X=w*.739,b=suv?1.842:gt?.786:1.005;
+  const p=(s,h,z,a)=>[w*s*a,h,z];
+  if(!open){
+    g.quad([-X,roof,-.276],[X,roof,-.276],[X,roof,b],[-X,roof,b],color);
+    g.quad(p(-1,H,-1.098,.865),p(1,H,-1.098,.865),[X,roof,-.276],[-X,roof,-.276],glass);
+    g.quad(p(1,H,1.939,.861),p(-1,H,1.939,.861),[-X,roof,b],[X,roof,b],glass);
+  }else{
+    g.box(0,H+.017,.394,1.424,.082,1.674,'#864b32');
+    for(let s of [-1,1])g.box(s*.394,H+.104,.723,.531,.319,.342,'#a86438');
+    g.quad(p(-1,H,-.758,.879),p(1,H,-.758,.879),[X,roof,-.314],[-X,roof,-.314],glass);
+    g.box(0,roof,-.314,2*X,.062,.073,chrome);
+  }
+  for(let s of [-1,1]){
+    if(!open){
+      const a=p(s,H-.017,-1.098,.882),e=p(s,H,1.939,.861);
+      const f=p(s,roof,-.276,.739),t=p(s,roof,b,.739);
+      g.quad(a,e,t,f,glass);
+      for(let [i,j] of [[a,f],[p(s,H,.327,.87),p(s,roof,.327,.742)],[e,t]])
+        g.rod(i,j,.058,.062,color,4);
+    }
+    g.box(s*w*.583,H-.263,-2.311,.393,.141,.046,'<#f5f5ff');
+    g.box(s*w*.609,H-.201,2.287,.437,.137,.042,'>#ed1327');
+    g.box(s*w*.814,H-.244,-2.142,.117,.098,.193,'t#ff9d29');
+    g.box(s*w*.806,H-.14,2.217,.101,.071,.176,'t#fc872e');
+    g.box(w*s,H-.107,-.599,.262,.122,.191,base);
+    for(let z of [-l,l]){
+      const x=s*(w-.066);
+      g.animate(1,[x,r,z],()=>{
+        g.rod([x-s*.14,r,z],[x+s*.104,r,z],r,r,black,12);
+        g.rod([x+s*.106,r,z],[x+s*.124,r,z],r*.621,r*.626,chrome,9);
+      });
+    }
+  }
+  g.box(0,H-.369,-2.317,.718,.194,.062,black);
+  g.box(0,H-.341,2.304,.514,.146,.033,'#efe3ce');
+  g.box(0,sill+.077,-2.34,1.644,.071,.072,open?chrome:black);
+  if(kind==='taxi')g.box(0,roof+.087,.132,.729,.171,.244,'!#f6cc32');
+  g.raw=g.data.slice();return g;
 }

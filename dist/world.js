@@ -251,6 +251,7 @@ function worldData(){
  const {furniture,guests}=dressCity(objects,place,geo,bounds);
  oceanDrive(objects,place,geo,furniture,guests);
  lightStation(objects,place,geo,furniture,guests);
+ tradingDistrict(objects,place,geo,guests);
  const rooftop=roofDistrict(objects,place,geo,furniture,guests);
  const seats=citySeats(objects,furniture,guests);
  accountForRoofs(objects,furniture);

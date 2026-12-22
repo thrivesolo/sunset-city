@@ -181,13 +181,19 @@ function renderer(canvas){
      gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,16,0);
    }
    m={vao,count:g.n/9,vertexBuffer,frame};
+   const low=facadeIndices(g);
+   if(low){
+     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,low,gl.STATIC_DRAW);
+     m.lod=low.length;m.type=low.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+   }
    gpu.set(g,m);return m;
  }
  const shipping=new Float32Array(8*8);
  const emptyWash=new Float32Array(8),still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
  const intact=new Float32Array([1,1,1,1]);
  let lastTravel,lastMotion,lastVehicle,lastTrim,lastDamage,lastCabin,clock=0;
- let drawRange=99;
+ let drawRange=99,reduceFacade=false;
  function draw(o){
    const small=o.g.proxy&&((previousEye[0]-o.x)**2+(previousEye[2]-o.z)**2>drawRange*drawRange);
    const m=upload(small?o.g.proxy:o.g);
@@ -230,7 +236,9 @@ function renderer(canvas){
      if(v!==lastVehicle){gl.uniform4fv(u.vehicle,v);lastVehicle=v}
      if(o.signal!==undefined)gl.uniform1f(u.signalPhase,signalState(o.signal,clock));
    }
-   gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,m.count);
+   gl.bindVertexArray(m.vao);
+   if(m.lod&&reduceFacade)gl.drawElements(gl.TRIANGLES,m.lod,m.type,0);
+   else gl.drawArrays(gl.TRIANGLES,0,m.count);
  }
  function quad(){
    gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
@@ -412,6 +420,7 @@ function renderer(canvas){
      use(sky);common(camera,b,field);quad();gl.enable(gl.DEPTH_TEST);
    }
    function meshes(pr,matrix){
+     reduceFacade=pr===reflection;
      drawRange=(pr===city?[74,124,172][quality]*clamp(.58/fov,.7,4):pr===depth?47:30);
      use(pr);lastTravel=lastMotion=null;lastVehicle=null;lastTrim=null;lastDamage=undefined;
      sampler('leaves',10,leaves);
@@ -426,11 +435,12 @@ function renderer(canvas){
      // entire facades instead of leaving gaps behind the hotel roofs.
      const skyline=eye[1]>9&&(o.g.front||r>=44&&o.far>180);
      if(ds>(r+min(487,skyline?481:o.far||487))**2)continue;
+     if(o.display&&dx*o.display.sn+dz*o.display.cs>1.68)continue;
      if(o.ghost){ghost=o;continue}
      if(o.cabin){visible.push(o);continue}
      if(!o.flat&&!o.decal){
-       if(ds<(r+267)**2)casters.push(o);
-       if(ds<(r+108)**2&&!o.self&&(!o.g.car||abs(o.x-focus[0])+abs(o.z-focus[2])>1.8))surroundings.push(o);
+       if(ds<(r+267)**2&&(!o.display||ds<29*29))casters.push(o);
+       if(!o.display&&ds<(r+108)**2&&!o.self&&(!o.g.car||abs(o.x-focus[0])+abs(o.z-focus[2])>1.8))surroundings.push(o);
      }
      if(cam.cockpit&&o.flat&&!o.decal&&ds<(r+110)**2)surroundings.push(o);
      if(clipped(frustum,o,dx,o.y-eye[1],dz))continue;
@@ -445,11 +455,10 @@ function renderer(canvas){
      const m=viewMatrix(center,[right,up,front],1/reach,1/reach,1/(far?390:195),0,false);
      for(const i of [12,13])m[i]=round(m[i]*t.w*.5)*2/t.w;
      select(t);gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
-     meshes(depth,m);
+     meshes(depth,m);reduceFacade=far;
      for(const o of casters){
        if(far&&(o.r<4||o.far<157))continue;
-       const radius=o.r+(far?259:100);
-       if((o.x-center[0])**2+(o.z-center[2])**2<radius*radius)draw(o);
+       if(shadowCaster(o,center,right,up,reach+.353))draw(o);
      }
      return m;
    }
@@ -462,7 +471,10 @@ function renderer(canvas){
      let matrix=projection(origin,b,field);
      meshes(reflection,matrix);common(origin,b,field);
      gl.uniform1f(u.cut,cut);
-     for(let o of items)draw(o);
+     const planes=viewPlanes(b,field);
+     for(let o of items){
+       if(!clipped(planes,o,o.x-origin[0],o.y-origin[1],o.z-origin[2]))draw(o);
+     }
      return matrix;
    }
    if(!cam.submerged&&(instant||quality>0||frame%3===0)){
@@ -470,8 +482,7 @@ function renderer(canvas){
      for(let i=0;i<(instant?6:quality===2?2:1);i++){
        gl.framebufferTexture2D(F,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+face,probe.tex,0);
        const b=directions[face];
-       const items=surroundings.filter(o=>b[2][0]*(o.x-focus[0])+b[2][2]*(o.z-focus[2])>-o.r);
-       reflected(focus,b,[1,1],items,-10.);
+       reflected(focus,b,[1,1],surroundings,-10.);
        face=(face+1)%6;
      }
      bind(0,probe.tex,C);gl.generateMipmap(C);

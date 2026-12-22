@@ -27,6 +27,10 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
     const palette=hotelSchemes[name]||hotelSchemes.SAVOY;
     wall='s'+palette[1];trim=palette[2];ink=palette[3];neon='!'+palette[4];glassTint='+'+palette[6];
   }
+  if(shop){
+    const finish=shopPalette[name];
+    wall=finish[1];trim=finish[2];ink=finish[3];neon='!'+finish[4];glassTint='+'+finish[5];
+  }
   const glass = '$'+glassTint.slice(1);
   g.front={w,d,h,name,style,tint:colorInfo(neon).slice(0,3)};
   const box = (...a) => g.box(...a);
@@ -69,7 +73,8 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
     return displays[key%displays.length];
   }
   // Recessed storefronts and shadowed foundation.
-  course(base/2,base,-inset,'#1d394b');
+  if(shop)box(0,base/2,-.916,w-inset*2,base,d-inset*2-1.832,'#1d394b');
+  else course(base/2,base,-inset,'#1d394b');
   course(.19,.38,-.39,ink);
   course(base-.20,.40,-.25,ink);
   faces.forEach(({L,slab,panel},i) => {
@@ -78,6 +83,10 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
     for (let j=0;j<n;j++) {
       const x = (j-(n-1)*.5)*pitch, y=.38+H/2, b=pitch-.20;
       const door = i===0 && j===Math.floor(n/2);
+      if(shop&&i===0&&!door){
+        shopWindow(g,front,x,b,base,d,roomFor(i,j,n),j,j<n/2?-1:1,n);
+        continue;
+      }
       panel(x,y,-.475,b,H,door?'#10304a':random()<.35?'}#344c55':'}'+glassTint.slice(1));
       // Store an integer room key in the unused margin between texture
       // coordinates. All six vertices of a pane agree, including the edges.
@@ -121,63 +130,7 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
   }
   course(base-.075,.22,.23,trim);
 
-  function rooftop(y) {
-    // Set-back lift room and louvred condenser on the roof.
-    box(-w*.14,y+.73,-d*.19,w*.29,1.45,d*.22,wall);
-    box(-w*.14,y+1.5,-d*.19,w*.31,.16,d*.24,trim);
-    box(w*.19,y+.43,-d*.14,2.5,.85,2.05,'#6b8994');
-    box(w*.19,y+.86,-d*.14,2.67,.12,2.2,'#a1b8be');
-  }
-
-  if (shop) {
-    const fascia = Math.min(1.55,h-base-.16);
-    course((h+base)/2,h-base,0,wall);
-    course(h,.20,.22,trim);
-    course(h-.21,.11,.12,ink);
-    const accent = pick(['#e55351','#ed7a42','#038580','#e24d7a','#356c9c']);
-    // Alternating fabric panels, with a vertical valance and end caps.
-    function shade(face, n) {
-      const {L,p,panel}=face;
-      const pitch = (L-1.08)/n;
-      for(let j=0;j<n;j++){
-        const a=-L/2+.54+j*pitch,b=a+pitch,c=j%2?trim:accent;
-        g.quad(p(a,base-.02,.05),p(a,base-.55,1.15),p(b,base-.55,1.15),p(b,base-.02,.05),c);
-        panel((a+b)/2,base-.648,1.15,pitch,.21,c);
-      }
-      for (const x of [-L/2+.54,L/2-.54]) g.tri(p(x,base-.02,.05),p(x,base-.55,1.15),p(x,base-.55,.05),accent);
-    }
-    if (variant===0 || variant===2) {
-      shade(front,2*Math.round(w/2.1)+1);
-      if (variant===2) shade(faces[1],2*Math.round(d/2.35)+1);
-    } else {
-      front.slab(0,base-.04,.52,w-.65,.19,1.15,ink);
-      front.panel(0,base-.04,1.103,w-.75,.07,neon);
-    }
-    const signW = Math.min(w*.79,Math.max(5.1,name.length*1.22));
-    const signY = base+fascia*.56;
-    const fg = variant%2?'#fff7d6':ink, bg = variant%2?ink:'#fff7e5';
-    front.slab(0,signY,.14,signW+.42,fascia+.12,.35,accent);
-    front.sign(0,signY,.327,signW,fascia,fg,bg);
-    if(h>base+2.7) {
-      // Clerestory under the trim.
-      const high = h-base-fascia-.74;
-      for(const {L,panel} of faces){
-        panel(0,h-.45-high*.5,.03,L-1.8,high,glass);
-        for(let j=1;j<5;j++) panel((L-1.8)*(j/5-.5),h-.45-high*.5,.05,.18,high,trim);
-      }
-    }
-    const side = faces[variant%2?3:1];
-    side.sign(-side.L*.11,signY,.028,Math.min(signW,side.L*.68),fascia,fg,bg);
-    for(let i of [1,3])for(let j of [-1,1]){
-      const x=(faces[i].L*.5-2.308)*j;
-      faces[i].slab(x,2.723,.042,.976,1.194,.343,',#737877');
-      for(let k=0;k<7;k++)faces[i].panel(x,2.24+k*.142,.22,.862,.042,'#25323c');
-    }
-    front.slab(0,h-.118,.237,w-.127,.121,.214,neon);
-    front.slab(0,.026,.617,2.916,.047,2.038,ink);
-    if(variant===0) rooftop(h+.1);
-    return;
-  }
+  if(shop)return retail(g,site,{w,d,h,name,seed,variant,base,wall,trim,ink,faces,course});
   if(hotel)return hotelDesign(g,site,seed,w,d,h,base,faces);
   highRise(g,{w,d,h,seed,form:site.form||'rib',base,faces,front,course});
 }
