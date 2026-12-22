@@ -24,7 +24,7 @@ function visibleSignal(c,time,active=false,route=null){
     const r=c.route;
     const remaining=r.inlet.l-r.along;
     side=r.pass?(r.along<r.pass.at-6?1:r.along>r.pass.at+4?-1:0):remaining<31?r.turn:0;
-  }else if(!side&&active&&route&&route.distance<32){
+  }else if(!side&&active&&route&&!route.curve&&route.distance<32){
     side=route.turn==='left'?-1:route.turn==='right'?1:0;
   }
   if(!side)return 0;
@@ -46,7 +46,8 @@ function updateSignal(c,s,sound){
   c.blink=lamps;
 }
 // Hold-to-cruise gives keyboard players a partial throttle. It only manages
-// the pedals. Signals use exactly the same cycle as traffic and lamp lenses.
+// the pedals on city streets. On the parkway we can follow a continuous
+// lane until the exit. Moving the steering control always takes priority.
 function cruiseControl(car,input,s,network,physics){
   const hold=car.cruiseHold;
   car.cruise='';car.cruiseHold=false;car.cruiseTarget=0;
@@ -55,6 +56,16 @@ function cruiseControl(car,input,s,network,physics){
   const speed=max(0,car.speed),sn=sin(car.yaw),cs=cos(car.yaw),cfg=chassis[car.kind];
   const road=roadSurface(car.x,car.z),limit=road==='asphalt'?15.65:road==='sand'?6.2:7.8;
   let target=limit-abs(input.steer)*max(0,limit-8.55),message='Cruise';
+  const bend=!input.steer&&onParkway(car.x,car.z);
+  let assist=0;
+  if(bend&&abs(bend.v)<5.16){
+    const dot=sn*bend.dx-cs*bend.dz;
+    if(abs(dot)>.835){
+      assist=Math.sign(dot);
+      input.steer=keySteering(car,bend,assist,2.47*assist);
+      message='Lane assist';
+    }
+  }
   const horizon=max(42,speed*speed/10+speed*.52+10);
   function ahead(gap,lead,why){
     const free=max(0,gap-max(0,speed-lead)*.24);
@@ -95,7 +106,10 @@ function cruiseControl(car,input,s,network,physics){
   // Slow at a shoreline or building that closes off a street. Aim along
   // the nose, leaving steering and the choice of street to the player.
   for(let d=2.46;d<min(horizon,74);d+=1.15){
-    if(!physics.clear(car.x+sn*d,car.z-cs*d,cfg.width,car.y)){
+    const s=assist&&bend.s+d*assist;
+    const probe=assist&&s>7&&s<keyway.total-7?keyway.point(s,mix(bend.v,2.47*assist,clamp(d/17))):
+      {x:car.x+sn*d,z:car.z-cs*d,y:car.y};
+    if(!physics.clear(probe.x,probe.z,cfg.width,probe.y)){
       ahead(d-3.62,0,'Obstacle');break;
     }
   }
@@ -144,14 +158,25 @@ function trafficSystem(network,roster,crowd,random){
     const l=range2D(a,b),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;
     return {x:a.x-lane*dz,z:a.z+lane*dx,dx,dz,l};
   }
+  const east=network.at.get('0,384'),west=network.at.get('-672,288');
+  const opposite=n=>n===east?west:n===west?east:null;
   function choose(a,b){
+    const exit=opposite(b);
+    if(exit&&exit!==a&&random()<(a.x===b.x?.61:.29))return exit;
+    if(a===exit&&random()<.75)return network.at.get(b.x+','+(b.z-96));
     const options=b.next.filter(v=>v!==a);
     const straight=options.find(v=>v.x===a.x||v.z===a.z);
     if(straight&&random()<.54)return straight;
     return options[floor(random()*options.length)]||a;
   }
   function segment(route,a,b,start){
-    const c=choose(a,b),inlet=laneInfo(a,b),exit=laneInfo(b,c);
+    // A single curved link connects the two south entrances. Its tangents
+    // at both junctions are straight, so other cars can reserve and merge
+    // using exactly the same crossing rules as at every city intersection.
+    const c=choose(a,b),arc=opposite(a)===b;
+    const inlet=arc?{x:b.x+lane,z:b.z+keyway.total,dx:0,dz:-1,l:keyway.total}:laneInfo(a,b);
+    const exit=opposite(b)===c?{x:b.x-lane,z:b.z,dx:0,dz:1}:laneInfo(b,c);
+    route.parkway=arc?(a===east?1:-1):0;
     const {x,z,dx,dz,l}=inlet;
     const turn=dx*exit.dz-dz*exit.dx;
     const arcLength=turn===0?2*corner:1.62322524*(corner-turn*lane);
@@ -176,6 +201,12 @@ function trafficSystem(network,roster,crowd,random){
     segment(route,a,b,i===0?24:i===1?34:i===2?57:19+random()*(range2D(a,b)-38));
     const {x,z,dx,dz}=route.inlet;
     return {route,x:x+dx*route.along,z:z+dz*route.along,yaw:atan2(dx,-dz)};
+  }
+  function coastal(i){
+    const route={v:12.1+.6*(i%5),style:.48+.065*(i%5),reaction:0};
+    const t=[58,861,393,340,818,927,615][i];
+    segment(route,i%2?west:east,i%2?east:west,t);
+    const c={route};pose(c);return c;
   }
   // Return the available braking distance, Infinity on a clear pass or
   // null if this car does not obstruct the straight portion of our route.
@@ -222,6 +253,11 @@ function trafficSystem(network,roster,crowd,random){
   }
   function pose(c){
     const r=c.route,{inlet:a,along:t,entry:p,control:q,end:k}=r;
+    if(r.parkway&&t<a.l-corner){
+      const d=r.parkway,q=keyway.point(d>0?t:a.l-t,d*lane);
+      c.x=q.x;c.z=q.z;c.y=q.y;c.yaw=q.yaw+(d>0?0:PI);
+      return;
+    }
     if(r.pass){
       if(t<r.pass.end){
         Object.assign(c,passPose(r,t));c.y=ground(c.x,c.z);return;
@@ -257,10 +293,10 @@ function trafficSystem(network,roster,crowd,random){
       const exiting=r.turn&&r.a.x===w.column;
       if(w.requestWalk&&exiting)return false;
       const clearAt=exiting?(r.end.z-w.junction)*w.dir+2.31:4.4;
-      // A turning driver starting at the line needs several seconds
-      // to reach the far crossing. Give a moving walker just one second
-      // of credit. A stopped walker still retains the full right of way.
-      const lead=exiting&&w.moving&&c.speed<4?1.74:0;
+      // A stopped driver has to cross the junction before reaching the
+      // outgoing crosswalk. Account for at most 2.47 s of walking distance,
+      // less on the inside turn, and none for a stationary walker.
+      const lead=exiting&&w.moving&&c.speed<4?(c.speed>1.45?1.74:r.turn<0?4.54:3.19):0;
       if(w.crossing&&(w.z-w.junction)*w.dir+lead<clearAt)return false;
     }
     if(!other)locks.set(r.b,other=new Set());
@@ -273,11 +309,11 @@ function trafficSystem(network,roster,crowd,random){
       if(route.a===r.a||opposing&&r.turn>=0&&route.turn>=0)continue;
       return false;
     }
-    if(c.blocked<18){
+    if(c.blocked<18||r.turn>=0){
       // Give a left turn that has already missed a cycle first refusal on
       // the next green. Following vehicles remain behind its rear bumper.
       for(const q of roster){
-        if(q===c||q.blocked<18||q.route?.b!==r.b||q.route.a===r.a||q.route.turn>=0)continue;
+        if(q===c||q.blocked<max(18,c.blocked-1)||q.route?.b!==r.b||q.route.a===r.a||q.route.turn>=0)continue;
         const a=q.route.inlet;
         if(a.l-q.route.along<16.5&&a.dx*r.inlet.dx+a.dz*r.inlet.dz<-.995)return false;
       }
@@ -291,6 +327,10 @@ function trafficSystem(network,roster,crowd,random){
     const accel=min(.586*cfg.thrust,2.91+1.15*style)*(1-.09*wet);
     const dx=sin(c.yaw),dz=-cos(c.yaw);
     let limit=route.v*(1-.063*wet);
+    if(route.parkway){
+      const end=route.inlet.l-route.along;
+      limit+=min(3.12,3.12*clamp((end-43)/36));
+    }
     let gap=Infinity;
     const left=route.inlet.l-route.along,stopLine=left-15.82;
     // The front bumper extends 2.302 m from the origin. Measure the
@@ -310,7 +350,10 @@ function trafficSystem(network,roster,crowd,random){
       else if(route.amber===undefined){
         const entrySpeed=route.turn?min(c.speed,6.84):c.speed;
         const arrival=t+(max(0,stopLine)+.587)/max(1,entrySpeed)+.15;
-        route.amber=c.committed===route.b&&c.speed>1.36&&stopLine<stopRoom&&
+        // Even a car just pulling away can be too close to the stripe
+        // to stop smoothly. Use its remaining bumper clearance as well.
+        const beyondStop=c.speed*c.speed>2*brake*max(0,left-atLine-.012)&&c.speed>.19;
+        route.amber=c.committed===route.b&&(c.speed>1.36||beyondStop)&&stopLine<stopRoom&&
           signalState(route.signal,arrival)===1;
       }
       const red=left>=atLine&&phase!==2&&!route.amber;
@@ -322,7 +365,8 @@ function trafficSystem(network,roster,crowd,random){
     }
     const avoid=other=>{
       if(other===c||abs(other.z-c.z)>39||abs(other.x-c.x)>39)return;
-      if(stationaryWreck(other)){
+      if(abs(other.y-c.y)>3.44)return;
+      if(!route.parkway&&stationaryWreck(other)){
         if(route.pass?.wreck===other)return;
         if(!route.pass){
           const clearance=wreckClearance(c,other,ped,police);
@@ -369,7 +413,7 @@ function trafficSystem(network,roster,crowd,random){
     }
     function pedestrian(w){
       const x=w.x-c.x,z=w.z-c.z,long=x*dx+z*dz;
-      if(long<=0||long>=19.6)return;
+      if(long<=0||long>=19.6||abs(c.y-(w.y||0))>3.1)return;
       const side=x*dz-z*dx;
       // Anticipate people who are about to enter this lane. Testing only
       // their present position lets vehicles edge onto the crosswalk.
@@ -421,13 +465,14 @@ function trafficSystem(network,roster,crowd,random){
     // Recovery uses the tyre solver. Release its per-wheel angles once
     // safely back in the lane so the returning driver's wheels keep rolling.
     c.wheelPhase=c.patch=null;
-    const grade=onSpan(c.x,c.z)?deckGrade(c.x+480):0;
-    c.roll=approach(c.roll||0,clamp(c.speed*c.yawRate*.00453*cfg.lean,-.081,.081)+grade*cos(c.yaw),11,dt);
-    c.pitch=approach(c.pitch||0,clamp(c.driveAccel*.0031*cfg.lean,-.049,.022)+grade*sin(c.yaw),12,dt);
+    const k=route.parkway&&onParkway(c.x,c.z),slope=k&&keyGrade(k);
+    const grade=onSpan(c.x,c.z)?deckGrade(c.x+480):slope?.x||0,cross=slope?.z||0;
+    c.roll=approach(c.roll||0,clamp(c.speed*c.yawRate*.00453*cfg.lean,-.081,.081)+grade*cos(c.yaw)+cross*sin(c.yaw),11,dt);
+    c.pitch=approach(c.pitch||0,clamp(c.driveAccel*.0031*cfg.lean,-.049,.022)+grade*sin(c.yaw)-cross*cos(c.yaw),12,dt);
     // Give up a stale approach lock when e.g. a parked car blocks the road.
     if(c.blocked>2&&route.along<route.inlet.l-corner)unlock(c);
   }
-  return {spawn,update,unlock};
+  return {spawn,coastal,update,unlock};
 }
 
 // Walkers keep to the sidewalk or the marked crossing and step aside for a

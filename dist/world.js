@@ -16,7 +16,7 @@ function deckGrade(local){
   return -Math.sign(local)*spanGrade*clamp(min((spanHalf-abs(local))/spanToe,abs(local)/spanCrown));
 }
 const onSpan=(x,z)=>abs(x+480)<spanHalf&&abs(z)<=9.83;
-const inChannel=(x,z)=>abs(x+480)<16.65&&abs(z)<10.1;
+const inChannel=(x,z)=>abs(x+480)<16.65&&abs(z)<10.1||!!keyPassage(x,z);
 const underSpan=p=>(p.swim||p.kind==='boat')&&inChannel(p.x,p.z);
 const poi=[
  {x:48,z:58,name:'Boat launch',symbol:'anchor',color:'#61deff'},
@@ -33,10 +33,13 @@ const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:gannet.door,z:gannet.z,name:gannet.title,symbol:'light',color:'#ffae71'},
  {x:100.58,z:-79.09,name:'Fishing rail',symbol:'fish',color:'#68e6d0'},
  {x:mirageSite.door,z:mirageSite.z,name:'Mirage pool',symbol:'pool',color:'#8cf3ed'},
+ {x:-234,z:468.21,name:'Pelican Key',symbol:'palm',color:'#8aebac',parkway:true},
  {x:-65,z:80.104,name:'Starling diner',symbol:'diner',color:'#ffb8a5'},
  {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'}
 ]);
 function zone(x,z){
+ if(onKey(x,z))return 'Pelican Key';
+ if(onParkway(x,z))return 'Pelican Parkway';
  if(headland(x,z))return gannet.title;
  if(!land(x,z))return x>-400?'Coral Sea':'Azure Bay';
  if(abs(x+48)<39&&abs(z-240)<39)return 'Drift Plaza';
@@ -51,6 +54,7 @@ function zone(x,z){
  return 'Lagoon Park'
 }
 function street(x,z){
+ if(onParkway(x,z)||onKey(x,z))return 'Pelican Parkway';
  if(abs(x+48)<39&&abs(z-240)<39)return 'South Palms';
  if(headland(x,z))return 'Light Station';
  if(!land(x,z))return x>10?'East Coast':'Open Water';
@@ -255,6 +259,7 @@ function worldData(){
  tradingDistrict(objects,place,geo,guests);
  const rooms=openRooms(objects,place,geo,guests,bounds);
  const rooftop=roofDistrict(objects,place,geo,furniture,guests);
+ buildParkway(objects,place,geo,furniture,guests);
  const seats=citySeats(objects,furniture,guests);
  accountForRoofs(objects,furniture);
  finishScenery(objects);
@@ -268,9 +273,14 @@ function land(x,z,r=0){
  if(x>=-407+r&&x<=49-r&&abs(z)<419-r)return true;
  if(x>=-801+r&&x<=-543-r&&abs(z)<321-r)return true;
  if(x>=-546&&x<=-403&&bridges.some(k=>abs(z-k)<=9.1-r))return true;
- return pierDeck(x,z,r)||headland(x,z,r)
+ return !!onParkway(x,z,r)||onKey(x,z,r)||pierDeck(x,z,r)||headland(x,z,r)
 }
 function ground(x,z){
+ if(z>297){
+   const road=onParkway(x,z);
+   if(road)return keySurface(road);
+   if(onKey(x,z))return keyCoast(keyRadius(x,z));
+ }
  if(onSpan(x,z))return deckLift(x+480)-.031;
  if(headland(x,z))return gannetHeight(x);
  if(pierDeck(x,z))return abs(z+76)<7.5?.14:.116;

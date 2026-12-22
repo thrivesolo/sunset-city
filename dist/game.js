@@ -2,10 +2,10 @@
 const garageModels=['sport','classic','sedan','suv'];
 const carTitles={classic:'Cielo 72',sport:'Vela GT',boat:'Marlin 42',sedan:'Aero S',taxi:'City Cab',suv:'Ridge LX',police:'Patrol'};
 const standardPaints=['#e72a15','#f3ecdb','#078c88','#953042','#2356ad','#e4a720','#151b25','#93acbf','#6c3ea4'];
-const pearlPaints=['#098a79','#ab2c42','#3648aa','#ef5427','#235584','#e7871c','#455774','#bb6a29'];
+const pearlPaints=['#098a79','#ab2c42','#3648aa','#ef5427','#235584','#e7871c','#455774','#bb6a29','#d45491'];
 const paints=standardPaints.concat(pearlPaints);
 const paintFinish=paint=>pearlPaints.indexOf(paint)+1;
-const paintNames=['Vermilion','Porcelain','Laguna','Merlot','Cobalt','Saffron','Obsidian','Titanium','Iris','Sea Glass','Fire Opal','Northern Lights','Rescue Orange','Reef Blue','Sunburst','Moonfish','Lighthouse Gold'];
+const paintNames=['Vermilion','Porcelain','Laguna','Merlot','Cobalt','Saffron','Obsidian','Titanium','Iris','Sea Glass','Fire Opal','Northern Lights','Rescue Orange','Reef Blue','Sunburst','Moonfish','Lighthouse Gold','Flamingo'];
 const HOME={x:5.9,z:61.64,yaw:0};
 const weatherNames=['After rain','Clear','Showers'];
 const timeNames=['Morning','Midday','Golden hour','Blue hour','Night'];
@@ -102,6 +102,7 @@ function game(city,sound,notify,profile=driverHistory()){
       }
     }
     sample(p);
+    if(state.race?.rival)sample(state.race.rival);
     for(let c of boats)if(c!==p)sample(c);
     if(!state.race&&!state.practice){
       for(let c of roster)if(c!==p&&(c.route||c.recovering)&&dist(p,c)<201)sample(c);
@@ -177,6 +178,11 @@ function game(city,sound,notify,profile=driverHistory()){
     crowd.push({x,z,base:x,seed:1+i%16,motion:random()*TAU,dir,pace:.91+random()*.72,
       limit:x<-500?275:372,yaw:dir===1?PI:0,moving:true});
   }
+  for(let i=0;i<7;i++){
+    const {x,z,yaw,route}=traffic.coastal(i);
+    const c=auto(['suv','classic','sport','sedan'][i%4],paints[(7+i*3)%9],x,z,yaw,route);
+    c.speed=route.v;roster.push(c);
+  }
   const walkers=pedestrianSystem(crowd,roster,physics);
   // Store the impact in world space. This gives the camera and occupants
   // the same impulse even if the driver is looking sideways at contact.
@@ -219,7 +225,7 @@ function game(city,sound,notify,profile=driverHistory()){
         if(!state.race&&!state.practice&&p.indicator!==2)turnSignal(p,2,state.elapsed,true);
       }
     }
-    if(other&&force>8.7&&other.kind!=='police')heat(1);
+    if(!state.race&&other&&force>8.7&&other.kind!=='police')heat(1);
   }
   function heat(amount){
     const prev=state.heat;
@@ -436,7 +442,7 @@ function game(city,sound,notify,profile=driverHistory()){
     return {x,y,z,yaw,damage,indicator,signalStart,signalYaw,swept,autoHazard,blink};
   }
   function startRun(id,previous=null){
-    const course=runCatalog.find(c=>c.id===id);
+    const course=drivingEvents.find(c=>c.id===id);
     if(!course||player().overturned||player().tumble||state.practice||state.trip||!state.vehicle||state.vehicle.kind==='boat'||state.heat)return false;
     const p=player();
     // A closed road time trial is temporary. Keep the parked car, the GPS
@@ -446,6 +452,12 @@ function game(city,sound,notify,profile=driverHistory()){
       mode:state.mode,waypoint:state.waypoint,offset:state.offset,tilt:state.tilt,follow};
     else fixtures.exchange();
     state.slow=false;state.started=true;state.race=makeRun(course,previous);state.race.kind=p.kind;
+    if(course.duel){
+      const {x,z,yaw}=keyway.point(0,-2.45);
+      const rival=auto('classic',p.color===paints[5]?paints[2]:paints[5],x,z,yaw);
+      rival.stuck=0;rival.braking=true;
+      Object.assign(state.race,{rival,wet:state.wet,rivalArc:0,rivalTime:null});
+    }
     state.waypoint=null;
     gridPosition();sound.cue?.('count');
     return true;
@@ -485,7 +497,14 @@ function game(city,sound,notify,profile=driverHistory()){
     const before={x:p.x,z:p.z},index=run.index;
     driveVehicle(p,control,dt,context);
     drivetrain(p,dt);
+    if(run.rival)raceSol(run,p,dt,{collision:physics,wet:state.wet,assist:1,impact(){}},settle,bump);
     timeRun(run,before,p,dt,sound);
+    if(run.done&&run.rival){
+      run.won=run.rivalTime==null||run.time-run.penalty<run.rivalTime;
+      if(run.won){
+        run.unlocked=!profile.duels;profile.duels++;state.skill.dirty=true;
+      }
+    }
     routeTimer-=dt;
     if(routeTimer<=0||index!==run.index){
       state.route=runDirections(run,p,navigation);
@@ -866,7 +885,7 @@ function game(city,sound,notify,profile=driverHistory()){
       if(!boat){
         offset+=motion*rig.view.side;
         distance+=motion*rig.view.surge;
-        const grade=rig.view.grade*sin(yaw);
+        const grade=rig.view.grade*sin(yaw)-rig.view.gradeZ*cos(yaw);
         const acrossHill=grade*(far?.61:.71);
         height-=distance*acrossHill;
         aim+=acrossHill;
@@ -951,6 +970,14 @@ function game(city,sound,notify,profile=driverHistory()){
       const y0=y;
       y=mix(y,min(y,roof),ease01((24-abs(z))/13)*ease01((31-abs(x+480))/13));
       if(!hood)pitch+=Math.atan2(y0-y,max(2.8,distance))*.86;
+    }
+    if((boat||p.swim)&&z>349){
+      const k=keyway.nearest(x,z,16.8);
+      if(overWater(k)&&(!p.flight||!p.airborne)){
+        const beneath=min(y,k.y-2.065),orig=y;
+        y=mix(y,beneath,ease01((16.8-abs(k.v))/8));
+        if(!hood)pitch+=Math.atan2(orig-y,max(2.8,distance))*.86;
+      }
     }
     let submerged=0;
     if(depth>.01)({x,y,z,submerged}=diveCamera(x,y,z,p,renderTime(k),state.rain));
@@ -1083,6 +1110,14 @@ function game(city,sound,notify,profile=driverHistory()){
      const {x,z}=stuntDeck;
      out.push(baseObject(getG('practice ramp',practiceDeck),x,z,0,ground(x,z),17,165));
    }
+   function tiltToDeck(o,yaw){
+     const q=onParkway(o.x,o.z);
+     if(q){
+       const t=keyGrade(q);
+       o.motion=new Float32Array([0,0,t.x*sin(yaw)-t.z*cos(yaw),t.x*cos(yaw)+t.z*sin(yaw)]);
+     }
+     return o;
+   }
    if(run&&!run.done){
      if(run.ghost&&state.showGhost){
        const ghost=sampleTrace(run.previous.trace,run.time-(1-k)/90);
@@ -1095,7 +1130,7 @@ function game(city,sound,notify,profile=driverHistory()){
            const body=getG(kind+paints[0],g=>makeCar(g,kind,paints[0]));
            const car=baseObject(body,ghost.x,ghost.z,-ghost.yaw,ground(ghost.x,ghost.z),3,142);
            car.ghost=fade;car.transparent=true;
-           out.push(car);
+           out.push(tiltToDeck(car,ghost.yaw));
          }
        }
      }
@@ -1103,17 +1138,17 @@ function game(city,sound,notify,profile=driverHistory()){
        const g=run.course.gates[i];
        if(range2D(g,p)>238)continue;
        const shape=getG('gate'+g.finish,geo=>timingGate(geo,g.finish));
-       out.push(baseObject(shape,g.x,g.z,-g.yaw,ground(g.x,g.z),10.32,248));
+       out.push(tiltToDeck(baseObject(shape,g.x,g.z,-g.yaw,ground(g.x,g.z),10.32,248),g.yaw));
      }
    }
-   for(let item of closed?[active]:roster.concat(pursuit)){
+   for(let item of closed?(run?.rival?[active,run.rival]:[active]):roster.concat(pursuit)){
      if(dist(item,p)>195)continue;
      const c=pose(item,k);
      const vela=c.kind==='sport'&&(item===active||dist(c,p)<23||changeSeat?.car===item);
      c.body.self=c===p;
      c.shadow.alpha=c.airborne?clamp(.91-.211*(c.y-ground(c.x,c.z)),.095,.91):.91;
      c.body.vehicle[0]=c.braking?1:0;
-     c.body.vehicle[1]=+(!c.overturned&&(!!c.route||c===p||!!c.bar));
+     c.body.vehicle[1]=+(!c.overturned&&(!!c.route||c===p||!!c.bar||item===run?.rival));
      c.body.vehicle[2]=0;
      c.body.finish=paintFinish(c.color);
      c.body.blink=visibleSignal(c,renderTime(k),item===active,state.route);
@@ -1148,7 +1183,7 @@ function game(city,sound,notify,profile=driverHistory()){
        const glass=detail(vela?getG('Vela glass',velaGlass):getG('Cielo glass',cieloGlass));
        if(vela)glass.vehicle=c.body.vehicle;
        glass.damage=c.damage;glass.decal=glass.transparent=true;
-       if(item===active&&!changeSeat||item.route){
+       if(item===active&&!changeSeat||item.route||item===run?.rival){
          const seed=item===active?0:9;
          function occupant(name,seed,seat){
            const o=detail(vela?getG('Vela '+name+seed,g=>velaOccupant(g,seed,seat)):
@@ -1174,8 +1209,11 @@ function game(city,sound,notify,profile=driverHistory()){
       if(!o)continue;
       o.x=c.x;o.z=c.z;o.a=-c.yaw;o.y=o===c.shadow?ground(c.x,c.z)+.035:c.y;
       if(o===c.shadow){
-        const grade=onSpan(c.x,c.z)?deckGrade(c.x+480):0;
-        if(grade)(o.motion??=new Float32Array(4)).set([0,0,grade*sin(c.yaw),grade*cos(c.yaw)]);
+        const road=onParkway(c.x,c.z),gradient=road?keyGrade(road):null;
+        const grade=onSpan(c.x,c.z)?deckGrade(c.x+480):gradient?.x||0;
+        const cross=gradient?.z||0;
+        if(grade||cross)(o.motion??=new Float32Array(4)).set([0,0,
+          grade*sin(c.yaw)-cross*cos(c.yaw),grade*cos(c.yaw)+cross*sin(c.yaw)]);
         else o.motion=null;
       }
       if(o===c.bar){

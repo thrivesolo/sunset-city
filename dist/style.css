@@ -240,7 +240,7 @@ p,#mapHint {font-weight:470;font-size:14px;color:var(--muted);line-height:1.47}
 #places i {width:8px;height:8px;border-radius:50%;background:var(--dot);flex:none}
 #places button.selected,#trials button.selected {background:#ffb45124;box-shadow:inset 3px 0 var(--hot);color:#ffcf88}
 #trials {gap:7px}
-#trials button {display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 18px;font-size:18px;line-height:1.09}
+#trials button {display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:clamp(9px,1.61vh,16px) 17px;font-size:clamp(15px,2.28vh,18px);line-height:1.09}
 #trials small,#trials strong {font-size:12px;color:var(--muted);font-weight:500}
 #trials strong {color:#fff}
 #course {width:100%;height:clamp(150px,33vh,347px);border-radius:6px;margin-bottom:16px}
@@ -412,6 +412,9 @@ p,#mapHint {font-weight:470;font-size:14px;color:var(--muted);line-height:1.47}
   #places i {width:6px;height:6px}
   #trials {display:grid;grid-template-columns:1fr 1fr;gap:5px}
   #trials button {gap:5px;font-size:14px}
+  #trials button:first-child {grid-column:span 2;display:grid;grid-template-columns:1fr auto;align-items:center}
+  #trials button:first-child small {grid-row:2}
+  #trials button:first-child strong {grid-row:1/3;grid-column:2}
   #trials small,#trials strong {font-size:10px;letter-spacing:-.01em}
   #raceHint {margin-top:8px;font-size:11px}
   #course {height:23vh}
@@ -453,7 +456,9 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
   [data-mode=runs] h1,[data-mode=garage] h1 {font-size:25px}
   [data-mode=runs] .panelHead,[data-mode=garage] .panelHead {margin-bottom:9px}
   #trials {gap:4px}
-  #trials button {gap:3px;padding:8px 11px}
+  #trials button {gap:2px;padding:5px 10px;display:grid;grid-template-columns:1fr auto;align-items:center}
+  #trials button small {grid-row:2;grid-column:1/3}
+  #trials button strong {grid-column:2;grid-row:1;font-size:9px}
   #trials small,#trials strong {font-size:10px}
   #raceHint {margin-top:7px;font-size:11px}
   #course {height:clamp(90px,30vh,150px)}
@@ -644,4 +649,19 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
   #pinTouch button {width:28vw}
   #pinTouch button:nth-child(2),#pinTouch button:nth-child(4) {bottom:var(--bottom);right:36vw;height:56px}
   #pinHelp i {height:3px;margin:3px 0}
+}
+
+@media(max-width:540px) and (max-height:735px) and (orientation:portrait){
+  [data-mode=runs] #eyebrow {display:none}
+  [data-mode=runs] h1 {font-size:23px}
+  [data-mode=runs] .panelHead {margin-bottom:9px}
+  [data-screen=runs] {gap:8px}
+  #trials button {gap:3px;padding:7px 10px;font-size:13px}
+  #trials small {font-size:9px}
+  #raceHint {margin-top:5px}
+  #course {height:17vh}
+  #courseName {font-size:19px}
+  #courseTip {font-size:12px;margin:3px 0 8px}
+  #medals>div {padding-top:3px}
+  #medals span {margin-top:1px}
 }

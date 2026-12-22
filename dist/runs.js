@@ -104,6 +104,7 @@ function timeRun(run,before,p,dt,sound){
 // Project only between the last two gates. A nearby road on the other side
 // of a hairpin must never count as progress on the next leg of the course.
 function runDirections(run,p,navigation){
+  if(run.course.duel)return raceLine(run,p);
   const {course,index}=run,{gates,nodes}=course;
   const gate=gates[index];
   if(!gate)return null;
@@ -157,5 +158,101 @@ function timingGate(g,finish){
     g.label('FINISH',0,4.47,.129,4.08,.77,0,'#fff3ce','#151828','sans');
   }else{
     for(let i=0;i<22;i++)g.plane((i-10.5)*.74,0,.53,.15,.061,accent);
+  }
+}
+
+// Gate tangents are sampled on the same survey as the pavement. The sampled
+// line overlays the race map. Only the nine sector boundaries count as gates.
+function pelicanDash(){
+  const length=keyway.total,nodes=[],gates=[];
+  for(let i=0;i<=180;i++){
+    const arc=length*i/180,q=keyway.at(arc);
+    nodes.push({x:q.x,z:q.z,arc,dx:q.dx,dz:q.dz,yaw:atan2(q.dx,-q.dz)});
+    if(i&&i%20===0)gates.push({...nodes[i],segment:i-1,finish:i===180});
+  }
+  return {id:'pelican',name:'Pelican Dash',style:'Head to head',duel:true,
+    description:'Beat Sol’s Cielo 72 to Pilot Way. Brake before the bends and look for a clean pass on the straights.',
+    targets:[39,45,55],length,nodes,gates};
+}
+const drivingEvents=[pelicanDash(),...runCatalog];
+
+function raceLine(run,p){
+  const {course,index}=run,gate=course.gates[index];
+  if(!gate)return null;
+  const nearest=keyway.nearest(p.x,p.z,17);
+  const s=nearest?.s??(p.x< -580?course.length:0);
+  const q=keyway.at(s);
+  run.progress=clamp(s,course.gates[index-1]?.arc||0,gate.arc);
+  run.missed=s>gate.arc+3||!nearest&&s>0;
+  run.wrongWay=abs(nearAngle(p.yaw,atan2(q.dx,-q.dz)))>2.21&&p.speed>3;
+  const meters=course.length-run.progress;
+  const path=[q,...course.nodes.filter(n=>n.arc>s+.6)];
+  const dist=gate.arc-s;
+  // Warn about the next bend early enough to actually brake for it.
+  let turn='straight',distance=dist,street=gate.finish?'Finish line':'Gate '+(index+1);
+  for(let d=12;d<min(141,meters);d+=7){
+    const t=keyway.at(s+d);
+    if(abs(t.bend)<.0074)continue;
+    if(d>dist+35)break;
+    distance=d;turn=t.bend>0?'right':'left';street=turn==='right'?'Right bend':'Left bend';
+    break;
+  }
+  if(run.missed||run.wrongWay)return {path:[p,gate],meters,street:'Return to gate',turn:'uturn',distance:0};
+  return {path,meters,street,turn,distance,curve:true,pace:keyPace(p,q,run.wet,2.35,38,.865)};
+}
+
+// The Cielo feeds ordinary throttle, brake and steering commands to the
+// same wheel solver as the player. There is no on-rails position update.
+function raceSol(run,driver,dt,context,settle,bump){
+  const c=run.rival;
+  if(run.rivalTime!=null){
+    if(c.speed>.1){
+      driveVehicle(c,{gas:0,brake:1,steer:clamp(-c.yawRate,-1,1),handbrake:false},dt,context);
+      drivetrain(c,dt);
+    }else if(c.speed!==0)settle(c);
+    return;
+  }
+  const last={x:c.x,z:c.z},q=keyway.nearest(c.x,c.z,16)||{...keyway.at(0),v:-2.45};
+  const lead=keyway.nearest(driver.x,driver.z);
+  let lane=-2.45;
+  // Move into the empty lane before catching a slower car. Hold the chosen
+  // side until its rear bumper is clear, even if the other car changes line.
+  const gap=lead?lead.s-q.s:Infinity;
+  if(gap>46||gap< -9)c.pass=null;
+  if(c.pass==null&&gap>4&&gap<max(20,(c.speed-driver.speed)*1.9)&&abs(lead.v-lane)<3.1)c.pass=2.57;
+  if(c.pass!=null)lane=c.pass;
+  c.aimLane=approach(c.aimLane??-2.45,lane,1.13,dt);
+  let target=keyPace(c,q,context.wet,c.aimLane,27.6,.663);
+  if(gap>0&&gap<27&&abs(lead.v-q.v)<2.43)
+    target=min(target,sqrt(max(0,(gap-5.42)*13)+max(0,driver.speed)**2));
+  const delta=target-c.speed,steer=keySteering(c,q,1,c.aimLane);
+  const input={steer,gas:clamp(delta*.36+.094),brake:clamp(-delta*.34),handbrake:false};
+  if(target<.25&&c.speed<.29)Object.assign(input,{gas:0,brake:0,handbrake:true});
+  driveVehicle(c,input,dt,context);
+  drivetrain(c,dt);
+  const hit=carContact(driver,c);
+  if(hit){
+    resolveCarContact(driver,c,hit,context.collision);
+    c.recovering=false;
+    bump(hit.approach,c,false,hit);
+  }
+  const finish=run.course.gates.at(-1);
+  const f=crossing(last,c,finish);
+  if(f>=0){
+    run.rivalTime=run.time-run.penalty+dt*f;
+    run.rivalArc=run.course.length;
+    return;
+  }
+  // A spin or a pile-up can leave the rival pinned against the guardrail.
+  // Use a safe recovery behind its last position, never ahead of the player.
+  c.stuck=q.s<run.rivalArc-.3||abs(nearAngle(c.yaw,atan2(q.dx,-q.dz)))>1.44||
+    c.overturned||run.time>4&&c.speed<1.2?c.stuck+dt:0;
+  run.rivalArc=max(run.rivalArc-.29*dt,q.s);
+  if(c.stuck>3.45){
+    const back=keyway.point(max(0,run.rivalArc-15),lane);
+    if(range2D(driver,back)>6.2){
+      settle(c);Object.assign(c,back);
+      c.aimLane=lane;c.stuck=0;run.rivalArc=back.s;
+    }
   }
 }

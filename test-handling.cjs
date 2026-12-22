@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const load=file=>fs.readFileSync(__dirname+'/dist/'+file,'utf8');
 const {chassis,createCollisionWorld,carContact,resolveCarContact,driveVehicle,
   resetDynamics,recoverVehicle,velocityAt}=Function(
-  ['engine.js','headland.js','resorts.js','visits.js','world.js','routes.js','handling.js'].map(load).join('\n;\n')+
+  ['engine.js','keyway.js','headland.js','resorts.js','visits.js','world.js','routes.js','handling.js'].map(load).join('\n;\n')+
   '\nreturn {chassis,createCollisionWorld,carContact,resolveCarContact,driveVehicle,resetDynamics,recoverVehicle,velocityAt}'
 )();
 const dt=1/90;

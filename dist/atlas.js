@@ -13,6 +13,12 @@ function cityChart(city,network){
     for(let [x,z,w,h] of [[-407,-419,456,838],[-801,-321,258,642]])
       rect(x-margin,z-margin,w+margin*2,h+margin*2,tint);
   }
+  for(const [margin,tint] of [[19,'#214c59'],[10,'#295560'],[2,'#ba9472'],[0,'#416649']]){
+    const {x,z,rx,rz}=pelicanKey;
+    c.beginPath();c.ellipse(x,z,rx+margin,rz+margin,0,0,TAU);
+    c.fillStyle=tint;c.fill();
+  }
+  rect(-266,462,64,20,'#394853');rect(-241,487,14.52,7.4,'#6ba29b');
   rect(18,-419,31,838,'#836e5b');
   rect(18,-419,3,838,'#ba9472');
   rect(22,-83,80,14,'#b5997c');
@@ -40,6 +46,8 @@ function cityChart(city,network){
   for(let [d,paint] of [[18,'#101b26'],[13,'#81929c'],[10,'#a0afb6']]){
     c.beginPath();
     for(let {a,b} of network.edges){c.moveTo(a.x,a.z);c.lineTo(b.x,b.z)}
+    c.moveTo(0,384);
+    for(let q of keyway.samples)c.lineTo(q.x,q.z);
     c.lineCap='round';c.strokeStyle=paint;c.lineWidth=d;c.stroke();
   }
   for(let x of roadsX)if(x===0||x===-384||x===-768){
@@ -69,10 +77,11 @@ function createAtlas(city,sim,onPin){
   const pinPath=new Path2D('M-8 -3A8 8 0 1 1 8 -3Q8 2 0 12Q-8 2 -8 -3Z');
   const arrow=new Path2D('M0 -13L9 9L0 5L-9 9Z');
   const mini=$('radar'),large=$('bigmap');
-  const map={x:-351,z:0,zoom:1},pointers=new Map();
+  const map={x:-351,z:58,zoom:1},pointers=new Map();
   let scale=1,previous=null,pan=false,miniScale=1;
+  const labels=[];
   function overview(){
-    Object.assign(map,{x:-351,z:0,zoom:1});paint(large);
+    Object.assign(map,{x:-351,z:58,zoom:1});paint(large);
   }
   function locate(){
     const p=sim.player();Object.assign(map,{x:p.x,z:p.z,zoom:2.84});paint(large);
@@ -91,7 +100,7 @@ function createAtlas(city,sim,onPin){
       canvas.width=round(W*ratio);canvas.height=round(H*ratio);
     }
     const c=canvas.getContext('2d');
-    let yaw=0,origin=map,k=min(W/1020,H/976)*map.zoom;
+    let yaw=0,origin=map,k=min(W/1020,H/1055)*map.zoom;
     if(small){
       origin=p;yaw=s.camera.yaw??p.yaw;
       const target=W/(p.flight&&p.airborne?581:p.kind==='boat'?370:p.kind?245+abs(p.speed)*2.73:162);
@@ -180,7 +189,7 @@ function createAtlas(city,sim,onPin){
     if(path){
       const color=course||run||s.trip||s.rescue?'#7df3d9':'#ffb649';
       line(path,small?6:7,'#0a1726e0');line(path,small?3.34:4.46,color);
-      if(full&&k>1)for(const joint of path.slice(1,-1))mark(joint,()=>fillCircle(2.45,'#fff4c9'));
+      if(full&&k>1&&!run?.rival)for(const joint of path.slice(1,-1))if(joint.parkway==null)mark(joint,()=>fillCircle(2.45,'#fff4c9'));
     }
     if(!course&&!run&&s.route?.leg){
       c.save();
@@ -188,20 +197,49 @@ function createAtlas(city,sim,onPin){
       line(s.route.leg,5.2,'#0a1726de');line(s.route.leg,2.93,'#ffce7a');
       c.restore();
     }
+    // Street-level attractions cluster around Ocean Drive. Place the
+    // captions in screen pixels, reserving the icons and player arrow first.
+    // The captions double as larger tap targets on the full map.
+    const obstacles=[];
+    const xy=v=>[cx+(v.x-origin.x)*k,cy+(v.z-origin.z)*k];
+    const radius=clamp(k*19,9.5,15);
+    if(full){
+      labels.length=0;
+      const reserve=(q,r)=>obstacles.push([...xy(q),r,r]);
+      reserve(p,15);
+      if(s.waypoint)reserve(s.waypoint,12);
+      if(s.parked)reserve(s.parked,13);
+      for(let item of sights)reserve(item,radius+1);
+      for(let d of sunDiscs)if(!(s.profile.discs&d.mask))reserve(d,clamp(k*9.62,5.1,10));
+      obstacles.push([W-29,H-93,28,92],[W-27,36,25,32]);
+    }
+    function caption(item,r,colour){
+      const [x,y]=xy(item),size=clamp(k*17,10.6,13);
+      if(x<0||x>W||y<0||y>H)return;
+      c.font='bold '+size+'px Arial,sans-serif';
+      const a=.5*c.measureText(item.name).width+2,b=size*.5+2;
+      const side=r+a+3,row=r+b+1;
+      const across=item.x< -670||item.x>0?1:-1;
+      const horizontal=[[across*side,0],[-across*side,0]],vertical=[[0,row],[0,-row]];
+      const slots=across>0?[...horizontal,...vertical]:[...vertical,...horizontal];
+      for(const d of [-1,1])for(const way of [across,-across])
+        slots.push([way*(a+r*.68+2),d*(b+r*.68+1)],[way*a*.57,d*row]);
+      for(const [u,v] of slots){
+        const X=x+u,Y=y+v;
+        if(X<a+2||X>W-a-2||Y<b+2||Y>H-b-2||
+          obstacles.some(([i,j,h,t])=>abs(i-X)<a+h+.82&&abs(j-Y)<b+t+.82))continue;
+        obstacles.push([X,Y,a,b]);labels.push({item,x:X-W*.5,z:Y-H*.5,a,b});
+        label(item.name,u,v,size,'center',colour);return;
+      }
+    }
     if(!run&&!course)for(let item of sights){
       if(s.waypoint?.name===item.name||small&&range2D(item,p)*k<20)continue;
       mark(item,()=>{
-        const r=small?9:clamp(k*19,10,15);
+        const r=small?9:radius;
         fillCircle(r+1.1,'#101f2d');fillCircle(r,item.color);
         c.save();c.scale(r/14.82,r/14.82);
         c.strokeStyle='#152532';c.lineWidth=2.16;c.stroke(marks[item.symbol]);c.restore();
-        if(full&&k>.46){
-          const edge=item.x< -670||item.x>0;
-          const right=edge&&cx+(item.x-origin.x)*k+r+item.name.length*7.6+10>W;
-          const playerOverlaps=edge&&abs(p.z-item.z)*k<16&&abs(p.x-item.x)*k<99;
-          const offset=item.symbol==='fish'?-25:item.symbol==='wheel'&&k<2?19:playerOverlaps?(p.z>=item.z?-20:20):0;
-          label(item.name,right?-r-5:edge?r+5:0,edge?offset:r+10,clamp(k*17,11,13),right?'right':edge?'left':'center');
-        }
+        if(full&&k>.375)caption(item,r);
       });
     }
     if(!course&&!run&&!s.practice&&(full||p.swim||p.kind==='boat')){
@@ -212,7 +250,7 @@ function createAtlas(city,sim,onPin){
           fillCircle(r+1.45,'#101f2d');fillCircle(r,'#ef4939');
           c.beginPath();c.lineWidth=r*.421;c.moveTo(-r*.701,-r*.701);c.lineTo(r*.701,r*.701);
           c.strokeStyle='#fff9d7';c.stroke();
-          if(full&&k>1.09)label(d.name,r+5,0,11.5,'left','#ffebb8');
+          if(full&&k>1.09)caption(d,r,'#ffebb8');
         });
       }
     }
@@ -254,6 +292,10 @@ function createAtlas(city,sim,onPin){
         if(track.gates[i].finish)continue;
         mark(track.gates[i],()=>{fillCircle(3.6,'#182535');fillCircle(2,'#e8fff9')});
       }
+      if(!course&&run.rival)mark(run.rival,()=>{
+        c.rotate(run.rival.yaw-yaw);c.scale(.722,.722);c.fillStyle='#ffac40';
+        c.strokeStyle='#341d06';c.lineWidth=3.4;c.stroke(arrow);c.fill(arrow);
+      });
       if(!course&&run.ghost)mark(run.ghost,()=>{
         c.rotate(run.ghost.yaw-yaw);c.scale(.795,.795);c.fillStyle='#e0e1f5bf';
         c.strokeStyle='#122137';c.lineWidth=2;c.stroke(arrow);c.fill(arrow);
@@ -331,9 +373,11 @@ function createAtlas(city,sim,onPin){
     pointers.delete(e.pointerId);previous=centroid();
     if(e.type!=='pointerup'||pan||s.race||s.trip||s.rescue||s.tour)return;
     const q=local(e),x=map.x+q.x/scale,z=map.z+q.z/scale;
+    const text=labels.find(d=>abs(q.x-d.x)<=d.a&&abs(q.z-d.z)<=d.b);
+    if(text){onPin(text.item.x,text.item.z,text.item);return}
     const site=s.parked&&hypot(x-s.parked.x,z-s.parked.z)*scale<13?s.parked:
       sunDiscs.find(v=>!(s.profile.discs&v.mask)&&hypot(x-v.x,z-v.z)*scale<10)||
-      sights.find(v=>hypot(x-v.x,z-v.z)*scale<17);
+      sights.filter(v=>hypot(x-v.x,z-v.z)*scale<17).sort((a,b)=>hypot(a.x-x,a.z-z)-hypot(b.x-x,b.z-z))[0];
     onPin(x,z,site);
   };
   return {overview,locate,zoom,refresh:()=>paint(large),radar:()=>paint(mini),course:trial=>paint($('course'),trial)};

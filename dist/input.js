@@ -2,18 +2,18 @@
 const controlGuide={
   keys:[
     ['Drive or move','W A S D'],['Move or steer','Arrow keys'],['Brake, then reverse','S'],['Handbrake or jump','Space'],
-    ['Hold to cruise in traffic','Shift'],['Crouch or stand','X'],['Sprint or swim fast','Shift'],['Dive beneath water, release to surface','Hold Space'],['Collect sun disc','F'],['Fish at Sundial Pier','F'],['Sit or stand','F'],['Starling jukebox or play Riptide','F'],['Pinball flippers','A / D'],['Launch or replay','Hold Space'],['Nudge table','X'],['Pass time while seated','Hold Space'],['Sip at a café','X'],['Mirage rooftop pool','F then X'],['Swim a length or time a stroke','Hold or tap Space'],['Climb lighthouse','F then W'],['Skip to gallery','Space'],['Binoculars, aim','C, WASD'],['Hold to cast or reel','Space'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
+    ['Cruise, follow parkway bends','Shift'],['Crouch or stand','X'],['Sprint or swim fast','Shift'],['Dive beneath water, release to surface','Hold Space'],['Collect sun disc','F'],['Fish at Sundial Pier','F'],['Sit or stand','F'],['Starling jukebox or play Riptide','F'],['Pinball flippers','A / D'],['Launch or replay','Hold Space'],['Nudge table','X'],['Pass time while seated','Hold Space'],['Sip at a café','X'],['Mirage rooftop pool','F then X'],['Swim a length or time a stroke','Hold or tap Space'],['Climb lighthouse','F then W'],['Skip to gallery','Space'],['Binoculars, aim','C, WASD'],['Hold to cast or reel','Space'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
     ['Dive and recover','Z'],['Seaplane climb or descend','W / S'],['Bank left or right','A / D'],['Hold to land on water','Space'],['Seaplane boost','Shift'],['Sky Trail in a seaplane','X or Y'],['Slow motion','N'],['Stunt practice','U'],
     ['Turn signals',',  /  .'],['Hazard lights','X'],['Look behind','V'],['Look left or right','Q / E'],['Horn','H'],['Radio','R'],
     ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City map','M'],
-    ['Time trials','J'],['Bay Rides','Y'],['Coast Watch at sea','X or Y'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
+    ['Races and trials','J'],['Bay Rides','Y'],['Coast Watch at sea','X or Y'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
     ['Menu or resume','Esc / P'],['Controls','?']
   ],
   gamepad:[
     ['Steer or move','Left stick'],['Look around','Right stick'],['Accelerate','RT'],['Brake or reverse','LT'],
     ['Handbrake, jump or hold to dive','A'],['Crouch, hazards or Coast Watch','B'],['Cruise, sprint or swim fast','LB'],['Enter, exit or ride','Y'],['Fish, then cast or reel','Y  /  A'],['Pinball flippers','LT / RT'],['Launch or nudge','A / B'],['Horn','X'],
     ['Change camera','RB'],['Look behind','Right stick click'],['Radio','D-pad left'],['Weather','D-pad right'],
-    ['Time of day','D-pad up'],['Time trials','D-pad down'],['City map','View'],['Pause','Menu'],
+    ['Time of day','D-pad up'],['Races and trials','D-pad down'],['City map','View'],['Pause','Menu'],
     ['Seaplane climb or descend','RT / LT'],['Bank or boost','Left stick / LB'],['Land on water','Hold A'],['Sit, pass time or sip','Y / A / B'],['Mirage 50 m and stroke','B / A'],['Sky Trail','B'],['Bay Rides and garage','Menu'],['Navigate menus','D-pad'],['Select or back','A / B']
   ],
   touch:[

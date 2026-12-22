@@ -29,6 +29,7 @@ const materialCodes=Object.freeze({
   'f':-19,'g':-20,'y':-21, // foliage, red and yellow blossom
   'j':-22, // fountain jets
   'h':-23, // transparent safety glass
+  'k':-37, // road with surveyed lateral coordinates
   'q':-35, // pinball steel
   'p':-36, // elevated pool
   's':-34, // lime stucco

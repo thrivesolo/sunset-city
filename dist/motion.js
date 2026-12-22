@@ -75,7 +75,7 @@ function stepWalker(p,dt,control,view,world){
   const x=p.x+p.vx*dt,z=p.z+p.vz*dt;
   // Stay on the current level at the high bridge. A swimmer passes
   // below the traffic. A person on the deck cannot walk through its rail.
-  if(p.swim&&abs(x+480)<76&&abs(z)<21.4){
+  if(p.swim&&(abs(x+480)<76&&abs(z)<21.4||keyPassage(x,z)||keyPassage(p.x,p.z))){
     if(inWater(x,z,.33)){p.x=x;p.z=z}
   }else if(onSpan(p.x,p.z)&&!p.swim&&abs(p.x+480)<76.1){
     if(abs(z)<8.81||abs(z)<abs(p.z))physics.translate(p,p.vx*dt,p.vz*dt,.323);

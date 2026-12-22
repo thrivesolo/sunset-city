@@ -167,7 +167,9 @@ function createDashboard(sim,atlas,options){
     if(car&&!globalHide()&&!$('speed').hidden)draw(car,options.metric);
     if(r){
       const {course,index,countdown,time}=r;
-      uiText($('stageTitle'),course.name);
+      const lead=r.progress-r.rivalArc;
+      const duel=r.rival&&!countdown;
+      uiText($('stageTitle'),duel?(r.rivalTime!=null?'Sol finished':lead>=0?'1st  ·  You':'2nd  ·  You'):course.name);
       uiText($('gateCount'),min(index+1,course.gates.length)+' / '+course.gates.length);
       uiText($('splitTime'),elapsedText(time));
       gauge.style.transform='scaleX('+clamp(r.progress/course.length)+')';
@@ -181,8 +183,8 @@ function createDashboard(sim,atlas,options){
       }
       const delta=$('delta');
       const displayDelta=r.flash>0&&r.delta!==null;
-      uiText(delta,displayDelta?(r.delta>0?'+':'')+r.delta.toFixed(2):r.flash>0?'Gate '+index:'');
-      delta.className=displayDelta&&r.delta>0?'positive':'negative';
+      uiText(delta,displayDelta?(r.delta>0?'+':'')+r.delta.toFixed(2):r.flash>0?'Gate '+index:duel&&abs(lead)>1?distance(abs(lead)):'');
+      delta.className=(displayDelta?r.delta>0:duel&&lead<0)?'positive':'negative';
     }else lights.hidden=true;
     stage.hidden=!r;exit.hidden=!!r;
     const ticket=s.trip,receipt=s.receipt,rescue=s.rescue;
@@ -280,8 +282,8 @@ function createDashboard(sim,atlas,options){
     if(route){
       const turn=route.turn;
       const onRoad=car&&!boat;
-      const corner=onRoad&&(turn==='left'||turn==='right')&&p.speed>11&&
-        route.distance<13+approachDistance(p,s.wet,9.5);
+      const corner=onRoad&&(turn==='left'||turn==='right')&&p.speed>(route.curve?route.pace:11)&&
+        route.distance<13+approachDistance(p,s.wet,route.curve?route.pace:9.5);
       const slowDown=onRoad&&(ticket||turn==='park')&&
         (turn==='finish'||turn==='park')&&p.speed>3&&route.distance<approachDistance(p,s.wet)+1;
       const crest=onRoad&&p.speed>crestSpeed(p,s.wet,.48);

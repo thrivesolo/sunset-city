@@ -44,6 +44,11 @@ function drivetrain(c,dt){
   c.rpm=approach(c.rpm||876,min(7450,rpm),gear<1?8:14,dt);
 }
 function roadSurface(x,z){
+  if(z>297){
+    const k=onParkway(x,z);
+    if(k)return keyLane(k.s,k.v)?'paving':'asphalt';
+    if(onKey(x,z))return keyRoad(x,z)?'asphalt':keyRadius(x,z)>.834?'sand':'grass';
+  }
   if(onSpan(x,z))return 'asphalt';
   if(headland(x,z))return 'paving';
   if(x>23.6)return pierDeck(x,z)?'timber':'sand';
@@ -222,7 +227,7 @@ function resetDynamics(c){
   c.lateral=c.spinRate=c.yawRate=c.pitchRate=c.rollRate=c.slide=0;
   c.recovering=false;c.rejoin=null;c.recoveryTime=0;
   c.overturned=false;c.tumble=c.deck=null;
-  c.surge=c.sway=c.rideRate=c.heave=c.airTime=c.grade=c.lastStrike=0;
+  c.surge=c.sway=c.rideRate=c.heave=c.airTime=c.grade=c.gradeZ=c.lastStrike=0;
   c.travel=new Float32Array(4);c.support=null;c.loadPulse=null;c.normal=1;
   c.ax=c.ay=c.rack=c.throttle=c.brakePressure=c.reverseDelay=c.driftHold=0;
   c.burnout=c.wheelspin=c.frontSlip=c.rearSlip=c.gripUse=c.absPulse=0;
@@ -380,20 +385,30 @@ function rideHeight(c,collision,here,dt,speed,impact,contact){
   const sn=sin(c.yaw),cs=cos(c.yaw);
   const span=onSpan(c.x,c.z),local=c.x+480;
   const vx=sn*c.speed+cs*c.lateral;
-  const grade=span?deckGrade(local):0;
-  const vertical=grade*vx;
-  c.grade=grade;
+  const parkway=onParkway(c.x,c.z),raised=span||!!parkway;
+  const riseVector=parkway?keyGrade(parkway):null;
+  const grade=span?deckGrade(local):riseVector?.x||0;
+  const vz=-cs*c.speed+sn*c.lateral;
+  c.grade=grade;c.gradeZ=riseVector?.z||0;
+  const vertical=grade*vx+c.gradeZ*vz;
   const curvature=span?(abs(local)<spanCrown?-spanGrade/spanCrown:
     abs(local)>spanHalf-spanToe?spanGrade/spanToe:0):0;
   // The Vela's aerodynamic load grows with dynamic pressure. A road
   // car loses contact sooner at equal speed, but has a lower top speed.
   const gravity=9.81+(c.kind==='sport'?.00058:.00017)*speed*speed;
-  const normal=1+vx*vx*curvature/gravity;
+  let normal=1+vx*vx*curvature/gravity;
+  if(parkway){
+    const {s,dx,dz}=parkway;
+    const curve=(keyway.elevation(s+3)+keyway.elevation(s-3)-2*parkway.y)/9;
+    normal+=curve*(vx*dx+vz*dz)**2/gravity;
+  }
   c.normal=clamp(normal,.17,1.39);
   // A fast enough pass over the convex crest physically unloads all four
   // tyres. Leave along the previous tangent and land on the downslope.
   let airStep=dt;
-  if(normal<0&&!c.airborne&&vertical>.25&&abs(local-vx*dt)>=spanCrown-1e-7){
+  if(normal<0&&parkway&&!c.airborne&&vertical>.25){
+    c.airborne=true;c.y=max(here,c.y);c.vy=vertical;
+  }else if(normal<0&&span&&!c.airborne&&vertical>.25&&abs(local-vx*dt)>=spanCrown-1e-7){
     // Take off exactly at the transition to the convex curve. Using a
     // whole time step here would make launch depend on sampling phase.
     c.airborne=true;c.y=deckLift(spanCrown)-.031;
@@ -420,7 +435,7 @@ function rideHeight(c,collision,here,dt,speed,impact,contact){
     c.y=level;c.vy=0;c.support=null;c.loadPulse=null;c.heave=c.rideRate=0;
     return [0,0];
   }
-  if(level>.15&&!span){
+  if(level>.15&&!raised&&!onKey(c.x,c.z)){
     c.y=level;c.vy=clamp((level-here)/dt,-8,11);
     c.support=null;c.loadPulse=null;c.heave=c.rideRate=0;
     return [.195*cs,-.195*sn];
@@ -464,8 +479,8 @@ function rideHeight(c,collision,here,dt,speed,impact,contact){
   }
   const rest=(h[0]+h[1]+h[2]+h[3])*.25;
   const spring=cfg.spring*1.32;
-  const base=span?surface:0,goal=rest-base;
-  const deflection=span?(c.heave||0):c.y;
+  const base=raised?surface:0,goal=rest-base;
+  const deflection=raised?(c.heave||0):c.y;
   c.rideRate=((c.rideRate||0)+dt*spring*spring*(goal-deflection))/(1+1.39*spring*dt);
   c.y=clamp(base+deflection+c.rideRate*dt,rest-.108,rest+.108);
   c.heave=c.y-surface;c.vy=vertical;
@@ -738,7 +753,8 @@ function drivePatches(c,control,dt,wet,assist=1,wetAt=null){
   let rate=clamp(turn+yawAcc*dt,-2.81,2.81);
   const low=1-clamp((speed-1.5)/3.8);
   const gravity=9.81*(c.grade||0)*clamp(speed*.91);
-  const newV=v+(longitudinal-gravity*sn)*dt;
+  const crossGravity=9.81*(c.gradeZ||0)*clamp(speed*.91);
+  const newV=v+(longitudinal-gravity*sn+crossGravity*cs)*dt;
   let forward=Math.sign(newV)*max(0,abs(newV)-dt*resistance);
   // Brake pressure takes time to bleed off. Even on a fast pedal
   // change, that residual pressure must not drive the car backwards.
@@ -752,7 +768,7 @@ function drivePatches(c,control,dt,wet,assist=1,wetAt=null){
   // Blend into it instead of dividing by a vanishing forward velocity.
   const parking=forward*Math.tan(delta)/base;
   rate=mix(rate,parking,low*clamp(dt*22));
-  c.speed=forward;c.lateral=u+(lateral-gravity*cs)*dt;
+  c.speed=forward;c.lateral=u+(lateral-gravity*cs-crossGravity*sn)*dt;
   c.yawRate=abs(forward)<.035?0:rate;
   if(low>0&&abs(spin)<.15)c.lateral=mix(c.lateral,b*parking,low*clamp(dt*14));
   if(abs(c.lateral)<.006)c.lateral=0;

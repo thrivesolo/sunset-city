@@ -69,7 +69,7 @@ function makeRoadNetwork(){
     }
     return line;
   }
-  return {nodes,edges,project,path,at};
+  return {nodes,edges,project,path:(from,to)=>parkwayRoute(from,to,path),at};
 }
 
 // A short walking leg joins the street to the actual entrance. Use the
@@ -202,6 +202,13 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
       const land=destination(x,z,site.shore,player);
       return {...land,diveSite:site};
     }
+    if(onParkway(x,z)||onKey(x,z)){
+      if(onKey(x,z)&&player.kind&&!site?.parkway){
+        const stop={x:pelicanKey.x,z:473},leg=foot.local(stop,target,true);
+        if(leg)return {...target,driveEnd:stop,walk:pathLength(leg),leg,name:'Pelican Key',marine:false};
+      }
+      return {...target,name:site?.name||street(x,z),marine:false,parkway:true};
+    }
     const plaza=site===poi[5]||site===poi[6];
     if(site&&!plaza){
       const door=entrance(site);
@@ -257,13 +264,15 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
       }else if(c&&!direct&&!(walk&&c===stop)){
         const delta=nearAngle(bearing,headingTo(b,c));
         turn=delta>0?'right':'left';
-        distance=range2D(a,b);streetName=roadName(b,c);
+        distance=range2D(a,b);streetName=b.parkway!=null&&c.parkway!=null?'Pelican Parkway':roadName(b,c);
         if(abs(delta)<.31)turn='straight';
       }else if(direct){
         turn='water';distance=range2D(a,b);
         if(c)streetName='Follow the coast';
       }
     }
+    if(!direct&&path[0]?.parkway!=null)
+      ({turn,distance,street:streetName}=parkwayDirections(path,player,turn,distance,streetName));
     return {path,turn,distance,meters:max(meters,range2D(player,stop))+walk,street:streetName,
       walk,leg:walk?target.leg:null};
   }
@@ -309,7 +318,7 @@ function fairway(path,p,boats,clear){
 // Only the central fairway clears a Marlin. The two lower bridges still
 // divide the outer basins. Keep the fender piles out of the GPS corridor.
 const waterBarriers=[
-  ...gannetQuay,[bell.x-1.143,bell.x+1.143,bell.z-1.143,bell.z+1.143],
+  ...keyBanks.obstacles,...gannetQuay,[bell.x-1.143,bell.x+1.143,bell.z-1.143,bell.z+1.143],
   [-407,49,-419,419],[-801,-543,-321,321],[22,103,-84,-68],[61,99,-96,-56],
   ...bridges.filter(Boolean).map(z=>[-546,-403,z-10,z+10]),
   [-546,-496,-12,12],[-464,-403,-12,12],[-501,-496,-21,21],[-464,-459,-21,21]

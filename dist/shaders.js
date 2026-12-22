@@ -677,9 +677,14 @@ vec3 asphalt(vec3 albedo,vec3 dir,vec3 n,float dist,float mode,float shadow,vec3
   // Two wheel tracks per lane. Fade wear as the lanes meet in a junction.
   vec2 axial=abs(fract(q/96.+.5)-.5)*96.;
   float lane=min(axial.x,axial.y),run=max(axial.x,axial.y);
+  if(mode==-37.){lane=abs(tex.x-.5)*24.;run=35.;}
   float traffic=smoothstep(7.,16.,run)*(1.-smoothstep(7.55,9.,lane));
   float lateral=abs(fract((lane+.12)/4.07)-.5)*4.07;
   float track=(1.-smoothstep(.22,.8,abs(lateral-.82)+.22*(wide.g-.5)))*traffic;
+  if(mode==-37.){
+    lateral=abs(lane-2.468);
+    track=(1.-smoothstep(.21,.86,abs(lateral-.811)+.17*(wide.g-.5)));
+  }
   float seam=(1.-smoothstep(.021,.079,abs(lateral-1.982+.047*t.g)))*traffic;
   float close=1.-smoothstep(30.,89.,dist);
   float aggregate=(grain.b-.5)*.59+(t.b-.5)*.38;
@@ -695,6 +700,7 @@ vec3 asphalt(vec3 albedo,vec3 dir,vec3 n,float dist,float mode,float shadow,vec3
   wetness=max(wetness,washAt(q,vec2(wide.r,grain.g)));
   float moisture=smoothstep(.34,.71,wetness);
   vec3 normal=normalize(vec3((t.gb-.5)*(.17-.12*moisture),1.).xzy);
+  if(mode==-37.)normal=normalize(normal+vec3(n.x,0.,n.z)*sign(n.y));
   vec3 ref=reflect(dir,normal);
   float angle=pow(1.-sat(-dot(normal,dir)),3.);
   vec3 specLight=mix(vec3(.82,.872,.952),vec3(1.25,.781,.393),dusk);
@@ -1115,7 +1121,7 @@ void main(){
     rgb=glazing(albedo,dir,n,dist,mode==-12.);
     rgb+=vec3(1.28,.97,.541)*shadow*pow(facing,296.)*(1.-rain);
     emission=night*smoothstep(.66,1.16,max(rgb.r,rgb.b))*.69;
-  }else if(mode==3.||mode==-5.){
+  }else if(mode==3.||mode==-5.||mode==-37.){
     rgb=asphalt(albedo,dir,n,dist,mode,shadow,lit);
   }else if(mode==-35.){
     // Concentrated specular response from both fluorescent rails. A
@@ -1155,7 +1161,7 @@ void main(){
     // grazing angles. Keep the darker tint on the lower body panels.
     if(enamel&&trim.x>.5){
       float u=smoothstep(.07,.873,1.-sat(-dot(n,dir))+.124*dot(n,light));
-      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):trim.x<4.5?vec3(1.,.786,.189):trim.x<5.5?vec3(.078,.872,.693):trim.x<6.5?vec3(1.,.201,.097):trim.x<7.5?vec3(.169,.89,.896):vec3(1.,.934,.413);
+      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):trim.x<4.5?vec3(1.,.786,.189):trim.x<5.5?vec3(.078,.872,.693):trim.x<6.5?vec3(1.,.201,.097):trim.x<7.5?vec3(.169,.89,.896):trim.x<8.5?vec3(1.,.934,.413):vec3(1.,.492,.274);
       float v=clamp(max(albedo.r,max(albedo.g,albedo.b))*1.628,.13,1.);
       albedo=mix(albedo*1.13,side*v,u);
       float flake=texture(surface,world.xz*1.82+world.y*vec2(.97,1.17)).b;

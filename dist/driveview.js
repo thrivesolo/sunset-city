@@ -28,10 +28,10 @@ function reversingDistance(p,world,s,isolated=false){
 }
 
 function drivingView(world,s,sound){
-  const view={lead:0,grade:0,surge:0,side:0,reverse:0,active:null,sensor:null};
+  const view={lead:0,grade:0,gradeZ:0,surge:0,side:0,reverse:0,active:null,sensor:null};
   let nextSample=0,nextChime=0;
   function clear(){
-    view.lead=view.grade=view.surge=view.side=view.reverse=0;
+    view.lead=view.grade=view.gradeZ=view.surge=view.side=view.reverse=0;
     view.active=view.sensor=null;nextSample=nextChime=0;
   }
   function step(p,dt){
@@ -45,7 +45,9 @@ function drivingView(world,s,sound){
     view.lead=approach(view.lead,lead*authority,8.8,dt);
     view.side=approach(view.side,clamp((p.ay||0)*.026,-.37,.37)*authority,7.4,dt);
     view.surge=approach(view.surge,clamp((p.ax||0)*.0146,-.185,.14)*authority,7.2,dt);
-    const grade=onSpan(p.x,p.z)?deckGrade(p.x+480):0;
+    const road=onParkway(p.x,p.z),gradient=road?keyGrade(road):null;
+    const grade=onSpan(p.x,p.z)?deckGrade(p.x+480):gradient?.x||0;
+    view.gradeZ=approach(view.gradeZ,gradient?.z||0,12,dt);
     view.grade=approach(view.grade,grade,12,dt);
     if(p.speed<-.19&&!p.airborne)view.reverse=.68;
     else if(p.speed>.12||p.airborne)view.reverse=0;
