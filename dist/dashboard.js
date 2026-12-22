@@ -381,7 +381,8 @@ function createDashboard(sim,atlas,options){
     }else if(mode==='car'&&!s.trip){
       uiText(exit,'Exit');uiText(slide,p.kind==='bike'?'Lift':'Slide');crouch.hidden=false;
     }
-    hints.classList.toggle('out',!!s.service||!!wash||!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7&&!p.flight);
+    const greeting=greetingDisplay(sim.neighbors,touch,pad,ready,reduced);
+    hints.classList.toggle('out',greeting||!!sim.neighbors.chat||!!s.service||!!wash||!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7&&!p.flight);
   }
   return {instrument,refresh(){lastMap=-1000}};
 }

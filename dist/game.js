@@ -234,6 +234,7 @@ function game(city,sound,notify,profile=driverHistory()){
     park(model,paints[floor(streetSeed()*9)],x,z,heading);
   }
   const walkers=pedestrianSystem(crowd,roster,physics);
+  const neighbors=streetGreetings(state,city,physics,navigate,sound,notify);
   // Store the impact in world space. This gives the camera and occupants
   // the same impulse even if the driver is looking sideways at contact.
   const recoil={x:0,z:0,y:0,vx:0,vz:0,vy:0};
@@ -389,6 +390,7 @@ function game(city,sound,notify,profile=driverHistory()){
       shiftTime:0,vy:0,airborne:false,suspension:0,rpm:876});
   }
   function align(yaw){
+    neighbors.close();
     prevTime=-1;glance=0;wake.clear();stunts.reset();rig.clear();
     state.mode=0;state.offset=0;state.tilt=0;state.looking=0;follow=yaw;
     for(const k in recoil)recoil[k]=0;
@@ -843,6 +845,7 @@ function game(city,sound,notify,profile=driverHistory()){
       if(state.parked)trackParkedCar(state.parked);
       dispatch.step(p,dt);rescue.step(p,dt);trail.update(dt);if(!state.visit)updateRoute(p,dt);
     }
+    neighbors.step(follow+state.offset,dt);
     if(p.kind&&p.kind!=='boat')updateSignal(p,state,sound);
     const meters=roadSpeed(p)*dt;
     if(state.repairHint&&p.damage?.engine&&roadSpeed(p)<2&&impact<-.9&&!state.race&&!state.trip){
@@ -941,6 +944,7 @@ function game(city,sound,notify,profile=driverHistory()){
     const tilt=photo?photo.tilt:state.tilt;
     const travel=prevTime<0?follow:prevFollow+nearAngle(prevFollow,follow)*k;
     let yaw=photo?photo.yaw:(car&&hood?p.yaw:travel)+state.offset+behind+(behind?0:glance);
+    if(!car&&!photo&&!hood&&!behind&&!state.reduceMotion)yaw+=neighbors.turn*clamp(aspect,.46,1);
     const zoom=clamp((1.48-aspect)*.65,0,.98);
     const boat=p.kind==='boat',speed=roadSpeed(p),motion=state.reduceMotion||photo?0:1;
     const reaction=p.reaction,progress=reaction?.progress||0;
@@ -1366,6 +1370,7 @@ function game(city,sound,notify,profile=driverHistory()){
    }
    characters.begin(state.camera.pos||[p.x,0,p.z],renderTime(k));
    function human(c,seed,yaw,phase,pace,y,action='walk'){
+     if(neighbors.chat?.actor===c&&neighbors.chat.guest){c=neighbors.chat.guest;yaw=c.yaw;action='gait'}
      const doll=c.reaction?.doll;
      const g=doll?ragMesh(doll,c):characters.pose(c,seed,phase,pace,action);
      const o=baseObject(g,c.x,c.z,doll?0:-yaw,y,2,87);o.self=!seed;
@@ -1520,6 +1525,7 @@ function game(city,sound,notify,profile=driverHistory()){
       notify(['Chase camera','Wide camera',player().flight?'Flight deck':state.vehicle?.kind==='boat'?'Deck camera':state.vehicle?.kind==='bike'?'Helmet camera':state.vehicle?'Hood camera':'First person','Driver’s seat'][state.mode]);
     }
     if(code==='KeyH'&&state.vehicle){sound.horn?.();state.horn=.82}
+    else if(code==='KeyH'&&!changeSeat)neighbors.ask(follow+state.offset);
     if(code==='KeyR'){
       state.station=(state.station+1)%3;
       notify(['Radio off','93.7  ·  Nightwave','106.2  ·  Calypso FM'][state.station]);
@@ -1539,5 +1545,5 @@ function game(city,sound,notify,profile=driverHistory()){
       state.started=true;state.slow=false;
     }});
   return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,guide,
-    physics,wash,dispatch,rescue,dive,fishing,visits,trail,taxi,practiceArrival,fixtures,navigate,setWaypoint,parkedTarget,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
+    physics,neighbors,wash,dispatch,rescue,dive,fishing,visits,trail,taxi,practiceArrival,fixtures,navigate,setWaypoint,parkedTarget,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
 }

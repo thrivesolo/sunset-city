@@ -47,11 +47,15 @@ function characterRenderer(getG,elevation=ground){
     // on the same foot and blend them before adding a landing or turn.
     const idle=(time*1.33+seed)%TAU;
     const locomotion=action==='gait';
-    if(!near&&locomotion){
+    const greeting=locomotion?c.hello||0:0;
+    if(!near&&greeting>.45){
+      layer('wave',time*5.38,0,1);
+    }else if(!near&&locomotion){
       layer(gait<.2?'idle':'walk',gait<.2?idle:phase,gait<.2?0:run>.48?2:1,1);
     }else if(locomotion){
       const landing=c.landTime>0?ease01(c.landTime/.21):0;
-      const standing=(1-landing)*(1-low);
+      const standing=(1-landing)*(1-low)*(1-greeting);
+      layer('wave',time*5.38,0,(1-landing)*(1-low)*greeting);
       layer('land',TAU*(1-c.landTime/.38),0,landing);
       layer('idle',idle,0,standing*(1-gait));
       layer('walk',phase,1,standing*gait*(1-run));

@@ -645,6 +645,9 @@ function pedestrianSystem(crowd,roster,collision){
         vx=vz=0;
         w.yaw=smoothTurn(w.yaw,headingTo(w,scene),5,dt);
       }
+      if(w.talking&&!w.crossing&&!urgent&&!w.dodge&&!player.kind&&(!crossing||!inStreet&&!atCurb)){
+        vx=vz=0;w.yaw=smoothTurn(w.yaw,headingTo(w,player),6.9,dt);
+      }
       if(d<18&&!player.kind&&d<.97)vx=Math.sign(w.x-player.x||1)*1.7;
       // A last-moment sidestep around a bench can override the normal
       // following speed. Keep the tangential motion and trim only the

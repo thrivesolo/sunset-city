@@ -879,3 +879,25 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
   #overlay[data-mode=garage] .pair button {min-height:31px;padding:5px 7px}
   #partNote {line-height:1.2}
 }
+
+/* Optional local tips share a single button with the route action. */
+#greet {position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);padding:11px 15px;border-radius:6px;background:#0c1927e8;color:white;font-size:13px;display:flex;align-items:center;justify-content:center;gap:9px;max-width:min(432px,88vw)}
+#greet kbd {color:var(--tide);border-color:currentColor;font-size:11px}
+#greet.speaking {display:block;top:calc(var(--top) + 54px);bottom:auto;width:min(422px,90vw);text-align:left;line-height:1.44;padding:12px 18px 14px;border-left:3px solid var(--tide);box-shadow:0 4px 20px #09182430}
+#greet span,#greet b,#greet q {display:block}
+#greet b {font-size:11px;letter-spacing:.131em;text-transform:uppercase;color:var(--tide)}
+#greet q {margin:5px 0 10px;font-weight:500;font-size:15px}
+#greet.speaking kbd {margin-right:8px}
+#greet.speaking strong {font-size:13px}
+.touch #greet:not(.speaking){bottom:calc(var(--bottom) + 127px)}
+@media (max-width:630px),(max-height:530px) {
+  #greet.speaking {top:calc(var(--top) + 46px);padding:8px 11px;line-height:1.26}
+  #greet q {font-size:13px;margin:3px 0 6px}
+}
+@media (max-height:460px) and (orientation:landscape){
+  #greet.speaking {width:min(324px,60vw);top:calc(var(--top) + 40px)}
+  #greet.speaking b {display:inline;margin-right:5px}
+  #greet.speaking q {display:inline;font-size:12px}
+  #greet.speaking span {margin-bottom:5px}
+  .touch #greet:not(.speaking) {bottom:var(--bottom)}
+}
