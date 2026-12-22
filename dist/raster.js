@@ -36,14 +36,15 @@ function softwareRenderer(canvas,mirrorPass=false){
      if(kind===4||kind===8)continue;
      const motion=o.motion,steer=motion?.[1]||0;
      const hub=kind===1||kind===13;
-     const angle=kind===1?motion?.[0]||0:kind===2||kind===3?time*.081:
+     const hubIndex=(z<0?0:2)+(x<0?0:1);
+     const angle=kind===1?(o.wheels?.[hubIndex]??motion?.[0]??0):kind===2||kind===3?time*.081:
        kind===7?.016+(motion?.[0]||0)*.693*(1-cos(time*5.09)):
        kind===12?(x*o.vehicle?.[3]>0?-Math.sign(x)*o.vehicle[2]*1.041:0):
        kind===13?0:
        kind===10?time*38:kind===11?time*1.93:-steer;
      const ca=cos(angle),sa=sin(angle);
      const spring=hub?o.car?.travel?.[(z<0?0:2)+(x<0?0:1)]||0:0;
-     const lock=hub&&z<0?steer:0,cl=cos(lock),sl=sin(lock);
+     const lock=hub&&z<0?(o.toe?.[hubIndex]??steer):0,cl=cos(lock),sl=sin(lock);
      for(let i=start*9;i<end*9;i+=9){
        const u=src[i]-x,v=src[i+1]-y,t=src[i+2]-z;
        if(hub){

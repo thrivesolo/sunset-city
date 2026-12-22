@@ -49,7 +49,9 @@ function createCluster(canvas){
     const gear=car.speed<-.13?'R':abs(car.speed)<.13?'N':boat?'D':String(max(1,car.gear||1));
     const rpm=boat?max(.095,abs(car.speed)/34):clamp((car.rpm||876)/7600);
     const damaged=!!car.damage?.engine;
-    const key=[car.kind,speed,gear,round(rpm*64),metric,damaged].join('-');
+    const status=damaged?'Low power':car.cruise||(car.burnout>.21?'Burnout':
+      car.absPulse>.5?'ABS':car.slip>.31?'Sliding':car.surface==='sand'?'Sand':car.surface==='grass'?'Grass':'');
+    const key=[car.kind,speed,gear,round(rpm*64),metric,status].join('-');
     if(previous===key)return;
     previous=key;
     c.setTransform(canvas.width/220,0,0,canvas.height/114,0,0);
@@ -77,7 +79,7 @@ function createCluster(canvas){
       c.fillStyle=high?lit?'#ff4737':'#ff604fab':lit?(i>=34?'#ffc65b':'#fff'):'#f6fbff63';c.fill();
     }
     text(204,108,carTitles[car.kind].toUpperCase(),11.4,'#fff','right',true);
-    if(damaged)text(26,108,'LOW POWER',11.4,'#ffb452','left',true);
+    if(status)text(26,108,status.toUpperCase(),11.4,car.cruise?'#80ffde':'#ffb452','left',true);
     else{c.fillStyle='#fff9';c.fillRect(26,103,car.kind==='boat'?93:101,1)}
     c.save();c.translate(15,103);c.transform(1,0,-.62,1,0,0);c.fillStyle='#ffbc60';c.fillRect(-.5,-3,3.5,7);c.fillRect(5,-3,3.5,7);c.restore();
     uiText($('velocity'),speed+(metric?' km/h':' mph')+', gear '+gear);
@@ -115,8 +117,8 @@ function createDashboard(sim,atlas,options){
       uiText($('enterKey'),pad?'Y':'F');uiText($('enter'),car?'Exit':'Enter');
       uiText($('runKey'),pad?'D-Pad ↓':'J');
       uiText(exit,car?'Exit':'Enter');uiText(slide,boat?'Slow':car?'Slide':'Jump');
-      uiText(sprint,p.swim?'Fast':'Run');
-      sprint.hidden=!!car;slide.hidden=!!p.swim;
+      uiText(sprint,car?'Cruise':p.swim?'Fast':'Run');
+      sprint.hidden=boat;slide.hidden=!!p.swim;
       $('runKey').parentElement.hidden=!car;
       $('duckHint').hidden=crouch.hidden=mode!=='walk';
       uiText($('duckHint').querySelector('kbd'),pad?'B':'X');
@@ -124,6 +126,7 @@ function createDashboard(sim,atlas,options){
       if(!intro||s.started)hintTime=now+3700;
       lastMap=-1000;
     }
+    sprint.hidden=boat||!!car&&(!!r||!!s.practice||!!s.heat);
     $('diveHint').hidden=mode!=='walk'||pad;
     $('dive').hidden=mode!=='walk';
     $('stuntHint').hidden=mode!=='car'||pad||!!s.practice||!!s.heat||!!s.trip;
@@ -216,9 +219,11 @@ function createDashboard(sim,atlas,options){
     guide.hidden=!route;$('distance').hidden=!route;
     if(route){
       const turn=route.turn;
-      const corner=(!!r||!!ticket)&&(turn==='left'||turn==='right')&&p.speed>14&&
-        route.distance<16+max(0,(p.speed*p.speed-146)/39);
-      const slowDown=ticket&&turn==='finish'&&p.speed>3&&route.distance<p.speed*p.speed/36.4+p.speed*.39+1;
+      const onRoad=car&&!boat;
+      const corner=onRoad&&(turn==='left'||turn==='right')&&p.speed>11&&
+        route.distance<13+approachDistance(p,s.wet,9.5);
+      const slowDown=onRoad&&(ticket||turn==='park')&&
+        (turn==='finish'||turn==='park')&&p.speed>3&&route.distance<approachDistance(p,s.wet)+1;
       const braking=corner||slowDown;
       guide.classList.toggle('braking',braking);
       const park=turn==='park';

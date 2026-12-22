@@ -115,6 +115,8 @@ layout(location=3) in vec4 extra;
 uniform mat4 vp;
 uniform vec4 pose;          // x, z, cos, sin
 uniform vec4 vehicle;
+uniform vec4 wheelAngles;
+uniform vec2 steerAngles;
 uniform vec4 travel;       // wheel extension FL FR RL RR
 uniform vec4 motion;        // wheel angle, steering, pitch, roll
 uniform vec4 panels[4];     // four crush samples per side, in body space
@@ -168,10 +170,11 @@ void main(){
   normalHint=vec3(0.);
   if(extra.w==1.||extra.w==13.){ // wheel or fixed caliper
     v-=extra.xyz;
-    if(extra.w==1.)v.yz=rotate(motion.x)*v.yz;
-    if(extra.z<0.)v.xz=rotate(motion.y)*v.xz;
+    int hub=(extra.z<0.?0:2)+(extra.x<0.?0:1);
+    if(extra.w==1.)v.yz=rotate(wheelAngles[hub])*v.yz;
+    if(extra.z<0.)v.xz=rotate(steerAngles[hub])*v.xz;
     v+=extra.xyz;
-    v.y+=extra.z<0.?(extra.x<0.?travel.x:travel.y):(extra.x<0.?travel.z:travel.w);
+    v.y+=travel[hub];
     v.y-=.48;
     v.yz=rotate(motion.z)*v.yz;
     v.xy=rotate(motion.w)*v.xy;
@@ -709,7 +712,11 @@ void main(){
   }
   if(mode==6.||mode==-13.||mode==-14.){
     float fade=1.-smoothstep(.256,.519,length(tex-.5));
-    if(mode==-13.)fade=(1.-smoothstep(.28,.5,abs(tex.x-.5)))*.54;
+    if(mode==-13.){
+      float ribs=smoothstep(.17,.27,abs(fract(tex.x*4.)-.5));
+      float film=.68+.32*ribs*(1.-smoothstep(.032,.16,fwidth(tex.x)));
+      fade=(1.-smoothstep(.34,.5,abs(tex.x-.5)))*.626*film*tex.y;
+    }
     frag=vec4(rgb*.69,fade*decalFade);
     return;
   }

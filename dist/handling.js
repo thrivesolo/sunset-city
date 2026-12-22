@@ -1,36 +1,74 @@
 'use strict';
 // metres, seconds, radians. Keep steering, propulsion and tyre slip in the
 // simulation so the same inputs work at any display refresh rate.
+// Chassis dimensions in metres. Front and driven are the fractions of
+// static weight and engine torque at the front axle. The six cars have
+// their own weight distribution, steering rack, gear spacing and tyres.
 const chassis={
-  // Mass in tonnes, width measured from centre to bodywork. Each car has a
-  // steering response rate, suspension frequency and load-transfer scale.
-  classic:{top:48,thrust:11.94,braking:21.31,grip:.934,mass:1.39,width:.974,axle:2.754,tyre:.346,response:8.7,spring:12,lean:1.29},
-  sport: {top:59,thrust:13.9,braking:25.7,grip:1.08,mass:1.29,width:1.041,axle:2.896,tyre:.363,response:11.8,spring:18,lean:.84},
-  sedan: {top:46,thrust:10.6,braking:22.2,grip:.97,mass:1.57,width:.939,axle:2.82,tyre:.337,response:9.5,spring:14,lean:1.05},
-  taxi:  {top:43,thrust:9.3,braking:20.7,grip:.965,mass:1.72,width:.939,axle:2.82,tyre:.337,response:9,spring:13,lean:1.12},
-  suv:   {top:39,thrust:8.61,braking:19.6,grip:.908,mass:2.09,width:.993,axle:2.86,tyre:.396,response:7.9,spring:11.3,lean:1.58},
-  police:{top:53,thrust:12.4,braking:24.2,grip:1.03,mass:1.69,width:.957,axle:2.82,tyre:.337,response:10.7,spring:16,lean:.97}
+  sport: {top:59,thrust:12.45,braking:14.5,grip:1.08,mass:1.29,width:1.041,axle:2.896,tyre:.363,response:12.8,spring:18,lean:.84,
+    front:.444,driven:.31,cg:.443,lock:.604,inertia:1.67,corner:11.8,gears:[0,14.9,24.9,34.9,44.8,54.9,63.6]},
+  classic:{top:48,thrust:10.4,braking:11.8,grip:.934,mass:1.39,width:.974,axle:2.754,tyre:.346,response:9.2,spring:12,lean:1.29,
+    front:.537,driven:0,cg:.545,lock:.591,inertia:1.97,corner:8.7,gears:[0,16.6,28.7,40,53.7]},
+  sedan: {top:46,thrust:7.44,braking:12.35,grip:.97,mass:1.57,width:.939,axle:2.82,tyre:.337,response:10.5,spring:14,lean:1.05,
+    front:.606,driven:1,cg:.51,lock:.607,inertia:1.98,corner:10.1,gears:[0,11.6,19.3,27.5,35.2,43.1,51.7]},
+  taxi:  {top:43,thrust:6.28,braking:11.26,grip:.965,mass:1.72,width:.939,axle:2.82,tyre:.337,response:9.5,spring:13,lean:1.12,
+    front:.577,driven:.78,cg:.549,lock:.648,inertia:2.13,corner:9.6,gears:[0,10.9,18.8,26.1,35,46.6]},
+  suv:   {top:39,thrust:6.08,braking:10.85,grip:.908,mass:2.09,width:.993,axle:2.86,tyre:.396,response:8.6,spring:11.3,lean:1.58,
+    front:.549,driven:.46,cg:.724,lock:.577,inertia:2.42,corner:8.8,gears:[0,10.1,17.7,24.8,31.5,37.4,43.2]},
+  police:{top:53,thrust:10.18,braking:13.7,grip:1.03,mass:1.69,width:.957,axle:2.82,tyre:.337,response:11.2,spring:16,lean:.97,
+    front:.532,driven:.39,cg:.517,lock:.625,inertia:2.04,corner:10.8,gears:[0,14.1,21.6,30.7,39.2,48,57.7]}
 };
-const gears=[0,12.1,21.4,31.9,43.1,53,65];
 function drivetrain(c,dt){
-  const v=abs(c.speed),tyre=chassis[c.kind].tyre;
+  const v=abs(c.speed),{tyre,gears}=chassis[c.kind];
   c.spin=((c.spin||0)-dt*c.speed/tyre)%TAU;
-  let gear=max(1,c.gear||1);
+  if(c.wheelPhase&&(c.airborne||c.overturned)){
+    const free=c.freeRoll??=new Float32Array(4).fill(c.speed);
+    for(let i=0;i<4;i++){
+      free[i]*=Math.exp(-dt*(c.overturned?3.7:.33));
+      c.wheelPhase[i]=(c.wheelPhase[i]-dt*free[i]/tyre)%TAU;
+    }
+  }
+  let gear=clamp(c.gear||1,1,gears.length-1);
   c.shiftTime=max(0,(c.shiftTime||0)-dt);
   if(c.speed<-.12)gear=-1;
   else if(v<.12)gear=0;
-  else if(gear<6&&v>gears[gear]){
-    gear++;c.shiftTime=.104;
-  }else if(gear>1&&v<gears[gear-1]-2.37)gear--;
+  else if(gear<gears.length-1&&v>gears[gear]&&!c.shiftTime){
+    gear++;c.shiftTime=c.kind==='classic'?.196:.119;
+  }else if(gear>1&&v<gears[gear-1]*.815&&!c.shiftTime){
+    gear--;c.shiftTime=.071;
+  }
   c.gear=gear;
-  const load=c.shiftTime>0?.86:1;
-  const rpm=876+load*clamp(v/(gears[max(1,gear)]||13))*6120+(c.slip||0)*625;
-  c.rpm=approach(c.rpm||876,rpm,14,dt);
+  const load=c.shiftTime>0?.88:1;
+  const revs=clamp(v/(gear<0?13:gears[max(1,gear)]));
+  const rpm=876+load*revs*6120+(c.wheelspin||0)*1270+(c.burnout||0)*4030;
+  c.rpm=approach(c.rpm||876,min(7450,rpm),gear<1?8:14,dt);
 }
 function roadSurface(x,z){
-  if(x>23.6&&abs(z+76)>7.44)return 'sand';
-  if([[ -144,144],[-240,-48],[-720,-48]].some(([a,b])=>abs(x-a)<34&&abs(z-b)<34))return 'grass';
-  return ground(x,z)>.04?'paving':'asphalt';
+  if(x>23.6)return abs(z+76)>7.44?'sand':'timber';
+  if(x>9)return 'paving';
+  if(abs(x+48)<36.5&&abs(z-240)<36.5||x< -588&&x> -758&&z>107&&z<277)return 'asphalt';
+  if(ground(x,z)<.04)return 'asphalt';
+  if((abs(x+144)<34&&abs(z-144)<34||abs(z+48)<34&&(abs(x+240)<34||abs(x+720)<34))&&
+      abs(x-round((x-48)/96)*96-48)>2&&abs(z-round((z-48)/96)*96-48)>2)return 'grass';
+  return 'paving';
+}
+// The same surface coefficients feed tyre forces and the route's brake cue.
+const compounds={
+  asphalt:{dry:1,rain:.772,drag:0},
+  paving:{dry:.91,rain:.678,drag:.33},
+  timber:{dry:.795,rain:.521,drag:.46},
+  sand:{dry:.51,rain:.568,drag:2.71},
+  grass:{dry:.712,rain:.463,drag:1.58}
+};
+function roadGrip(cfg,surface,wet){
+  const k=compounds[surface];
+  return 12.87*cfg.grip*mix(k.dry,k.rain,wet);
+}
+function approachDistance(c,wet,target=0){
+  const cfg=chassis[c.kind];
+  if(!cfg)return 0;
+  const decel=min(cfg.braking,roadGrip(cfg,c.surface||'asphalt',wet))*.91;
+  return max(0,c.speed*c.speed-target*target)/(2*decel)+abs(c.speed)*.39;
 }
 function createCollisionWorld(city){
   const props=city.bounds.concat(city.furniture||[]), grid=new Map(),cell=16;
@@ -144,10 +182,13 @@ function createCollisionWorld(city){
 // Longitudinal velocity and lateral velocity are stored in the car's own
 // reference frame. Yaw is positive clockwise looking down at the street.
 function resetDynamics(c){
-  c.lateral=c.spinRate=c.pitchRate=c.rollRate=c.slide=0;
+  c.lateral=c.spinRate=c.yawRate=c.pitchRate=c.rollRate=c.slide=0;
   c.recovering=false;c.rejoin=null;c.recoveryTime=0;
   c.overturned=false;c.tumble=c.deck=null;
   c.surge=c.sway=0;c.rideRate=0;c.travel=new Float32Array(4);
+  c.ax=c.ay=c.rack=c.throttle=c.brakePressure=c.reverseDelay=c.driftHold=0;
+  c.burnout=c.wheelspin=c.frontSlip=c.rearSlip=c.gripUse=c.absPulse=0;
+  c.patch=null;c.wheelPhase=null;c.freeRoll=null;c.cruise='';c.cruiseHold=false;c.cruiseTarget=0;
 }
 
 function velocityAt(c,x,z){
@@ -276,8 +317,8 @@ function resolveCarContact(a,b,hit,collision,player=a){
 // An impact changes their velocities, leaving a short compression/rebound.
 function suspension(c,dt,slope,bank,acceleration,lateral){
   const cfg=chassis[c.kind],k=cfg.spring;
-  const pitch=slope+cfg.lean*clamp(acceleration*.0021,-.049,.033);
-  const roll=bank+cfg.lean*clamp(lateral*.00234,-.068,.068);
+  const pitch=slope+cfg.lean*clamp(acceleration*.00317,-.066,.047);
+  const roll=bank+cfg.lean*clamp(lateral*.00474,-.104,.104);
   c.pitchRate=((c.pitchRate||0)+dt*k*k*(pitch-c.pitch))/(1+1.27*k*dt);
   c.rollRate=((c.rollRate||0)+dt*k*k*(roll-c.roll))/(1+1.18*k*dt);
   c.pitch=clamp(c.pitch+dt*c.pitchRate,-.31,.28);
@@ -415,68 +456,198 @@ function slideRoof(c,dt,{collision,wet}){
      chassis[c.kind].width*.962,c.yaw,true)<1)c.speed=c.lateral=0;
 }
 
+// Work in the body frame, forward is -Z at zero yaw. Each tyre sees a
+// different velocity, load and material. Longitudinal and cornering forces
+// compete for that tyre's grip, then contribute force and torque at its hub.
+function drivePatches(c,control,dt,wet,assist=1){
+  const {gas,brake,handbrake}=control,cfg=chassis[c.kind];
+  const v=c.speed,u=c.lateral||0,speed=abs(v),spin=c.spinRate||0;
+  const turn=c.yawRate||0,omega=turn+spin,dir=Math.sign(v);
+  const sn=sin(c.yaw),cs=cos(c.yaw),half=cfg.width-.145,base=cfg.axle;
+  const a=base*(1-cfg.front),b=base*cfg.front;
+  const ax=c.ax||0,ay=c.ay||0,delta=c.rack;
+  // Smooth normal loads over the suspension response, with both axles
+  // retaining a small contact load until the chassis lifts off the ground.
+  const load=clamp(cfg.front-ax*cfg.cg/(base*9.81)*.79,.248,.806);
+  const side=clamp(.5+ay*cfg.cg/(2*half*9.81)*.733,.143,.857);
+  const both=gas*brake>.01,opposite=(gas-brake)*v<0&&speed>.025;
+  if(brake<.01||gas>brake)c.reverseDelay=0;
+  else if(v>.22)c.reverseDelay=.33;
+  else c.reverseDelay=max(0,(c.reverseDelay||0)-dt);
+  const stop=opposite||both||c.reverseDelay>0;
+  const drift=handbrake&&gas>.25&&!stop&&abs(c.steer)>.22&&speed>3.9;
+  const target=stop||handbrake&&!drift?0:gas-brake;
+  if(target*(c.throttle||0)<0)c.throttle=0;
+  c.throttle=approach(c.throttle||0,target,target===0?27:18,dt);
+  c.driftHold=drift?(c.driftHold||0)+dt:0;
+  // Hold the brakes at a standstill to spin just the driven axle.
+  const preload=gas>.54&&handbrake&&speed<.76&&abs(u)<.4;
+  c.burnout=approach(c.burnout||0,preload?gas:0,preload?3.86:11,dt);
+  c.braking=!!(stop||handbrake||brake>0&&v>=0);
+  c.brakePressure=approach(c.brakePressure||0,stop?max(brake,gas):handbrake&&!drift?1:0,stop?25:34,dt);
+  const slide=handbrake?clamp((speed-2.4)/6):0;
+  c.slide=approach(c.slide||0,slide,handbrake?15:5.2,dt);
+  const reduce=c.damage?.engine||0;
+  const road=compounds[c.surface];
+  const ratio=speed/(v<0?12.3:cfg.top*(1-.25*reduce));
+  const effort=target<0?min(10.56,cfg.thrust):cfg.thrust*(1-.41*reduce);
+  const engine=target?effort*c.throttle*(1-.61*clamp(ratio)**1.58)*(c.shiftTime>0?.44:1):0;
+  const braking=c.brakePressure*cfg.braking;
+  const brakeBias=handbrake?clamp(load-.049,.43,.73):clamp(load+.027,.46,.774);
+  // Electronic brake balance leaves some cornering authority under ABS.
+  // A locked rear axle during a handbrake turn loses almost all of it.
+  const cutoff=clamp((speed-1.3)*.22);
+  const brakeSign=braking>0?dir:0;
+  const resistance=.184+.00071*speed*speed+road.drag*(.72+speed*.053)+
+    (abs(target)<.02&&braking<.04?.92*clamp(speed*.3)+speed*.018:0)+
+    (drift?(1.21+.18*speed)*c.slide:0);
+  let longitudinal=0,lateral=0,moment=0,spinLoss=0,skid=0,absPulse=0,usage=0;
+  const patch=c.patch??=Array.from({length:4},()=>({}));
+  const wheels=c.wheelPhase??=new Float32Array(4).fill(c.spin||0);
+  const free=c.freeRoll??=new Float32Array(4);
+  for(let i=0;i<4;i++){
+    const front=i<2,right=i%2!==0;
+    const arm=front?a:-b,offset=right?half:-half;
+    // x,z are measured from the mesh centre. The torque arm above
+    // is measured from the centre of mass, which varies between cars.
+    const hub=front?base*.5:-base*.5;
+    const x=c.x+sn*hub+cs*offset,z=c.z-cs*hub+sn*offset;
+    const point=patch[i],surface=roadSurface(x,z);
+    const axleLoad=front?load:1-load,across=right?1-side:side;
+    const weight=axleLoad*across;
+    const grip=roadGrip(cfg,surface,wet);
+    // A loaded outside tyre gains force a little more slowly than load.
+    const capacity=grip*weight*clamp(1.067-.26*weight,.87,1.046);
+    const toe=front?Math.atan(Math.tan(delta)/(1-offset*Math.tan(delta)/base)):0;
+    const st=sin(toe),ct=cos(toe);
+    const f=v-omega*offset,r=u+omega*arm;
+    const along=f*ct+r*st,sideways=r*ct-f*st;
+    const slip=atan2(-sideways,max(3.8,abs(along)));
+    const axleTorque=front?cfg.driven:1-cfg.driven;
+    const axleBrake=front?brakeBias:1-brakeBias;
+    const ask=engine*axleTorque*mix(.5,across,.53);
+    const pressure=brakeSign*braking*axleBrake*across;
+    const lock=front?0:c.slide*(drift?.74*Math.exp(-c.driftHold*9):1);
+    const absActive=!handbrake&&braking>.5;
+    const response=cfg.corner*(front?1:1.066);
+    const demand=Math.tanh(slip*response);
+    const reserve=clamp(abs(demand)+abs(c.steer)*.5);
+    const tc=front||cfg.driven>.6?.81:drift?.702:mix(.18,c.kind==='classic'?.74:.869,assist);
+    // The classic can saturate its rear tyres at half throttle. Reserve
+    // a little lateral force through the last part of a steering correction
+    // or the axle can stay sideways long after the wheel has centred.
+    const catchup=!front&&cfg.driven<.12&&!drift?
+      clamp((abs(slip)*21+abs(turn)*1.55+abs(c.steer)*1.3))*.713*assist:0;
+    const powerCap=capacity*sqrt(max(.03,1-max(tc*reserve*reserve,catchup)));
+    const applied=clamp(ask,-powerCap,powerCap);
+    const brakeCap=capacity*(absActive?.99-.163*reserve*reserve:1);
+    let fx=clamp(applied-pressure,-brakeCap,brakeCap);
+    const wheelSlip=abs(ask)>0?clamp((abs(ask)-capacity)/(capacity+.2)):0;
+    const slipLoss=clamp((abs(slip)-.168)/.457)*.161+wheelSlip*(front?.066:.16);
+    let fy=capacity*demand*sqrt(max(0,1-(fx/capacity)**2))*(1-slipLoss)*(1-lock*.91);
+    // Keep handbrake drag limited to the rear contact patches on a slide.
+    if(drift&&!front){
+      fx=mix(fx,-dir*capacity*.29,lock);
+      fy=clamp(fy,-sqrt(max(0,capacity*capacity-fx*fx)),sqrt(max(0,capacity*capacity-fx*fx)));
+    }
+    const fore=fx*ct-fy*st,cross=fy*ct+fx*st;
+    longitudinal+=fore;lateral+=cross;moment+=arm*cross-offset*fore;
+    const pulse=absActive?clamp((abs(pressure)-brakeCap*.88)/(capacity*.32))*cutoff:0;
+    const spinRatio=wheelSlip*(1-.69*assist);
+    const burnout=axleTorque>.5?c.burnout:0;
+    const turnSpeed=along*(1+spinRatio*1.55+(drift&&!front?.46:0))*(1-lock)*(1-.143*pulse)+burnout*16.2;
+    free[i]=turnSpeed;
+    wheels[i]=(wheels[i]-dt*turnSpeed/cfg.tyre)%TAU;
+    point.x=x;point.z=z;point.surface=surface;point.load=weight;
+    point.slip=slip;point.angle=toe;point.long=fx;point.side=fy;point.limit=capacity;
+    const scrub=max(lock,spinRatio,drift&&!front?.87:0,clamp((abs(slip)-.104)*3.07),pulse*.263);
+    point.scrub=max(burnout,scrub*cutoff);
+    skid=max(skid,point.scrub);spinLoss=max(spinLoss,spinRatio,burnout);
+    absPulse=max(pulse,absPulse);usage=max(usage,hypot(fx,fy)/capacity);
+  }
+  c.absPulse=absPulse;c.gripUse=clamp(usage);c.wheelspin=spinLoss;
+  c.frontSlip=(patch[0].slip+patch[1].slip)*.5;
+  c.rearSlip=(patch[2].slip+patch[3].slip)*.5;
+  c.slip=approach(c.slip||0,skid,18,dt);
+  // Electronic stability trims excessive yaw only after the rear steps
+  // out. Leave room for countersteer and a wider, controllable power slide.
+  const beta=atan2(-u*(dir||1),max(2.2,speed));
+  const grip=roadGrip(cfg,c.surface,wet);
+  const yawLimit=min(2.37,grip*1.13/max(speed,4));
+  const safeYaw=clamp(v*Math.tan(delta)/base,-yawLimit,yawLimit);
+  const fast=clamp((speed-10)/29);
+  const unstable=clamp((abs(beta)-.042)*6.1);
+  const damping=mix(.43,6.2,unstable)*assist;
+  const travelRate=(lateral*cos(beta)+longitudinal*sin(beta))*(dir||1)/max(4,hypot(v,u));
+  const sideways=clamp((abs(beta)-.036)*6);
+  const recovery=beta*(c.kind==='classic'?1.1:1.62)*(1-.59*abs(c.steer));
+  const stabilised=mix(safeYaw,travelRate-recovery,sideways);
+  let yawAcc=moment/cfg.inertia-(turn-stabilised)*damping*(1-c.slide);
+  // Speed-sensitive rack damping and a corrective yaw moment keep a
+  // brief steering tap from building into a second swing at motorway speed.
+  const traction=clamp((abs(beta)-.025)*9);
+  const counter=beta*(2.2+1.95*(1-abs(c.steer)));
+  const reference=mix(Math.sign(v)*yawLimit*c.steer,travelRate-counter,traction);
+  yawAcc-=(turn-reference)*fast*(3.1+4.9*assist)*(1-c.slide);
+  yawAcc-=turn*(.23+.75*(1-cutoff));
+  if(c.slide>0){
+    // The initial handbrake tug unloads the rear tyres. With power on,
+    // catch the slide and blend into a controlled drift around the bend.
+    if(drift){
+      const goal=travelRate+clamp((c.steer*.334-beta)*5.3,-1.9,1.9);
+      yawAcc=mix(yawAcc,(goal-turn)*9.8,c.slide*(.73+.19*assist));
+    }else yawAcc+=c.slide*((safeYaw-turn)*5.11-6.5*beta);
+  }
+  let rate=clamp(turn+yawAcc*dt,-2.81,2.81);
+  const low=1-clamp((speed-1.5)/3.8);
+  const newV=v+longitudinal*dt;
+  let forward=Math.sign(newV)*max(0,abs(newV)-dt*resistance);
+  // Brake pressure takes time to bleed off. Even on a fast pedal
+  // change, that residual pressure must not drive the car backwards.
+  if((stop||handbrake&&!drift||braking>.01)&&v*newV<0)forward=0;
+  if(stop&&abs(v)<.025)forward=0;
+  if(!target&&abs(forward)<.038)forward=0;
+  const limit=c.surface==='sand'?15.7:c.surface==='grass'?25.6:cfg.top*(1-.25*reduce);
+  if(forward>limit)forward=max(limit,forward-dt*17.3);
+  if(forward< -12.3)forward=min(-12.3,forward+dt*16);
+  // At parking speed the no-slip geometric solution is well conditioned.
+  // Blend into it instead of dividing by a vanishing forward velocity.
+  const parking=forward*Math.tan(delta)/base;
+  rate=mix(rate,parking,low*clamp(dt*22));
+  c.speed=forward;c.lateral=u+lateral*dt;
+  c.yawRate=abs(forward)<.035?0:rate;
+  if(low>0&&abs(spin)<.15)c.lateral=mix(c.lateral,b*parking,low*clamp(dt*14));
+  if(abs(c.lateral)<.006)c.lateral=0;
+  c.spinRate=Math.sign(spin)*max(0,abs(spin)-dt*(.99+1.94*abs(spin))*grip/12.87);
+  c.ax=approach(ax,clamp((forward-v)/dt,-18,16),cfg.spring,dt);
+  c.ay=approach(ay,lateral,cfg.spring,dt);
+  return lateral;
+}
+
 function driveVehicle(c,control,dt,context){
   if(c.tumble)return rollChassis(c,dt,context);
   if(c.overturned)return slideRoof(c,dt,context);
   const {collision,wet,impact}=context;
   const cfg=chassis[c.kind],speed=abs(c.speed),v0=c.speed;
   const here=max(c.y,collision.elevation(c.x,c.z)),off=c.airborne;
-  const surface=c.surface=roadSurface(c.x,c.z);
-  const rough=surface==='sand'||surface==='grass';
-  const {steer,gas,brake,handbrake}=control;
-  const damage=c.damage?.engine||0;
-  const pedal=gas-brake,stopping=(pedal*c.speed<0&&speed>.085)||gas*brake>.01;
-  const grip=cfg.grip*(1-.165*wet)*(rough?.671:surface==='paving'?.928:1);
-  c.steer=approach(c.steer,steer,steer===0?12:cfg.response*.76,dt);
-  c.braking=!!(handbrake||stopping||(brake>0&&c.speed>=0));
-  const slide=handbrake?clamp((speed-2)/8):0;
-  c.slide=approach(c.slide||0,slide,handbrake?12:6*grip,dt);
-  if(!off){
-    if(stopping){
-      const decel=cfg.braking*max(brake,gas)*(rough?.7:1-wet*.114);
-      c.speed=Math.sign(c.speed)*max(0,speed-decel*dt);
-    }else if(pedal){
-      const force=pedal<0?8.41:cfg.thrust*(1-.32*damage)*(1-.39*(speed/cfg.top)**2);
-      c.speed+=pedal*force*(c.shiftTime>0?.53:1)*(rough?.72:1)*dt;
-    }
-    const powerSlide=handbrake&&gas>.37&&abs(c.steer)>.28&&speed>5;
-    const loss=handbrake?(powerSlide?5+.18*speed:gas>0&&speed>5?16.13:18.2):rough?2.1+speed*.133:pedal?.234+speed*.031:1.77+speed*.064;
-    c.speed=Math.sign(c.speed)*max(0,abs(c.speed)-dt*loss);
-    const limit=surface==='sand'?16:surface==='grass'?26:cfg.top*(1-.23*damage);
-    if(c.speed>limit)c.speed=max(limit,c.speed-dt*22);
-    // A collision can send a car backwards faster than the reverse gear.
-    if(c.speed< -12.6)c.speed=min(-12.6,c.speed+dt*19);
-    const turnRate=speed*Math.tan(.559*c.steer)/cfg.axle;
-    const maxRate=2.18*grip/(1+pow(speed/26,1.61));
-    const turn=clamp(turnRate,-maxRate*abs(c.steer),maxRate*abs(c.steer));
-    const rot=(turn+c.slide*c.steer*.92)*Math.sign(c.speed);
-    c.yawRate=approach(c.yawRate||0,rot,cfg.response*grip,dt);
-    if(speed<.15)c.yawRate=0;
-    c.speed*=1-dt*min(.36,.026*abs(c.yawRate)+.124*abs(c.drift));
-  }
-
-  // Rotate the vehicle frame under the actual velocity, including while
-  // airborne. Leaning on the brakes leaves less grip for changing direction.
-  const spin=c.spinRate||0,angle=((c.yawRate||0)+spin)*dt;
+  c.surface=roadSurface(c.x,c.z);
+  const input=control.steer;
+  const centre=input===0||input*c.steer<0;
+  const rate=centre?16:cfg.response*(control.digital?.735:1);
+  c.steer=approach(c.steer,input,rate,dt);
+  // A short tap at motorway speed is a lane correction. At low speed the
+  // same key reaches full steering lock. The wheels use this actual angle.
+  const gain=abs(c.steer);
+  const lock=cfg.lock/(1+speed*speed/104)+.036*clamp(speed/12)/(1+speed*speed/1210);
+  const catchSlide=clamp((c.drift||0)*.95,-.53,.53);
+  c.rack=clamp(c.steer*(.797+.203*gain)*lock-(c.slide||0)*catchSlide,-cfg.lock,cfg.lock);
+  const accel=off?0:drivePatches(c,control,dt,wet,context.assist);
+  // Rotating the chassis must never rotate its velocity in the air.
+  const angle=((c.yawRate||0)+(c.spinRate||0))*dt;
   const yaw=c.yaw+angle,side=c.lateral||0;
   const lateral=side*cos(angle)-c.speed*sin(angle);
-  c.speed=c.speed*cos(angle)+side*sin(angle);
-  c.lateral=lateral;
-  if(!off){
-    const stiffness=mix(1.39*cfg.response,4.48,c.slide)*grip;
-    const budget=grip*33*(1-(stopping?.19:0));
-    const force=clamp(-lateral*stiffness,-budget,budget);
-    c.lateral+=force*dt;
-    if(abs(c.lateral)<.007)c.lateral=0;
-    // Rolling tyres redirect motion. As the back steps out, a larger
-    // fraction of that energy is dissipated by scrubbing across the road.
-    const ratio=abs(lateral)/(abs(c.speed)+.5);
-    const retain=clamp(1-max(0,ratio-.17-.53*c.slide)*1.3-.09*c.slide-abs(spin)*.26);
-    c.speed=Math.sign(c.speed)*sqrt(max(0,c.speed*c.speed+(lateral*lateral-c.lateral*c.lateral)*retain));
-    c.spinRate=Math.sign(spin)*max(0,abs(spin)-dt*(1.19+2.52*abs(spin))*grip);
-  }
+  c.speed=c.speed*cos(angle)+side*sin(angle);c.lateral=lateral;
   c.drift=atan2(-c.lateral*(Math.sign(c.speed)||1),max(.8,abs(c.speed)));
-  c.slip=clamp((handbrake?speed/9:0)+max(0,abs(c.drift)-.122)*1.83+(stopping?clamp((speed-19)/15)*.47:0));
   const dx=(sin(yaw)*c.speed+cos(yaw)*c.lateral)*dt;
   const dz=(-cos(yaw)*c.speed+sin(yaw)*c.lateral)*dt;
   const hit={},radius=cfg.width*.962;
@@ -495,11 +666,11 @@ function driveVehicle(c,control,dt,context){
   }
   if(c.tumble)return;
   const [slope,bank]=rideHeight(c,collision,here,dt,speed,impact);
-  suspension(c,dt,slope,bank,off?0:(c.speed-v0)/dt,(c.lateral-lateral)/dt);
+  suspension(c,dt,slope,bank,off?0:(c.speed-v0)/dt,accel);
   // Seat belts restrain the hips. Filter longitudinal and lateral load
   // separately for a short passenger lean under braking and cornering.
   c.surge=approach(c.surge||0,clamp((v0-c.speed)/dt*.0039,-.034,.11),11,dt);
-  c.sway=approach(c.sway||0,clamp((lateral-c.lateral)/dt*.0036,-.097,.097),9,dt);
+  c.sway=approach(c.sway||0,clamp(-accel*.0059,-.097,.097),9,dt);
   if(c.travel&&!c.airborne&&c.y<.193){
     const front=cfg.axle*.5*sin(c.pitch),side=(cfg.width-.145)*sin(c.roll);
     for(let i=0;i<4;i++)c.travel[i]=clamp(c.travel[i]+(i<2?-front:front)+(i%2?-side:side),-.128,.128);

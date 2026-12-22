@@ -115,7 +115,7 @@ function rides(){
   assert(sim.dispatch.accept(1));
   run(1.61,'KeyW');run(3.7,'Space');
   assert.equal(s.trip?.stage,'driving');
-  run(3.11,'KeyW');run(4,'Space');
+  run(3.23,'KeyW');run(4.5,'Space');
   assert.equal(s.receipt?.total,36);
   assert.equal(s.profile.fares,1);
   assert.equal(s.waypoint,pin);
@@ -172,14 +172,17 @@ function driveCourses(){
       let i=0;
       while(nodes[i+1]&&nodes[i+1].arc<=r.progress+.001)i++;
       const next=nodes[i+1]||nodes[i],gap=next.arc-r.progress;
-      const distance=r.progress+clamp(5.52+Math.abs(p.speed)*.43,6.2,19.75);
+      const distance=r.progress+clamp(4.8+Math.abs(p.speed)*.52,6.2,23);
       while(nodes[i+1]&&nodes[i+1].arc<distance)i++;
       const n=nodes[i],direction=n.dx===undefined?nodes.at(-2):n,d=distance-n.arc;
       const target={x:n.x+direction.dx*d,z:n.z+direction.dz*d};
       const delta=api.nearAngle(p.yaw,api.headingTo(p,target));
-      let limit=next===nodes.at(-1)?65:Math.sqrt(144+Math.max(0,gap-15)*2*(20.4-s.wet*2.1));
-      if(Math.abs(delta)>.52)limit=Math.min(limit,12);
-      s.analog.x=clamp(delta*(1.39+clamp(p.speed/44)),-1,1);
+      // Aim to be down to 10 m/s before turn-in. Leave enough room
+      // for brake pressure to build and for reduced wet tyre friction.
+      const decel=12.1*(1-.228*s.wet);
+      let limit=next===nodes.at(-1)?65:Math.sqrt(102.01+Math.max(0,gap-14)*2*decel);
+      if(Math.abs(delta)>.5)limit=Math.min(limit,10.1);
+      s.analog.x=clamp(delta*(1.83+clamp(p.speed/44)),-1,1);
       s.analog.throttle=clamp((limit-p.speed)*.72);
       s.analog.brake=clamp((p.speed-limit)*1.3);
       const speed=p.speed;
@@ -289,8 +292,8 @@ function localRecords(){
   d=load(storage);
   assert.equal(d.options.model,'classic');assert(d.options.metric);
   assert.equal(d.profile.fares,4);assert.equal(d.records.get('ocean').time,16);
-  values.set('sunset-circuit.v6.log','incomplete');
-  values.set('sunset-circuit.v6.trial.ocean','{"time":-7}');
+  values.set('sunset-circuit.v7.log','incomplete');
+  values.set('sunset-circuit.v7.trial.ocean','{"time":-7}');
   assert.equal(load(storage).records.size,0);
   assert.equal(load(storage).profile.fares,0);
   const blocked=()=>{throw Error('Unavailable')};

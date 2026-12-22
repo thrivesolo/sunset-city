@@ -11,6 +11,78 @@ function stationaryWreck(c){
   return (c.overturned||c.damage&&(!c.route||c.recovering))&&!c.airborne&&
     abs(c.speed||0)+abs(c.lateral||0)+abs(c.spinRate||0)<.18;
 }
+// Hold-to-cruise gives keyboard players a partial throttle. It only manages
+// the pedals. Signals use exactly the same cycle as traffic and lamp lenses.
+function cruiseControl(car,input,s,network,physics){
+  const hold=car.cruiseHold;
+  car.cruise='';car.cruiseHold=false;car.cruiseTarget=0;
+  if(!input.fast||input.brake>.01||input.handbrake||s.practice||s.race||
+     car.airborne||car.overturned||car.tumble||car.speed<-.18||s.heat)return;
+  const speed=max(0,car.speed),sn=sin(car.yaw),cs=cos(car.yaw),cfg=chassis[car.kind];
+  const road=roadSurface(car.x,car.z),limit=road==='asphalt'?15.65:road==='sand'?6.2:7.8;
+  let target=limit-abs(input.steer)*max(0,limit-8.55),message='Cruise';
+  const horizon=max(42,speed*speed/10+speed*.52+10);
+  function ahead(gap,lead,why){
+    const free=max(0,gap-max(0,speed-lead)*.24);
+    const desirable=min(lead+free*1.46,sqrt(lead*lead+9.76*free));
+    if(desirable<target){target=desirable;message=why}
+  }
+  const alongX=abs(sn)>.953,alongZ=abs(cs)>.953;
+  if(alongX||alongZ)for(const n of network.nodes){
+    const dx=n.x-car.x,dz=n.z-car.z;
+    const cross=alongX?abs(dz):abs(dx),dist=alongX?dx*Math.sign(sn):-dz*Math.sign(cs);
+    if(cross>9.15||dist<15.22||dist>horizon+17||!signalAt(n.x,n.z))continue;
+    const colour=signalState({x:n.x,z:n.z,axis:alongX?'x':'z'},s.elapsed);
+    const clear=dist-16.28;
+    if(colour===0||colour===1&&clear>speed*speed/15+speed*.23)ahead(clear,0,'Signal');
+  }
+  for(const other of s.roster){
+    if(other===car||abs(car.x-other.x)>horizon||abs(car.z-other.z)>horizon||abs(other.y-car.y)>1.46)continue;
+    const dx=other.x-car.x,dz=other.z-car.z;
+    const d=dx*sn-dz*cs;
+    if(d<.08||d>horizon)continue;
+    const side=dx*cs+dz*sn;
+    const delta=other.yaw-car.yaw,alignment=cos(delta),across=sin(delta);
+    const extent=cfg.width+chassis[other.kind].width*abs(alignment)+halfLength*abs(across)+.215;
+    const lead=other.speed*alignment;
+    const look=clamp((d-3)/max(1,speed-lead),0,1.72);
+    const future=side+other.speed*across*look;
+    if(abs(side)>extent&&abs(future)>extent&&future*side>0)continue;
+    ahead(d-5.97-clamp(lead,0,speed)*.72,max(0,lead),'Following');
+  }
+  for(const w of s.crowd){
+    const dx=w.x-car.x,dz=w.z-car.z;
+    const d=dx*sn-dz*cs;
+    if(d<0||d>horizon)continue;
+    const side=dx*cs+dz*sn;
+    const walk=side+(w.crossing?w.dir*sn*w.pace*clamp(d/max(speed,2),0,2):0);
+    if(min(abs(walk),abs(side))<1.93||side*walk<0)ahead(d-4.3,0,'Crossing');
+  }
+  // Slow at a shoreline or building that closes off a street. Aim along
+  // the nose, leaving steering and the choice of street to the player.
+  for(let d=2.46;d<min(horizon,74);d+=1.15){
+    if(!physics.clear(car.x+sn*d,car.z-cs*d,cfg.width,car.y)){
+      ahead(d-3.62,0,'Obstacle');break;
+    }
+  }
+  if(s.trip&&!s.trip.transfer){
+    const q=s.trip.stage==='pickup'?s.trip.from:s.trip.to;
+    const dx=q.x-car.x,dz=q.z-car.z,remaining=dx*sn-dz*cs;
+    if(remaining>-2.4&&abs(dx*cs+dz*sn)<4.24)ahead(remaining,0,'Curb stop');
+  }
+  const error=target-speed;
+  car.cruise=message;car.cruiseTarget=target;
+  input.gas=clamp((error*2.4+.18+.00071*speed*speed+compounds[road].drag)/
+    (cfg.thrust*(1-.61*clamp(speed/cfg.top)**1.58)),0,.52);
+  input.brake=clamp((-error*4.73-.19)/cfg.braking,0,1);
+  // Keep the car on its brakes while stopped. The walking speed
+  // prediction changes as we slow down, so use a higher release threshold.
+  if(target<(hold?1.1:.43)&&speed<.39){
+    input.gas=input.brake=0;input.handbrake=true;
+    car.cruiseHold=true;car.cruiseTarget=0;
+  }
+}
+
 function trafficSystem(network,roster,crowd,random){
   const lane=2.13,corner=9.45,locks=new Map();
   function laneInfo(a,b){

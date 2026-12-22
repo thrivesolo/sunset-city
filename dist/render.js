@@ -188,6 +188,12 @@ function renderer(canvas){
    if(travel!==lastTravel){gl.uniform4fv(u.travel,travel);lastTravel=travel}
    let motion=o.motion||still;
    if(motion!==lastMotion){gl.uniform4fv(u.motion,motion);lastMotion=motion}
+   if(o.g.car){
+     if(o.wheels)gl.uniform4fv(u.wheelAngles,o.wheels);
+     else gl.uniform4f(u.wheelAngles,motion[0],motion[0],motion[0],motion[0]);
+     if(o.toe)gl.uniform2fv(u.steerAngles,o.toe);
+     else gl.uniform2f(u.steerAngles,motion[1],motion[1]);
+   }
    // Keep damage out of the shared model cache. Every pass, including the
    // rear view, shadow and reflection, deforms the same body coordinates.
    const damage=o.car?.damage||o.damage||null;

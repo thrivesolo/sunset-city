@@ -24,7 +24,7 @@ function game(city,sound,notify,profile=driverHistory()){
   }));
   const state={
     profile,skill:stunts.meter,trip:null,receipt:null,departure:null,boats,hour:timePresets[2],wet:.57,rain:0,weather:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,
-    practice:null,slow:false,mode:0,parked:null,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
+    practice:null,slow:false,mode:0,assist:1,parked:null,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
     looking:0,offset:0,tilt:0,started:false,shake:0,horn:0,odometer:0,reduceMotion:false,worldTime:0,
     analog:{throttle:0,brake:0,x:0,y:0},race:null,ride:null,showGhost:true
   };
@@ -38,7 +38,7 @@ function game(city,sound,notify,profile=driverHistory()){
     const gas=max(+down('KeyW','ArrowUp'),pad.throttle,-pad.y);
     const brake=max(+down('KeyS','ArrowDown'),pad.brake,pad.y);
     const h=+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
-    return {gas,brake,steer:h||pad.x,handbrake:down('Space'),fast:down('ShiftLeft','ShiftRight')};
+    return {gas,brake,steer:h||pad.x,digital:!!h,handbrake:down('Space'),fast:down('ShiftLeft','ShiftRight')};
   }
   function getG(name,fn){
     if(!cache.has(name)){let g=new Geometry();fn(g);cache.set(name,g)}
@@ -73,6 +73,10 @@ function game(city,sound,notify,profile=driverHistory()){
       }
       t.x=item.x;t.z=item.z;t.y=item.y;t.yaw=item.yaw;
       t.spin=item.spin;t.motion=item.motion;t.phase=item.phase;t.epoch=epoch;
+      if(item.wheelPhase){
+        (t.wheels??=new Float32Array(4)).set(item.wheelPhase);
+        t.rack=item.rack;t.roll=item.roll;t.pitch=item.pitch;
+      }
     }
     sample(p);
     for(let c of boats)if(c!==p)sample(c);
@@ -91,6 +95,13 @@ function game(city,sound,notify,profile=driverHistory()){
     v.yaw=a.yaw+nearAngle(a.yaw,item.yaw)*k;
     if(a.y!==undefined)v.y=mix(a.y,item.y,k);
     if(a.spin!==undefined)v.spin=a.spin+nearAngle(a.spin,item.spin)*k;
+    if(item.wheelPhase&&a.wheels){
+      if(!Object.hasOwn(v,'wheelPhase'))v.wheelPhase=new Float32Array(4);
+      for(let i=0;i<4;i++)v.wheelPhase[i]=a.wheels[i]+nearAngle(a.wheels[i],item.wheelPhase[i])*k;
+      v.rack=mix(a.rack,item.rack,k);v.roll=a.roll+nearAngle(a.roll,item.roll)*k;v.pitch=mix(a.pitch,item.pitch,k);
+    }else if(Object.hasOwn(v,'wheelPhase')){
+      delete v.wheelPhase;delete v.rack;delete v.roll;delete v.pitch;
+    }
     if(a.phase!==undefined)v.phase=a.phase+nearAngle(a.phase,item.phase)*k;
     if(a.motion!==undefined)v.motion=mix(a.motion,item.motion,k);
     return v;
@@ -680,7 +691,8 @@ function game(city,sound,notify,profile=driverHistory()){
     state.shake*=Math.exp(-8.81*dt);spring(dt);
     if(state.started&&state.dayCycle&&!state.race)state.hour=(state.hour+dt/62)%24;
     const p=player(),control=controls();
-    context.wet=state.wet;
+    context.wet=state.wet;context.assist=state.assist;
+    if(state.vehicle&&p.kind!=='boat')cruiseControl(p,control,state,network,physics);
     // The brake holds a parked car inside the pickup zone. A short tap of
     // the throttle or leaving the stop returns to normal reversing.
     if(state.trip?.inZone&&p.speed>=0&&p.speed<.17&&control.brake>0){
@@ -928,7 +940,7 @@ function game(city,sound,notify,profile=driverHistory()){
      const [x,y,z]=state.camera.pos;
      const shell=baseObject(shape,x,z,-p.yaw,y,3,12);
      shell.damage=p.damage;shell.cabin=shell.self=true;shell.finish=paintFinish(paint);
-     shell.motion=new Float32Array([state.rain&&!state.reduceMotion?1:0,(p.steer||0)*1.15,0,0]);
+     shell.motion=new Float32Array([state.rain&&!state.reduceMotion?1:0,p.patch?clamp(p.rack*3.14,-1.38,1.38):(p.steer||0)*1.15,0,0]);
      out.push(shell);
    }
    // Coastal gulls circle offshore, alternately flapping and gliding.
@@ -999,7 +1011,13 @@ function game(city,sound,notify,profile=driverHistory()){
          frame.finish=c.body.finish;out.push(frame);
        }
      }
-     c.body.motion.set([c.spin||0,(c.steer||0)*.43,c.pitch||0,c.roll||0]);
+     const rack=c.patch?c.rack:(c.steer||0)*.43;
+     c.body.motion.set([c.spin||0,rack,c.pitch||0,c.roll||0]);
+     c.body.wheels=c.wheelPhase;
+     const toe=c.body.toe??=new Float32Array(2);
+     const turning=Math.tan(rack),track=(chassis[c.kind].width-.145)/chassis[c.kind].axle;
+     toe[0]=Math.atan(turning/(1+track*turning));
+     toe[1]=Math.atan(turning/(1-track*turning));
      if((vela||c.kind==='classic')&&(item!==active||!hidden)){
        const detail=g=>{
          const o=baseObject(g,c.x,c.z,-c.yaw,c.y,3,155);

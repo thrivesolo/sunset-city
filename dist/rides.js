@@ -147,8 +147,8 @@ function rideDispatch(s,network,sound,notify,setWaypoint){
       r.delay=max(0,r.delay-dt);r.damageWait=max(0,r.damageWait-dt);
       const jerk=abs(r.lastSpeed-p.speed)/dt;
       const slide=abs(p.drift)>.281&&abs(p.speed)>7;
-      const swerve=abs(p.speed*(p.yawRate||0))>15.7;
-      if((slide||swerve||jerk>19.71||p.airborne)&&r.damageWait<=0){
+      const swerve=abs(p.ay||0)>6.45||abs(p.speed*(p.yawRate||0))>13.36;
+      if((slide||swerve||jerk>14.5||p.airborne)&&r.damageWait<=0){
         r.comfort=max(0,r.comfort-dt*(slide?.21:.147));
         r.caution=slide?'Drifting':p.airborne?'Airtime':swerve?'Sharp turn':'Hard braking';r.delay=.689;
       }

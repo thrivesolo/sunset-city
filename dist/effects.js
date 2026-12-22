@@ -38,15 +38,71 @@ function damageBody(c,x,z,nx,nz,delta,scrape){
   c.damage={panels,lamps,crack,engine,kind:c.kind};
 }
 
+// Four continuous tread ribbons. Track ends follow the loaded tyre, so a
+// handbrake flick, front lockup and a wheel on sand leave different traces.
+// One reusable mesh and a bounded history keep a long slide inexpensive.
+function tyreTracks(){
+  const trail=baseObject(new Geometry(640*6),0,0,0,0,1,100);
+  trail.g.dynamic=trail.decal=trail.flat=true;trail.alpha=.82;
+  const lines=[],tails=[null,null,null,null];
+  let last=null,elapsed=0,dirty=false;
+  function step(dt,p,wet){
+    elapsed+=dt;
+    if(p!==last){last=p;tails.fill(null)}
+    dirty=lines.length>0;
+    while(lines.length&&lines[0].until<=elapsed)lines.shift();
+    if(!p?.patch||p.airborne||p.overturned||p.tumble||p.y>.28){
+      tails.fill(null);return;
+    }
+    const cfg=chassis[p.kind],sn=sin(p.yaw),cs=cos(p.yaw);
+    for(let i=0;i<4;i++){
+      const wheel=p.patch[i],sand=wheel.surface==='sand',lawn=wheel.surface==='grass';
+      const loose=sand||lawn,amount=loose?.54:clamp((wheel.scrub-.091)*1.7);
+      if(amount<.042){tails[i]=null;continue}
+      const u=(i%2?1:-1)*(cfg.width-.145),f=(i<2?1:-1)*cfg.axle*.5;
+      const x=p.x+cs*u+sn*f,z=p.z+sn*u-cs*f,y=ground(x,z)+.048;
+      const prev=tails[i],d=prev?hypot(x-prev.x,z-prev.z):0;
+      if(prev&&d<.233)continue;
+      const half=cfg.tyre*(loose?.427:.37);
+      const q=prev&&d<1.91?atan2(x-prev.x,prev.z-z):p.yaw+wheel.angle;
+      const pressure=amount*clamp(.609+wheel.load*1.41,.46,1);
+      const end={x,y,z,u:cos(q)*half,v:sin(q)*half,pressure};
+      if(prev&&d<1.91&&abs(y-prev.y)<.142){
+        if(lines.length>=640)lines.shift();
+        lines.push({a:prev,b:end,col:colorInfo(sand?'-#956c4b':lawn?'-#554523':'-#13141b'),
+          until:elapsed+(sand?16:lawn?12:wet?6.1:13.8)});
+        dirty=true;
+      }
+      tails[i]=end;
+    }
+  }
+  function mesh(){
+    if(!lines.length)return null;
+    if(!dirty)return trail;
+    const g=trail.g;
+    g.n=0;dirty=false;trail.r=1;
+    trail.x=lines.at(-1).b.x;trail.z=lines.at(-1).b.z;
+    for(const {a,b,col,until} of lines){
+      if(until<=elapsed)continue;
+      const fade=clamp((until-elapsed)*.43);
+      const vertex=(p,k)=>g.vertex([p.x-trail.x+k*p.u,p.y,p.z-trail.z+k*p.v],col,(1+k)*.5,p.pressure*fade);
+      vertex(a,-1);vertex(a,1);vertex(b,1);
+      vertex(a,-1);vertex(b,1);vertex(b,-1);
+      trail.r=max(trail.r,hypot(a.x-trail.x,a.z-trail.z)+1);
+    }
+    return trail;
+  }
+  return {step,mesh,clear(){last=null;tails.fill(null);lines.length=0;elapsed=0}};
+}
+
 function roadEffects(){
   const random=rng(82731),stamps=[],particles=[],pieces=[];
-  const mark=new Geometry(),foot=new Geometry();
-  mark.plane(0,0,.252,1.02,0,'-#0d0f16');
+  const tracks=tyreTracks(),foot=new Geometry();
   foot.plane(0,0,.155,.32,0,'_#775137');
   // One streaming mesh for all tumbling fragments and hot metal trails.
   const debris=baseObject(new Geometry(1300),0,0,0,0,6,66);
   debris.g.dynamic=true;debris.flat=true;
-  let lastMark=null,lastStep=-1,emit=0,smoke=0,dirty=false;
+  let lastStep=-1,emit=0,smoke=0,dirty=false;
   function decal(g,x,z,yaw,life){
     let o=baseObject(g,x,z,-yaw,ground(x,z)+.049,1.15,57);
     o.decal=o.flat=true;o.life=o.maxLife=life;
@@ -170,21 +226,7 @@ function roadEffects(){
           -cs*p.speed*.31,-.26,.49+random()*.43,1.08+random()*.52,[.74,.76,.76,(crush-.51)*.55]);
       }
     }
-    if(!walk&&!water&&slide&&s>3&&p.y<.213){
-      if(!lastMark||range2D(lastMark,p)>.62){
-        const cfg=chassis[p.kind],t=cfg.axle*.5;
-        for(let sign of [-1,1]){
-          const width=sign*(cfg.width-.118);
-          const x=p.x-sn*t+width*cs,z=p.z+cs*t+width*sn;
-          // The rear axle can sweep sideways much faster than the nose.
-          const prev=lastMark?.[sign];
-          const heading=prev?atan2(x-prev.x,prev.z-z):p.yaw-p.drift;
-          decal(mark,x,z,heading,wet?4.73:11.51);
-          (lastMark??={})[sign]={x,z};
-        }
-        lastMark.x=p.x;lastMark.z=p.z;
-      }
-    }else lastMark=null;
+    tracks.step(dt,p,wet);
     if(walk&&p.pace&&onGround){
       const stride=floor(p.phase/PI);
       if(lastStep!==stride){
@@ -197,14 +239,18 @@ function roadEffects(){
       }
     }
     emit-=dt;
-    if(emit>0||s<.54||!onGround)return;
+    if(emit>0||s<.54&&!(p.burnout>.18)||!onGround)return;
     const spray=water||wet&&s>12;
     if(!walk&&!spray&&!slide&&p.surface!=='sand')return;
     if(walk&&!water)return;
     emit=water?.035:slide?.025:.061;
     for(let sign of [-1,1]){
-      const shift=sign*(walk?.302:water?1.88:.921);
-      const t=walk?.27:water?5.96:1.54;
+      const left=sign<0?0:1;
+      const front=p.patch&&p.patch[left].scrub>p.patch[left+2].scrub+.093;
+      const tyre=p.patch?.[left+(front?0:2)];
+      if(tyre&&slide&&!spray&&tyre.scrub<.095&&tyre.surface!=='sand')continue;
+      const shift=sign*(walk?.302:water?1.88:chassis[p.kind].width-.145);
+      const t=walk?.27:water?5.96:chassis[p.kind].axle*(front?-.5:.5);
       const x=p.x-sn*t+cs*shift,z=p.z+cs*t+sn*shift;
       const v=sign*(.41+random()*(water?3.4:1.44));
       if(spray){
@@ -226,9 +272,12 @@ function roadEffects(){
     for(let d of pieces)if(d.hot)buffer.push([d.x,d.y,d.z,.246,1,.52,.093,min(1,d.life*7)]);
     return buffer;
   }
-  function clear(){stamps.length=particles.length=pieces.length=0;lastMark=null;lastStep=-1;smoke=emit=0}
+  function clear(){stamps.length=particles.length=pieces.length=0;tracks.clear();lastStep=-1;smoke=emit=0}
   function repair(c){c.damage=null}
-  return {step,get stamps(){return fragments()},hit,sprites,clear,repair};
+  return {step,get stamps(){
+    const pieces=fragments(),ribbons=tracks.mesh();
+    return ribbons?pieces.concat(ribbons):pieces;
+  },hit,sprites,clear,repair};
 }
 
 

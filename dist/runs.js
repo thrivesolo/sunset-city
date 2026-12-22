@@ -3,13 +3,13 @@
 // the route for the navigator, and the source of ordered timing gates.
 const runCatalog=[
   ['ocean','Ocean Rush','Sprint','A straight run up Ocean Drive. Hold the throttle through the finish.',
-    [14.75,17,22],[[0,333],[0,-333]]],
+    [15.6,18.8,24],[[0,333],[0,-333]]],
   ['bay','Across the Bay','Two turns','Brake at the waterfront, cross the causeway and turn north into Port Azure.',
-    [31,38,50],[[0,255],[0,0],[-672,0],[-672,-240]]],
+    [37.5,44,55],[[0,255],[0,0],[-672,0],[-672,-240]]],
   ['sky','Skyline Loop','Street circuit','Thread six corners through the high-rises and finish on Palm Boulevard.',
-    [51,64,82],[[-96,134],[-96,-288],[-384,-288],[-384,-96],[-192,-96],[-192,192],[-96,192],[-96,134]]],
+    [66,77,94],[[-96,134],[-96,-288],[-384,-288],[-384,-96],[-192,-96],[-192,192],[-96,192],[-96,134]]],
   ['sunset','Sunset Circuit','Grand tour','One lap of both islands. Carry speed over the bridges and through the long straights.',
-    [85,103,132],[[0,242],[0,-192],[-384,-192],[-576,-192],[-672,-192],[-672,-96],[-768,-96],
+    [108,125,155],[[0,242],[0,-192],[-384,-192],[-576,-192],[-672,-192],[-672,-96],[-768,-96],
       [-768,192],[-576,192],[-384,192],[-288,192],[-288,96],[-96,96],[-96,288],[0,288],[0,242]]]
 ].map(([id,name,style,description,targets,points])=>makeCourse(id,name,style,description,targets,points));
 

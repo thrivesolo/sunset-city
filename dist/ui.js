@@ -2,8 +2,8 @@
 // Preferences, play statistics and each best lap are stored on this device.
 // Blocked or full storage (including private file viewers) is safe to ignore.
 function localDriver(){
-  const prefsKey='sunset-circuit.v6.preferences';
-  const defaults={metric:false,lite:false,showGhost:true,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
+  const prefsKey='sunset-circuit.v7.preferences';
+  const defaults={steering:0,metric:false,lite:false,showGhost:true,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
     reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
   const records=new Map();
   let writable=true;
@@ -16,7 +16,7 @@ function localDriver(){
     try{localStorage.setItem(key,JSON.stringify(value));writable=true}
     catch(_){writable=false}
   }
-  const logKey='sunset-circuit.v6.log';
+  const logKey='sunset-circuit.v7.log';
   const profile=driverHistory(read(logKey));
   function storeLog(){write(logKey,profile)}
   const saved=read(prefsKey);
@@ -27,8 +27,9 @@ function localDriver(){
   if(garageModels.includes(saved?.model))defaults.model=saved.model;
   if(paints.includes(saved?.paint))defaults.paint=saved.paint;
   if([-1,0,1,2].includes(saved?.quality))defaults.quality=saved.quality;
+  if([0,1,2].includes(saved?.steering))defaults.steering=saved.steering;
   if([0,1,2].includes(saved?.touch))defaults.touch=saved.touch;
-  const recordKey=id=>'sunset-circuit.v6.trial.'+id;
+  const recordKey=id=>'sunset-circuit.v7.trial.'+id;
   for(const course of runCatalog){
     const r=read(recordKey(course.id));
     if(r&&Number.isFinite(r.time)&&r.time>0&&Array.isArray(r.splits)&&r.splits.length===course.gates.length&&
@@ -76,6 +77,7 @@ function start(){
   const topSpeed=cfg=>round(cfg.top*(options.metric?3.6:2.23694))+(options.metric?' km/h':' mph');
   if(options.model!==starter.kind)sim.changeModel(options.model);
   if(starter.color!==options.paint)sim.repaint(options.paint);
+  s.assist=[1,.48,.08][options.steering];
   s.showGhost=options.showGhost;s.dayCycle=options.dayCycle;s.enabled=options.enabled;s.reduceMotion=options.reduceMotion;
   document.body.classList.toggle('still',s.reduceMotion);
   function store(){
@@ -132,7 +134,7 @@ function start(){
         relative=abs(p.speed-other.speed*cos(p.yaw-other.yaw));nearest=d;
       }
     }
-    audio.update({speed:roadSpeed(p),throttle:c.gas,vehicle:s.vehicle?.kind||null,police:s.heat,
+    audio.update({speed:roadSpeed(p),throttle:p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
       distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
       weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
@@ -235,6 +237,7 @@ function start(){
     label('ghostOption',options.showGhost?'On':'Off');
     label('graphics',software?'Software':presetLabels[options.quality+1]);$('graphics').disabled=software;
     label('motion',s.reduceMotion?'On':'Off');label('units',options.metric?'km/h · m':'mph · ft');
+    label('steering',['Street','Sport','Expert'][options.steering]);
     label('simple',options.lite?'Minimal':'Full');label('soundBtn',s.enabled?'On':'Off');
     label('music',stationNames[s.station]);label('showTouch',['Auto','On','Off'][options.touch]);
     $('fullscreen').hidden=!document.fullscreenEnabled;label('fullscreen',document.fullscreenElement?'On':'Off');
@@ -245,6 +248,7 @@ function start(){
   for(let [name,fn] of Object.entries({
     cycle:()=>s.dayCycle=!s.dayCycle,daylight:()=>sim.action('KeyL'),weather:()=>sim.action('KeyG'),
     music:()=>sim.action('KeyR'),soundBtn:muted,units:()=>options.metric=!options.metric,
+    steering:()=>{options.steering=(options.steering+1)%3;s.assist=[1,.48,.08][options.steering]},
     motion:()=>s.reduceMotion=!s.reduceMotion,simple:()=>options.lite=!options.lite,
     ghostOption:()=>s.showGhost=options.showGhost=!options.showGhost,
     showTouch:()=>options.touch=(options.touch+1)%3,
@@ -479,9 +483,10 @@ function start(){
     set('garageTip',originalCar.repair?'Apply to repair collision damage. Cancel to leave it as is.':
       originalCar.damage?'Stop to repair your car. Paint is available.':
       roadSpeed(p)>.31?'Stop to switch cars. Paint is available.':'Drag to rotate the view. Apply to keep your changes.');
-    set('carClass',type+'  /  '+topSpeed(spec));
+    const drive=spec.driven===0?'RWD':spec.driven===1?'FWD':'AWD';
+    set('carClass',type+'  /  '+drive+'  /  '+spec.gears.slice(1).length+' speed  /  '+topSpeed(spec));
     set('carName',carTitles[p.kind]);$('stats').replaceChildren();
-    for(const [label,value] of [['Acceleration',spec.thrust/15],['Braking',spec.braking/28],['Grip',spec.grip/1.2]]){
+    for(const [label,value] of [['Acceleration',spec.thrust/15],['Braking',spec.braking/15],['Grip',spec.grip/1.2]]){
       const row=document.createElement('div'),bar=document.createElement('i'),fill=document.createElement('b');
       row.className='stat';fill.style.width=round(value*100)+'%';bar.append(fill);row.append(label,bar);$('stats').append(row);
     }

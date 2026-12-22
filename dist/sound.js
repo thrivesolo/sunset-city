@@ -344,7 +344,7 @@ function createSound() {
     glide(contact.frequency,rough?459:boat?2457:855+speed*15+wet*884,.17);
     glide(tires.gain,vehicle?Math.min(1,speed/35)*(boat?.24:rough?.198:.084+wet*.075)*(cabin?.56:1):0);
     glide(wind.gain,Math.pow(speed/60,1.75)*(cabin?.071:.133),.143);
-    glide(squeal.gain,vehicle&&!rough?slip*.174*bound(speed/8,0,1):0,.036);
+    glide(squeal.gain,vehicle&&!rough?slip*.174*bound(speed/8+(state.burnout||0),0,1):0,.036);
     glide(skidBand.frequency,1560+Math.sin(now*22)*118-slip*328,.041);
     glide(skidTone.frequency,691+speed*6.34+Math.sin(now*12.2)*22+Math.sin(now*29.4)*26,.025);
     const proximity=Math.pow(bound(1-(state.nearest??60)/26,0,1),2);
