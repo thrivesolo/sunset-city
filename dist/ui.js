@@ -137,7 +137,7 @@ function start(){
     audio.update({speed:roadSpeed(p),throttle:p.kind==='boat'||p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
       indoor:s.camera.indoor,record:s.inside?.kind==='diner'?s.jukebox:0,
       submerged:s.camera.submerged,distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
-      spray:sim.fixtures.soundLevel,plane:!!p.flight,rotor:p.rotor?p.flight.spool:0,
+      spray:max(sim.fixtures.soundLevel,s.service?.water||0),plane:!!p.flight,rotor:p.rotor?p.flight.spool:0,
       tern:clamp(1-range2D(p,s.tern)/151)*s.tern.flight.spool,paved:!!p.flight?.paved,aloft:!!(p.flight&&p.airborne),runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
       time:s.elapsed,day:s.hour>6.25&&s.hour<18.75,cabin:!!s.camera.cockpit||!!p.flight&&s.mode===2,reduceMotion:s.reduceMotion,
@@ -161,6 +161,7 @@ function start(){
     pause:'Paused',rides:'Bay Rides',history:'Driver log',map:'Coral Bay',runs:'Races & trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
   };
   function show(name=''){
+    if(s.service&&['garage','runs','rides'].includes(name)){notify('Finish the wash first');return}
     if(s.practice&&['garage','map','runs','rides'].includes(name)){notify('Leave stunt practice first');return}
     if(name==='garage'&&(s.vehicle?.overturned||s.vehicle?.tumble)){notify('Reset your car first');return}
     if(name==='garage'&&(!s.vehicle||!garageChoices.includes(s.vehicle.kind)||s.race||s.trip)){
@@ -212,12 +213,12 @@ function start(){
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
     set('dispatchName',p.rotor?'Scenic flights':p.flight?'Flight school':p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
     $('abandon').hidden=!s.race;
-    $('practiceBtn').hidden=!!s.race||!!s.trip||!!s.heat||!s.vehicle||p.kind==='boat'||p.kind==='bike';
+    $('practiceBtn').hidden=!!s.service||!!s.race||!!s.trip||!!s.heat||!s.vehicle||p.kind==='boat'||p.kind==='bike';
     $('slowBtn').hidden=!!s.race;
     uiText($('practiceBtn').querySelector('span'),s.practice?'Leave stunt practice':'Stunt practice');
     uiText($('slowBtn').querySelector('span'),s.slow?'Normal speed':'Slow motion');
     for(const page of ['runs','map','rides','garage']){
-      document.querySelector('nav [data-open='+page+']').disabled=!!s.practice||
+      document.querySelector('nav [data-open='+page+']').disabled=!!s.practice||!!s.service&&page!=='map'||
         page==='garage'&&(!!s.trip||!!s.race||!!p.overturned||!!p.tumble||!garageChoices.includes(p.kind));
     }
     uiText($('respawn').querySelector('span'),s.race?'Last gate  (+3 s)':s.practice?'Retry stunt':s.trip||s.rescue?'Reset and end trip':'Reset position');
@@ -418,7 +419,7 @@ function start(){
       ['Longest drift',precise(p.bestDrift)],['Behind the wheel',format(p.drive)],['On foot and swimming',format(p.walk)],
       ['At sea',format(p.sail)],['Airborne',format(p.flight)+'  ·  '+precise(p.peakHeight)+' high'],
       ['Soft water landings',p.softLandings+' / '+p.landings],['Runway landings',p.stripLandings+(p.bestArrival?'  ·  Best '+p.bestArrival+'/100':'')],['Sky Trail',p.flyby?elapsedText(p.flyby):'—'],
-      ['Tern Air',p.airTaxis+' flights'],['Keeper’s log',lookoutCount(p)+' / 3 sightings'],['Gallery visits',p.visits],
+      ['Tern Air',p.airTaxis+' flights'],['Suds',p.washes+' washes'],['Keeper’s log',lookoutCount(p)+' / 3 sightings'],['Gallery visits',p.visits],
       ['Riptide pinball',p.pinBest?p.pinBest.toLocaleString('en-US')+' pts  ·  '+p.pinGames+' games':'—'],
       ['Mirage 50 m',p.bestSwim?elapsedText(p.bestSwim)+'  ·  '+p.swims+' finished':'—'],
       ['Pier fishing',fishCount(p)+' / '+pierFish.length+' species  ·  '+p.catches+' released'],['Longest fish',fishLength(p.bestFish,options.metric)],

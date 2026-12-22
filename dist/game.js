@@ -43,6 +43,7 @@ function game(city,sound,notify,profile=driverHistory()){
   const flying=new Map([plane,trainer].map(aircraft=>[aircraft,flightDynamics(aircraft,physics,state,sound,notify,bump,reset)]));
   const dive=diving(state,fx,sound,notify);
   const fishing=pierFishing(state,fx,sound,notify);
+  const wash=serviceBay(state,sound,notify,fx,physics);
   const taxi=state.taxi=scenicFlight(state,physics,sound,notify);
   const visits=localVisits(state,city,physics,sound,notify,closest);
   const marker=baseObject(getG('Bell buoy',bellBuoy),bell.x,bell.z,0,-.42,5,267);
@@ -498,7 +499,7 @@ function game(city,sound,notify,profile=driverHistory()){
   }
   function startRun(id,previous=null){
     const course=drivingEvents.find(c=>c.id===id);
-    if(!course||player().overturned||player().tumble||state.practice||state.trip||!state.vehicle||state.vehicle.kind==='boat'||state.heat)return false;
+    if(!course||state.service||player().overturned||player().tumble||state.practice||state.trip||!state.vehicle||state.vehicle.kind==='boat'||state.heat)return false;
     const p=player();
     // A closed road time trial is temporary. Keep the parked car, the GPS
     // pin, the street clock and the rest of the traffic where the player left.
@@ -594,6 +595,7 @@ function game(city,sound,notify,profile=driverHistory()){
     lineUp();
   }
   function reset(caught=false){
+    if(state.service)wash.finish(false);
     if(state.practice){lineUp();return}
     const run=state.race;
     if(run){
@@ -780,7 +782,11 @@ function game(city,sound,notify,profile=driverHistory()){
     if(state.trip?.inZone&&p.speed>=0&&p.speed<.17&&control.brake>0){
       control.brake=0;control.handbrake=true;
     }
-    if(state.ride){
+    const serving=!!state.service;
+    wash.update(p,dt,control);
+    if(serving){
+      if(!state.service){arm=5.61;cameraTarget=null;align(p.yaw)}
+    }else if(state.ride){
       state.offset+=control.steer*dt*1.47;
       state.tilt=clamp(state.tilt+(control.brake-control.gas)*dt*.71,-.654,.32);
       if(state.elapsed>=state.ride.end)dismount();
@@ -910,6 +916,10 @@ function game(city,sound,notify,profile=driverHistory()){
     if(state.visit){
       state.camera=visits.camera(pose(state.ped,k),aspect,photo,k);
       if(roomAt(city,...state.camera.pos))state.camera.indoor=true;
+      return state.camera;
+    }
+    if(state.service&&!photo&&state.mode===0){
+      state.camera=wash.camera(aspect);
       return state.camera;
     }
     if(state.fishing&&!photo){
@@ -1097,6 +1107,7 @@ function game(city,sound,notify,profile=driverHistory()){
     if(car&&!boat&&!photo&&!behind&&!p.tumble&&!p.overturned)
       cam.rear=rig.lens(p);
     if(cabin&&!behind)cam.cockpit={kind:p.kind,speed:p.speed,gear:p.gear,rpm:p.rpm,yaw:p.yaw,
+      soap:p.soap,rinse:p.rinse,
       hour:state.hour,station:state.station,route:state.route,blink:p.blink};
     if(hood&&car&&!boat&&!bike&&!cabin&&!behind)cam.bonnet=true;
     if(hood&&bike){
@@ -1132,6 +1143,7 @@ function game(city,sound,notify,profile=driverHistory()){
    out.push(marker);
    visibleDoors(out,city.rooms,p,state.camera.pos);
    pinball(p,state.visit,out,waterTime,k);
+   wash.draw(out,p,getG);
    fixtures.draw(out,p);trail.draw(out,getG);approachLights(out,getG,p);
    for(const b of boats){
      const t=pose(b,k);
@@ -1443,6 +1455,15 @@ function game(city,sound,notify,profile=driverHistory()){
   }
   function action(code){
     state.started=true;
+    if(state.service){
+      if(code==='KeyF'){wash.finish(false);align(player().yaw);return}
+      if(code==='KeyC'){
+        state.mode=state.mode===0?3:0;cameraTarget=null;
+        notify(state.mode?'Driver’s seat':'Wash camera');return;
+      }
+      if(['KeyU','KeyX','KeyZ'].includes(code))return;
+    }
+    if(code==='KeyF'&&state.vehicle&&wash.start()){state.mode=0;return}
     if(state.visit&&['KeyX','KeyZ','KeyC','KeyU','KeyH'].includes(code)){
       visits.action(code);return;
     }
@@ -1503,5 +1524,5 @@ function game(city,sound,notify,profile=driverHistory()){
     if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
   }
   return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,
-    physics,dispatch,rescue,dive,fishing,visits,trail,taxi,practiceArrival,fixtures,navigate,setWaypoint,parkedTarget,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
+    physics,wash,dispatch,rescue,dive,fishing,visits,trail,taxi,practiceArrival,fixtures,navigate,setWaypoint,parkedTarget,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
 }

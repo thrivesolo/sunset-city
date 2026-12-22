@@ -524,6 +524,8 @@ uniform vec3 probePos;
 uniform vec4 pointLight[6]; // closest traffic headlights and flashing light bars
 uniform vec3 pointColor[6];
 uniform float decalFade;
+uniform float washPass;
+uniform vec4 valet; // grit, foam, rinse and road height
 uniform vec3 trim; // colour-shift finish, reverse and turn signal
 
 float sunVisibility(vec3 n,float dist){
@@ -1260,7 +1262,8 @@ void main(){
     // Small droplets catch the sky on enamel and windshield glass. Anchor
     // the pattern to the body frame so it travels with the vehicle.
     float beads=.0;
-    if(!chrome&&rain>.01&&dist<10.){
+    float sprayRain=max(rain,valet.z);
+    if(!chrome&&sprayRain>.01&&dist<10.){
       vec2 d=world.xz-pose.xy;
       vec2 uv=vec2(dot(d,vec2(pose.z,-pose.w)),dot(d,pose.wz));
       uv+=world.y*vec2(.417,.805);
@@ -1268,7 +1271,7 @@ void main(){
       float seed=hash(floor(cell));
       vec2 q=fract(cell)-.5+vec2(.22*sin(seed*115.),.19*cos(seed*47.));
       float diam=.039+.152*seed;
-      beads=rain*(1.-smoothstep(diam*.54,diam+.032,length(q)))*
+      beads=sprayRain*(1.-smoothstep(diam*.54,diam+.032,length(q)))*
         (1.-smoothstep(4.2,10.,dist))*smoothstep(.43,.744,seed);
       sampleDir=normalize(sampleDir+beads*vec3(q.x,q.y,-q.x)*2.3);
     }
@@ -1300,6 +1303,31 @@ void main(){
     }
     rgb+=vec3(1.22,.96,.649)*specular*(chrome?.48+.52*albedo.r:1.);
     rgb+=vec3(.191,.21,.233)*beads*(.54+.46*day);
+    if((valet.x+valet.y)>.009&&dist<49.){
+      // Salt, road spray and foam are anchored to the door sills. The
+      // highest concentration is just aft of the driven wheels.
+      vec2 delta=world.xz-pose.xy;
+      vec2 panel=vec2(dot(delta,vec2(pose.z,-pose.w)),dot(delta,pose.wz));
+      float level=world.y-valet.w;
+      vec2 uv=vec2(panel.y+.673*panel.x,level+.363*panel.x);
+      vec3 grit=texture(surface,uv*vec2(.274,.699)).rgb;
+      vec3 streak=texture(surface,uv*vec2(.819,1.413)).rgb;
+      float kick=1.-smoothstep(.071,.86,abs(abs(panel.y-.282)-1.303));
+      float dirt=1.-smoothstep(.02,.783+.281*kick+.513*grit.g,level);
+      float sand=smoothstep(.291,.754,.568*grit.g+.387*streak.r+.244*streak.b);
+      float coat=sat(valet.x*(dirt*(.326+.979*sand)+.12*grit.r))*(1.-smoothstep(28.,49.,dist));
+      rgb=mix(rgb,vec3(.487,.326,.185)*lit*(.717+.582*grit.r),coat);
+      if(valet.y>.001){
+        float along=world.z-pose.y;
+        float mask=washPass==0.?1.:smoothstep(-.471,.864,
+          sign(washPass)*(along-(abs(washPass)-10.))+.331*(streak.b-.5));
+        vec2 pool=texture(surface,uv*vec2(1.27,.379)+vec2(0.,.211*time)).gb;
+        float trail=.33*streak.g+.218*grit.r+.31*pool.x+.168*pool.y;
+        float film=smoothstep(.324,.631,trail);
+        float specks=smoothstep(.614,.757,streak.g+.121*grit.b);
+        rgb=mix(rgb,(lit*.586+.261+.118*specks)*vec3(.828,.969,1.),mask*sat(valet.y*(.22+film*.771+specks*.274)));
+      }
+    }
     emission=smoothstep(.72,1.53,specular);
     if(glass){
       rgb=mix(rgb,vec3(.76,.871,.92)*(.65+.51*day),crackedPane(dist));
@@ -1556,6 +1584,7 @@ precision highp float;
 uniform sampler2D frameTex, depthTex, bloomTex, veilTex;
 uniform vec2 pixel,solar;
 uniform vec3 windshield;
+uniform vec2 washing;
 uniform float quality,exposure,speed,aspect,focused;
 in vec2 uv;
 out vec4 frag;
@@ -1647,7 +1676,16 @@ vec3 windshieldSurface(vec3 color,float z){
     float chip=crazing(p-vec2(.34,0.),pixel.y*.54);
     color=mix(color,vec3(.8,.89,.94)*(.68+.44*day),.69*chip);
   }
-  if(rain<.01||windshield.z<.75)return color;
+  float wetGlass=max(rain,washing.y);
+  if(wetGlass<.01||windshield.z<.75)return color;
+  if(washing.x>.01){
+    // Runoff gathers in scallops and slowly flows down the windscreen.
+    vec2 loc=p*vec2(19.,7.);
+    float runoff=.61+.316*sin(loc.x*2.+sin(loc.x*.761))+.079*cos(loc.x*4.18);
+    float lip=sin(loc.y+runoff+time*1.31);
+    float lather=smoothstep(.318,.844,runoff+lip*.173+.233*hash(floor(loc*4.1)));
+    color=mix(color,vec3(.651,.843,.952)*(.51+.49*day),.577*washing.x*lather);
+  }
   float layer=.89;
   for(int i=0;i<2;i++){
     vec2 r=p-vec2(i==0?-.507:.299,0.);
@@ -1659,8 +1697,9 @@ vec3 windshieldSurface(vec3 color,float z){
       layer=min(layer,age*.96);
     }
   }
-  color=beads(color,p,layer*rain,21.);
-  color=beads(color,p+vec2(4.952,2.18),layer*rain,42.);
+  layer=max(layer,washing.y);
+  color=beads(color,p,layer*wetGlass,21.);
+  color=beads(color,p+vec2(4.952,2.18),layer*wetGlass,42.);
   return color;
 }
 void main(){
@@ -1719,7 +1758,7 @@ void main(){
     float streak=streaks(p,4.)+streaks(p*1.53,18.);
     c+=rain*streak*(.16+.098*day)*smoothstep(1.,7.,z);
   }
-  if(windshield.z>.0&&(rain>.01||fracture.z>.0))c=windshieldSurface(c,z);
+  if(windshield.z>.0&&(rain>.01||fracture.z>.0||washing.y>.01))c=windshieldSurface(c,z);
   // Soft shoulder and split-tone grade. Preserve the white point on signage.
   c=max(c*exposure,vec3(0.));
   float luma=luminance(c);

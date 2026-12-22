@@ -210,6 +210,7 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
       return {...target,name:site?.name||street(x,z),marine:false,parkway:true};
     }
     const plaza=site===poi[5]||site===poi[6];
+    if(site===sudsStop)return {...target,name:site.name,marine:false};
     if(site&&!plaza){
       const door=entrance(site);
       if(door)return door;

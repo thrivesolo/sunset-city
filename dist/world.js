@@ -38,6 +38,8 @@ const helipads=[
 ];
 const heliStops=helipads.map((q,i)=>({x:q.x-(i<2?3.35:0),z:q.z+(i<2?0:-3.35),
   name:q.name,symbol:'heli',color:'#ffce5c',helipad:i}));
+const suds={x:-78.076,z:240,y:.171};
+const sudsStop={name:'Suds',x:suds.x,z:suds.z,symbol:'wash',color:'#65eaff'};
 // Destinations on the visitor map can have their own walk-up entrances.
 const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:gannet.door,z:gannet.z,name:gannet.title,symbol:'light',color:'#ffae71'},
@@ -48,7 +50,7 @@ const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:-785.699,z:93,name:'Runway 36',symbol:'plane',color:'#fbb36d'},
  {x:-400.628,z:137.43,name:'Baywalk',symbol:'palm',color:'#36cda1'},
  {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'},
- ...heliStops
+ ...heliStops,sudsStop
 ]);
 function zone(x,z){
  if(onKey(x,z))return 'Pelican Key';
@@ -292,6 +294,7 @@ function worldData(){
  buildBaywalk(objects,place,geo,furniture,guests,palms);
  azureAirfield(objects,place,geo,furniture);
  heliports(place,geo,furniture);
+ soapShop(place,geo,furniture);
  const seats=citySeats(objects,furniture,guests);
  accountForRoofs(objects,furniture);
  finishScenery(objects);

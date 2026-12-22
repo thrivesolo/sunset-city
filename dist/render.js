@@ -193,7 +193,7 @@ function renderer(canvas){
  const shipping=new Float32Array(8*8);
  const emptyWash=new Float32Array(8),still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
  const intact=new Float32Array([1,1,1,1]);
- let lastTravel,lastMotion,lastVehicle,lastTrim,lastDamage,lastCabin,clock=0;
+ let lastTravel,lastMotion,lastVehicle,lastTrim,lastDirt,lastDamage,lastCabin,clock=0;
  let drawRange=99,reduceFacade=false;
  function draw(o){
    const small=o.g.proxy&&((previousEye[0]-o.x)**2+(previousEye[2]-o.z)**2>drawRange*drawRange);
@@ -232,6 +232,15 @@ function renderer(canvas){
        const finish=o.finish||0,reverse=o.reverse?1:0,blink=o.blink||0;
        const style=finish*16+reverse*5+blink;
        if(style!==lastTrim){gl.uniform3f(u.trim,finish,reverse,blink);lastTrim=style}
+     }
+     if(u.valet!==null){
+       const car=o.car;
+       const dirt=car&&(car.soil>.006||car.rinse||car.soap)?car:null;
+       if(dirt!==lastDirt){
+         gl.uniform4f(u.valet,dirt?.soil||0,dirt?.soap||0,dirt?.rinse||0,dirt?.y||0);
+         gl.uniform1f(u.washPass,dirt?.washPass||0);
+         lastDirt=dirt;
+       }
      }
      let v=o.vehicle||lampsOn;
      if(v!==lastVehicle){gl.uniform4fv(u.vehicle,v);lastVehicle=v}
@@ -436,7 +445,7 @@ function renderer(canvas){
    function meshes(pr,matrix){
      reduceFacade=pr===reflection;
      drawRange=(pr===city?[74,124,172][quality]*clamp(.58/fov,.7,4):pr===depth?47:30);
-     use(pr);lastTravel=lastMotion=null;lastVehicle=null;lastTrim=null;lastDamage=undefined;
+     use(pr);lastTravel=lastMotion=null;lastVehicle=null;lastTrim=null;lastDirt=undefined;lastDamage=undefined;
      sampler('leaves',10,leaves);
      gl.uniform1f(u.time,time);gl.uniformMatrix4fv(u.vp,false,matrix);
    }
@@ -594,6 +603,7 @@ function renderer(canvas){
    gl.uniform1f(u.exposure,settings.exposure??1);gl.uniform1f(u.focused,settings.focus??0);
    gl.uniform1f(u.speed,settings.reduceMotion?0:clamp(((cam.speed??0)-22)/43)*.72);
    const facing=cam.cockpit?.yaw||0;
+   gl.uniform2f(u.washing,cam.cockpit?.soap||0,cam.cockpit?.rinse||0);
    gl.uniform3f(u.windshield,cos(facing),sin(facing),cam.cockpit?(settings.reduceMotion?.5:1):0);
    gl.uniform4fv(u.fracture,cam.damage?.crack||still);
    gl.uniform1f(u.quality,quality);gl.uniform1f(u.aspect,aspect);

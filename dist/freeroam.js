@@ -2,13 +2,13 @@
 // Distance in metres. The profile contains only local play statistics.
 // Select known keys so older or malformed saves cannot change game logic.
 function driverHistory(saved){
-  const data={bestChain:0,bestDrift:0,bestJump:0,drive:0,walk:0,sail:0,fares:0,tips:0,rescues:0,rescuePay:0,cleanRescues:0,discs:0,deepest:0,flight:0,peakHeight:0,landings:0,softLandings:0,stripLandings:0,airTaxis:0,bestArrival:0,flyby:0,catches:0,species:0,bestFish:0,visits:0,lookouts:0,swims:0,bestSwim:0,pinBest:0,pinGames:0,duels:0,motorcycle:0,bestWheelie:0};
+  const data={bestChain:0,bestDrift:0,bestJump:0,drive:0,walk:0,sail:0,fares:0,tips:0,rescues:0,rescuePay:0,cleanRescues:0,discs:0,deepest:0,flight:0,peakHeight:0,landings:0,softLandings:0,stripLandings:0,airTaxis:0,washes:0,bestArrival:0,flyby:0,catches:0,species:0,bestFish:0,visits:0,lookouts:0,swims:0,bestSwim:0,pinBest:0,pinGames:0,duels:0,motorcycle:0,bestWheelie:0};
   for(let k of Object.keys(data)){
     const n=saved?.[k];
     if(Number.isFinite(n)&&n>=0&&n<=1e9)data[k]=n;
   }
   data.pinBest=min(9999999,floor(data.pinBest));data.pinGames=floor(data.pinGames);
-  data.duels=floor(data.duels);data.airTaxis=floor(data.airTaxis);
+  data.duels=floor(data.duels);data.airTaxis=floor(data.airTaxis);data.washes=floor(data.washes);
   data.stripLandings=floor(data.stripLandings);data.bestArrival=min(100,floor(data.bestArrival));
   data.swims=floor(data.swims);
   if(data.bestSwim<12)data.bestSwim=0;

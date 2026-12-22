@@ -366,7 +366,19 @@ function createDashboard(sim,atlas,options){
       uiText($('feet').querySelector('span'),s.visit?s.visit.leaveLabel||'Leave tower':destination?destination.label:disc?.ready?'Collect sun disc':rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':fishing?s.fishing?'Leave rail':'Fish from pier':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
         (ready.kind==='boat'?'Board ':ready.kind==='bike'?(ready.tip?'Lift ':'Ride '):'Enter ')+vesselName(ready));
     }
-    hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7&&!p.flight);
+    const wash=sim.wash.offer();
+    if(wash||s.service){
+      const service=s.service,ready=wash==='Wash & repair';
+      $('feet').hidden=false;
+      const label=service?service.stage+'  ·  Finish early':wash;
+      uiText($('feet').querySelector('kbd'),service?(touch?'Skip':pad?'A':'Space'):ready?(pad?'Y':touch?'Tap':'F'):'Suds');
+      uiText($('feet').querySelector('span'),label);
+      uiText(exit,service?'Cancel':ready?'Wash':'Exit');
+      if(service){uiText(slide,'Skip');sprint.hidden=crouch.hidden=true}
+    }else if(mode==='car'&&!s.trip){
+      uiText(exit,'Exit');uiText(slide,p.kind==='bike'?'Lift':'Slide');crouch.hidden=false;
+    }
+    hints.classList.toggle('out',!!s.service||!!wash||!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7&&!p.flight);
   }
   return {instrument,refresh(){lastMap=-1000}};
 }
