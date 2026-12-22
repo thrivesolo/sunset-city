@@ -7,7 +7,7 @@ const files=[...read('index.html').matchAll(/<script src="(.*?)"/g)].map(m=>m[1]
 assert.equal(files.pop(),'ui.js');
 const sources=files.map(read).join('\n;\n');
 const api=Function(sources+'\nreturn {worldData,game,runCatalog,rideStops,roadsX,bridges,poi,driverHistory,'+
-  'range2D,carContact,signalState,garageModels,paints,headingTo,nearAngle,clamp,crossing,timeRun,makeRun,'+
+  'range2D,carContact,crestSpeed,signalState,garageModels,paints,headingTo,nearAngle,clamp,crossing,timeRun,makeRun,'+
   'sampleTrace,readController,analogAxes};')();
 const {worldData,game,runCatalog,rideStops,range2D,carContact,signalState,clamp}=api;
 const dt=1/90;
@@ -181,6 +181,9 @@ function driveCourses(){
       // for brake pressure to build and for reduced wet tyre friction.
       const decel=12.1*(1-.228*s.wet);
       let limit=next===nodes.at(-1)?65:Math.sqrt(102.01+Math.max(0,gap-14)*2*decel);
+      // Read the same hill warning as a player. Brake before weight
+      // comes off the wheels, even when the next turn is still distant.
+      limit=Math.min(limit,api.crestSpeed(p,s.wet,.14));
       if(Math.abs(delta)>.5)limit=Math.min(limit,10.1);
       s.analog.x=clamp(delta*(1.83+clamp(p.speed/44)),-1,1);
       s.analog.throttle=clamp((limit-p.speed)*.72);

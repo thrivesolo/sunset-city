@@ -188,10 +188,19 @@ function createDashboard(sim,atlas,options){
       }
     }
     const f=s.skill;
-    skill.hidden=!tripCard.hidden||!!r||!!s.heat||!f.show||!!reduced;
+    const practice=s.practice?.run;
+    skill.hidden=!tripCard.hidden||!!r||!!s.heat||!f.show&&!practice||!!reduced;
     root.classList.toggle('scoring',!skill.hidden||!!s.heat);
     $('wordmark').hidden=!!r||!!s.heat||!skill.hidden||!tripCard.hidden;
-    if(!skill.hidden){
+    if(!skill.hidden&&practice){
+      const speed=round(practice.speed*(options.metric?3.6:2.23694))+(options.metric?' km/h':' mph');
+      uiText(skillTitle,practice.done||(practice.at?'Airborne':'To ramp'));
+      uiText(skillUnits,practice.at?speed:'');
+      uiText(skillPoints,practice.at?round(practice.degrees)+'°':precisionDistance(practice.meters,options.metric));
+      uiText(bonus,practice.at?precisionDistance(practice.meters,options.metric):'');
+      skill.classList.toggle('best',practice.done==='Full roll');
+      timer.style.transform='scaleX('+clamp(practice.at?practice.degrees/360:p.speed/24.8)+')';
+    }else if(!skill.hidden){
       uiText(skillTitle,f.label);
       uiText(skillUnits,f.meters>0?precisionDistance(f.meters,options.metric):'');
       uiText(skillPoints,f.score?f.score.toLocaleString('en-US'):f.label==='In flight'?'AIR':'');
@@ -224,11 +233,12 @@ function createDashboard(sim,atlas,options){
         route.distance<13+approachDistance(p,s.wet,9.5);
       const slowDown=onRoad&&(ticket||turn==='park')&&
         (turn==='finish'||turn==='park')&&p.speed>3&&route.distance<approachDistance(p,s.wet)+1;
-      const braking=corner||slowDown;
+      const crest=onRoad&&p.speed>crestSpeed(p,s.wet,.48);
+      const braking=corner||slowDown||crest;
       guide.classList.toggle('braking',braking);
       const park=turn==='park';
       uiIcon(guide,turn==='finish'?r?'flag':'pin':park?'walk':turn);
-      uiText($('turnDistance'),park?(abs(p.speed)>4?'Park here':touch?'Exit to walk':pad?'Y · Exit':'F · Exit'):braking?'Brake · '+distance(route.distance):turn==='uturn'?'U-turn':distance(route.distance));
+      uiText($('turnDistance'),park?(abs(p.speed)>4?'Park here':touch?'Exit to walk':pad?'Y · Exit':'F · Exit'):crest?'Brake · Crest':braking?'Brake · '+distance(route.distance):turn==='uturn'?'U-turn':distance(route.distance));
       uiText($('turnName'),turn==='uturn'?(r?'Follow the course':'When safe'):route.street);
       uiText($('distance'),distance(route.meters));
     }
@@ -247,7 +257,7 @@ function createDashboard(sim,atlas,options){
       uiText($('feet').querySelector('span'),ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
         (ready.kind==='boat'?'Board ':'Enter ')+carTitles[ready.kind]);
     }
-    hints.classList.toggle('out',!!s.practice||!!ready||now>hintTime||abs(p.speed)>5.7);
+    hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7);
   }
   return {instrument,refresh(){lastMap=-1000}};
 }

@@ -185,6 +185,17 @@ function createSound() {
       }
     }
   }
+  function parking(clearance,side){
+    if(!audible())return;
+    const freq=clearance<.54?1081:877;
+    voice(out,ctx.currentTime,'sine',freq,.07,clearance<.54?.105:.073,.006,freq+side*15);
+  }
+  function roadKnock(amount,side,joint){
+    if(!audible())return;
+    const now=ctx.currentTime,volume=(joint?.173:.228)*bound(amount,0,1);
+    voice(out,now,'sine',joint?128:93,volume,.124,.002,joint?73:41);
+    voice(out,now,'noise',1.12+.08*side,.61*volume,.082,.002,null,joint?1906:930);
+  }
   function door() {
     if (!audible() || ctx.currentTime - lastDoor < .17) return;
     const now = lastDoor = ctx.currentTime;
@@ -363,5 +374,5 @@ function createSound() {
     if(patrol.pan)glide(patrol.pan,state.patrolPan||0,.113);
     schedule(vehicle&&(state.station===1||state.station===2)?state.station:0,now);
   }
-  return {unlock,update,horn,impact,door,step:footstep,cue};
+  return {unlock,update,horn,impact,parking,roadKnock,door,step:footstep,cue};
 }

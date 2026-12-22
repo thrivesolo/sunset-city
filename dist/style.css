@@ -72,6 +72,12 @@ canvas {display:block;outline:none;touch-action:none}
 #guide b {font-size:19px;letter-spacing:-.029em;line-height:1.15}
 #guide span {display:block;font-size:12px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #guide.braking {--hot:#ff785c;background:#3c1920f2}
+#rearAid {position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;box-shadow:0 0 0 3px #0a111afa,0 0 0 4px #ddd6,0 3px 12px #0004;border-radius:4px;display:flex;justify-content:space-between;align-items:flex-start;padding:6px;text-shadow:none;font-size:11px;font-weight:730;letter-spacing:.04em;--tone:var(--tide)}
+#rearAid b,#rearAid span {background:#08111deb;color:#fff;padding:4px 8px;border-radius:3px}
+#rearAid b {color:#0c1f29;background:var(--tone)}
+#rearAid.alert {--tone:#ff704a}
+#rearAid.alert span {color:var(--tone)}
+#rearAid.compact {padding:2px 4px;background:#0a111afa;align-items:center}
 #speed {width:var(--dial);position:absolute;bottom:var(--bottom);right:var(--right);filter:drop-shadow(0 2px 4px #04101db0)}
 #speed:before {content:"";position:absolute;inset:-46% -25% -37% -39%;background:radial-gradient(ellipse at 60% 63%,#0b101f52,transparent 65%);z-index:-1}
 #gauge {width:100%;height:auto}
@@ -83,6 +89,7 @@ kbd {font:650 11px/1.32 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter
 #feet {gap:8px;padding:11px 16px;background:#0e1824ef;color:#fff;border-radius:5px}
 #feet kbd {border-color:var(--hot);color:var(--hot)}
 #toast {position:fixed;top:var(--top);bottom:auto;background:#101923ef;transform:translate(-50%,-8px);opacity:0;color:#f5f8fc;padding:12px 19px;border-radius:5px;white-space:normal;text-align:center;pointer-events:none;max-width:min(440px,78%);box-shadow:0 4px 14px #0002;z-index:12}
+body:has(#rearAid:not([hidden])) #toast:not(.inPhoto) {top:min(32vh,232px)}
 #toast.inPhoto {top:calc(var(--top) + 72px)}
 #toast.show {transform:translateX(-50%);opacity:1}
 #trip,#skill,#wanted,#stage {position:absolute;left:var(--left);top:var(--top);background:linear-gradient(100deg,#0a111cee,#111924aa);border-radius:5px;padding:11px 15px 12px;min-width:205px}

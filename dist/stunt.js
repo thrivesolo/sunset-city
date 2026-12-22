@@ -49,10 +49,47 @@ function rampContact(c,dt){
     c.roll=side*angle;c.y=ground(c.x,c.z)+.5*best;c.pitch=clamp(nose*best*.064,-.13,.13);
     if(best>.67&&up>3.46){
       c.speed*=.94;
-      startTumble(c,side*up*.616,up*.596);
+      // A one-sided launch turns part of the normal impulse into roll.
+      startTumble(c,side*up*.704,up*.577);
     }else c.deck={roll:c.roll,y:c.y,pitch:c.pitch};
   }else if(c.deck){
     Object.assign(c,c.deck);c.deck=null;
     startTumble(c,0,0);
   }
+}
+
+// Put the slower vehicles farther back on the same closed street.
+// Measure acceleration with the real drivetrain and current weather on a
+// disposable straight. No extra engine power or automatic launch is needed.
+function stuntRunUp(car,wet,assist){
+  if(car.kind==='sport')return HOME.z;
+  const probe={...car,z:300,x:HOME.x,yaw:0,damage:null};
+  resetDynamics(probe);
+  const context={collision:createCollisionWorld({bounds:[],ramps:[]}),impact(){},wet,assist};
+  const input={gas:1,steer:0,brake:0,handbrake:false};
+  for(let i=0;i<800&&probe.speed<24.8;i++){
+    driveVehicle(probe,input,1/90,context);drivetrain(probe,1/90);
+  }
+  return clamp(stuntDeck.z-.6+300-probe.z,HOME.z,142);
+}
+function logPractice(practice,c,dt){
+  const run=practice.run;
+  if(run.done)return;
+  if(!run.at){
+    if(c.tumble){
+      run.at={x:c.x,z:c.z};
+      run.speed=abs(c.speed)/.94;
+    }else{
+      run.meters=max(0,c.z-stuntDeck.z);
+      if(c.z<stuntDeck.z-stuntDeck.run-3)run.done='Missed ramp';
+      return;
+    }
+  }
+  run.air+=dt;
+  run.meters=range2D(run.at,c);
+  run.height=max(run.height,c.y-ground(c.x,c.z));
+  run.degrees=max(run.degrees,abs(c.roll)*180/PI);
+  if(c.tumble)return;
+  run.done=c.overturned?'On the roof':run.degrees>=338?'Full roll':'Back on tyres';
+  if(!c.overturned&&run.degrees>=338)run.degrees=360*max(1,round(run.degrees/360));
 }

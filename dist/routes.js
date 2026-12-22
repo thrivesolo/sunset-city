@@ -259,12 +259,12 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
 }
 
 
-// Navigable water lies inside the existing world bounds. The three low
-// bridges divide the channel into basins. Skirt the *wide* part of the pier
-// too, even where the deck extends beyond the walking strip.
+// Only the central fairway clears a Marlin. The two lower bridges still
+// divide the outer basins. Keep the fender piles out of the GPS corridor.
 const waterBarriers=[
   [-407,49,-419,419],[-801,-543,-321,321],[22,103,-84,-68],[61,99,-96,-56],
-  ...bridges.map(z=>[-546,-403,z-10,z+10])
+  ...bridges.filter(Boolean).map(z=>[-546,-403,z-10,z+10]),
+  [-546,-496,-12,12],[-464,-403,-12,12],[-501,-496,-21,21],[-464,-459,-21,21]
 ];
 function inWater(x,z,pad=0){
   return inBay(x,z)&&!waterBarriers.some(b=>x>=b[0]-pad&&x<=b[1]+pad&&z>=b[2]-pad&&z<=b[3]+pad);

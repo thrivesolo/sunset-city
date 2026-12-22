@@ -300,8 +300,9 @@ function trafficSystem(network,roster,crowd,random){
     }
     pose(c);
     c.steer=approach(c.steer,clamp(nearAngle(oldYaw,c.yaw)/(1.16*dt),-1,1),10,dt);
-    c.roll=c.steer*.027;
-    c.pitch=approach(c.pitch||0,clamp((c.speed-before)*.002/dt,-.034,.022),10,dt);
+    const grade=onSpan(c.x,c.z)?deckGrade(c.x+480):0;
+    c.roll=c.steer*.027+grade*cos(c.yaw);
+    c.pitch=approach(c.pitch||0,clamp((c.speed-before)*.002/dt,-.034,.022)+grade*sin(c.yaw),10,dt);
     // Give up a stale approach lock when e.g. a parked car blocks the road.
     if(c.blocked>2&&route.along<route.inlet.l-corner)unlock(c);
   }

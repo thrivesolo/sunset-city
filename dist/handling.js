@@ -39,11 +39,12 @@ function drivetrain(c,dt){
   }
   c.gear=gear;
   const load=c.shiftTime>0?.88:1;
-  const revs=clamp(v/(gear<0?13:gears[max(1,gear)]));
+  const revs=clamp(v/(gear<0?9.84:gears[max(1,gear)]));
   const rpm=876+load*revs*6120+(c.wheelspin||0)*1270+(c.burnout||0)*4030;
   c.rpm=approach(c.rpm||876,min(7450,rpm),gear<1?8:14,dt);
 }
 function roadSurface(x,z){
+  if(onSpan(x,z))return 'asphalt';
   if(x>23.6)return abs(z+76)>7.44?'sand':'timber';
   if(x>9)return 'paving';
   if(abs(x+48)<36.5&&abs(z-240)<36.5||x< -588&&x> -758&&z>107&&z<277)return 'asphalt';
@@ -69,6 +70,15 @@ function approachDistance(c,wet,target=0){
   if(!cfg)return 0;
   const decel=min(cfg.braking,roadGrip(cfg,c.surface||'asphalt',wet))*.91;
   return max(0,c.speed*c.speed-target*target)/(2*decel)+abs(c.speed)*.39;
+}
+// Speed advisor for the high crossing. Before the crest the driver still
+// has four loaded tyres. Waiting until the downslope leaves little brake room.
+function crestSpeed(c,wet,reaction=0){
+  const local=c.x+480,heading=sin(c.yaw);
+  if(abs(c.z)>9.08||abs(heading)<.94||abs(local)>225||local*heading>25)return Infinity;
+  const cfg=chassis[c.kind],distance=max(0,-local*heading-spanCrown-abs(c.speed)*reaction);
+  const crest=42.4-4.36*wet;
+  return sqrt(crest*crest+2*distance*min(roadGrip(cfg,'asphalt',wet),cfg.braking)*.808);
 }
 function createCollisionWorld(city){
   const props=city.bounds.concat(city.furniture||[]), grid=new Map(),cell=16;
@@ -185,7 +195,8 @@ function resetDynamics(c){
   c.lateral=c.spinRate=c.yawRate=c.pitchRate=c.rollRate=c.slide=0;
   c.recovering=false;c.rejoin=null;c.recoveryTime=0;
   c.overturned=false;c.tumble=c.deck=null;
-  c.surge=c.sway=0;c.rideRate=0;c.travel=new Float32Array(4);
+  c.surge=c.sway=c.rideRate=c.heave=c.airTime=c.grade=c.lastStrike=0;
+  c.travel=new Float32Array(4);c.support=null;c.loadPulse=null;c.normal=1;
   c.ax=c.ay=c.rack=c.throttle=c.brakePressure=c.reverseDelay=c.driftHold=0;
   c.burnout=c.wheelspin=c.frontSlip=c.rearSlip=c.gripUse=c.absPulse=0;
   c.patch=null;c.wheelPhase=null;c.freeRoll=null;c.cruise='';c.cruiseHold=false;c.cruiseTarget=0;
@@ -325,46 +336,137 @@ function suspension(c,dt,slope,bank,acceleration,lateral){
   c.roll=clamp(c.roll+dt*c.rollRate,-.18,.18);
 }
 
-function rideHeight(c,collision,here,dt,speed,impact){
+// Measure the rise under each tyre independently. Load knocks feed back to
+// the force calculation next tick. Keep deck height separate from heave so
+// damping cannot leave the body behind on the way up a long incline.
+function rideHeight(c,collision,here,dt,speed,impact,contact){
   c.travel?.fill(0);
+  if(c.deck){
+    // The right-wheel practice ramp supplies its own corner heights.
+    // Don't mistake its rising side for a ledge dropped into free fall.
+    c.airborne=false;c.vy=0;c.heave=c.rideRate=0;
+    c.support=c.loadPulse=null;c.normal=1;
+    return [c.deck.pitch,c.deck.roll];
+  }
   const surface=collision.elevation(c.x,c.z);
   const level=c.airborne||c.y>surface+.209?collision.landingHeight(c,surface):surface;
-  if(c.airborne||level<here-.209){
-    // Integrate the complete arc, even when the last step in the air is
-    // only a few centimetres. Otherwise the landing impulse can be lost.
-    c.vy-=9.81*dt;c.y+=c.vy*dt;
-    c.airborne=c.y>level;
-    if(c.airborne)return [clamp(atan2(c.vy,max(8,speed))*.72,-.239,.195),0];
-    if(c.vy<-4.8){
-      c.pitchRate=max(-2.74,c.vy*.25);
-      impact(-c.vy*.76,null,true);
-    }
-    c.vy=0;
+  const sn=sin(c.yaw),cs=cos(c.yaw);
+  const span=onSpan(c.x,c.z),local=c.x+480;
+  const vx=sn*c.speed+cs*c.lateral;
+  const grade=span?deckGrade(local):0;
+  const vertical=grade*vx;
+  c.grade=grade;
+  const curvature=span?(abs(local)<spanCrown?-spanGrade/spanCrown:
+    abs(local)>spanHalf-spanToe?spanGrade/spanToe:0):0;
+  // The Vela's aerodynamic load grows with dynamic pressure. A road
+  // car loses contact sooner at equal speed, but has a lower top speed.
+  const gravity=9.81+(c.kind==='sport'?.00058:.00017)*speed*speed;
+  const normal=1+vx*vx*curvature/gravity;
+  c.normal=clamp(normal,.17,1.39);
+  // A fast enough pass over the convex crest physically unloads all four
+  // tyres. Leave along the previous tangent and land on the downslope.
+  let airStep=dt;
+  if(normal<0&&!c.airborne&&vertical>.25&&abs(local-vx*dt)>=spanCrown-1e-7){
+    // Take off exactly at the transition to the convex curve. Using a
+    // whole time step here would make launch depend on sampling phase.
+    c.airborne=true;c.y=deckLift(spanCrown)-.031;
+    c.vy=deckGrade(Math.sign(local)*spanCrown)*vx;
+    airStep=clamp((spanCrown-abs(local))/abs(vx),1e-6,dt);
   }
-  c.airborne=false;
+  if(c.airborne||level<here-.209){
+    c.y+=(c.vy-.5*gravity*airStep)*airStep;c.vy-=gravity*airStep;
+    c.airborne=c.y>level;
+    if(c.airborne){
+      c.airTime=(c.airTime||0)+dt;c.support=null;c.loadPulse=null;c.heave=0;
+      c.normal=0;return [0,0];
+    }
+    const closing=max(0,vertical-c.vy);
+    if(closing>4.8){
+      c.pitchRate=max(-2.74,-closing*.25);
+      impact(closing*.76,null,true);
+    }
+    c.y=level;c.vy=0;c.heave=0;c.rideRate=-min(3.66,closing*.57);
+    c.lastLanding=closing;
+  }
+  c.airborne=false;c.airTime=0;
   if(level>surface){
-    c.y=level;c.vy=0;
+    c.y=level;c.vy=0;c.support=null;c.loadPulse=null;c.heave=c.rideRate=0;
     return [0,0];
   }
-  const sn=sin(c.yaw),cs=cos(c.yaw);
-  if(level>.15){
-    // Keep the ramp's deck continuous until the centre passes the lip.
+  if(level>.15&&!span){
     c.y=level;c.vy=clamp((level-here)/dt,-8,11);
+    c.support=null;c.loadPulse=null;c.heave=c.rideRate=0;
     return [.195*cs,-.195*sn];
   }
-  // Support the chassis at all four tyres across kerbs and the beach edge.
-  // A front or side pair climbs first, loading the opposite suspension.
   const cfg=chassis[c.kind],a=cfg.axle*.5,t=cfg.width-.145;
-  const wheel=(i,j)=>ground(c.x+sn*i+cs*j,c.z-cs*i+sn*j);
-  const fl=wheel(a,-t),fr=wheel(a,t),rl=wheel(-a,-t),rr=wheel(-a,t);
-  const rest=.25*(fl+fr+rl+rr);
-  // Body heave lags the contact patches as a tyre climbs a kerb.
+  const first=!c.support;
+  const h=c.support??=new Float32Array(4);
+  const pulse=c.loadPulse??=new Float32Array(4);
+  // The bridge has transverse movement joints. A swept contact also
+  // catches a narrow joint passed entirely between two physics samples.
+  const approach=span||abs(local)<76&&abs(abs(c.z)-192)<8.91;
+  let rise=0,strike=0,side=0,joint=0;
+  for(let i=0;i<4;i++){
+    const fore=i<2?a:-a,right=i%2?t:-t;
+    const x=c.x+sn*fore+cs*right,z=c.z-cs*fore+sn*right;
+    let y=ground(x,z);
+    if(approach)for(const pos of spanJoints){
+      const offset=x+480-pos;
+      if(offset*(offset-vx*dt)<=0&&abs(vx)>2)joint=max(joint,clamp(abs(vx)/50));
+      if(abs(offset)<.225)y-=.012*(1-abs(offset)/.225);
+    }
+    const lift=first?0:y-h[i]-vertical*dt;
+    if(abs(lift)>.052&&!span&&speed>.32){
+      const intensity=clamp((abs(lift)-.046)*6.9)*clamp(speed/13);
+      if(intensity>strike){strike=intensity;side=i%2?1:-1}
+      rise+=max(0,lift);
+    }
+    pulse[i]=clamp(pulse[i]*Math.exp(-dt*(lift<0?14:22))+lift*4.9,-.73,.72);
+    h[i]=y;
+  }
+  if(rise>0){
+    // Work done climbing a kerb comes from kinetic energy. At a crawl
+    // the engine can still pull the car up without an artificial hard stop.
+    const factor=sqrt(max(.77,1-.5*9.81*rise/max(.36,speed*speed)));
+    c.speed*=factor;c.lateral*=factor;
+  }
+  c.lastStrike=max(0,(c.lastStrike||0)-dt);
+  if(!c.lastStrike&&(strike>.055||joint>.04)){
+    contact?.(strike||joint*.29,side,joint>0);
+    c.lastStrike=joint?.036:.057;
+  }
+  const rest=(h[0]+h[1]+h[2]+h[3])*.25;
   const spring=cfg.spring*1.32;
-  c.rideRate=((c.rideRate||0)+dt*spring*spring*(rest-c.y))/(1+1.39*spring*dt);
-  c.y=clamp(c.y+c.rideRate*dt,rest-.108,rest+.108);c.vy=0;
+  const base=span?surface:0,goal=rest-base;
+  const deflection=span?(c.heave||0):c.y;
+  c.rideRate=((c.rideRate||0)+dt*spring*spring*(goal-deflection))/(1+1.39*spring*dt);
+  c.y=clamp(base+deflection+c.rideRate*dt,rest-.108,rest+.108);
+  c.heave=c.y-surface;c.vy=vertical;
   const travel=c.travel??=new Float32Array(4);
-  travel[0]=fl-c.y;travel[1]=fr-c.y;travel[2]=rl-c.y;travel[3]=rr-c.y;
-  return [(fl+fr-rl-rr)/4/a,(fr+rr-fl-rl)/4/t];
+  for(let i=0;i<4;i++)travel[i]=h[i]-c.y;
+  return [(h[0]+h[1]-h[2]-h[3])/4/a,(h[1]+h[3]-h[0]-h[2])/4/t];
+}
+
+// The body keeps its angular momentum in flight. Throttle and brake change
+// wheel speed and impart a small counter-torque, leaving the flight path alone.
+function aerialPose(c,dt,control){
+  const unload=clamp((c.airTime||0)*5);
+  const torque=(control.gas*.163-control.brake*.267-.246)*unload;
+  c.pitchRate=clamp(((c.pitchRate||0)+dt*torque)*Math.exp(-dt*1.33),-.74,.405);
+  c.rollRate=clamp((c.rollRate||0)*Math.exp(-dt*1.45),-.88,.88);
+  c.pitch=clamp(c.pitch+c.pitchRate*dt,-.32,.318);
+  c.roll=clamp(c.roll+c.rollRate*dt,-.49,.49);
+  if(c.travel)for(let i=0;i<4;i++)c.travel[i]=-.059*unload;
+  c.slip=approach(c.slip||0,0,12,dt);
+  c.absPulse=0;c.braking=control.brake>.1;
+  if(c.freeRoll){
+    const cfg=chassis[c.kind];
+    for(let i=0;i<4;i++){
+      const driven=i<2?cfg.driven:1-cfg.driven;
+      const target=control.gas*cfg.top*1.13;
+      c.freeRoll[i]=approach(c.freeRoll[i],target,control.brake*8+control.gas*driven*1.48,dt);
+    }
+  }
 }
 
 // A wheel trip or a severe side impulse can unload the opposite side.
@@ -470,6 +572,9 @@ function drivePatches(c,control,dt,wet,assist=1){
   // retaining a small contact load until the chassis lifts off the ground.
   const load=clamp(cfg.front-ax*cfg.cg/(base*9.81)*.79,.248,.806);
   const side=clamp(.5+ay*cfg.cg/(2*half*9.81)*.733,.143,.857);
+  const pulseLoad=c.loadPulse;
+  const sum=pulseLoad?1+load*(side*pulseLoad[0]+(1-side)*pulseLoad[1])+
+    (1-load)*(side*pulseLoad[2]+(1-side)*pulseLoad[3]):1;
   const both=gas*brake>.01,opposite=(gas-brake)*v<0&&speed>.025;
   if(brake<.01||gas>brake)c.reverseDelay=0;
   else if(v>.22)c.reverseDelay=.33;
@@ -489,8 +594,11 @@ function drivePatches(c,control,dt,wet,assist=1){
   c.slide=approach(c.slide||0,slide,handbrake?15:5.2,dt);
   const reduce=c.damage?.engine||0;
   const road=compounds[c.surface];
-  const ratio=speed/(v<0?12.3:cfg.top*(1-.25*reduce));
-  const effort=target<0?min(10.56,cfg.thrust):cfg.thrust*(1-.41*reduce);
+  const ratio=speed/(v<0?9.19:cfg.top*(1-.25*reduce));
+  // A short reverse ratio and softer throttle leave time to judge a
+  // parking gap. The brake pedal retains full force when stopping.
+  const reverseEffort=3.18+.109*cfg.thrust;
+  const effort=(target<0?reverseEffort:cfg.thrust)*(1-.41*reduce);
   const engine=target?effort*c.throttle*(1-.61*clamp(ratio)**1.58)*(c.shiftTime>0?.44:1):0;
   const braking=c.brakePressure*cfg.braking;
   const brakeBias=handbrake?clamp(load-.049,.43,.73):clamp(load+.027,.46,.774);
@@ -514,10 +622,10 @@ function drivePatches(c,control,dt,wet,assist=1){
     const x=c.x+sn*hub+cs*offset,z=c.z-cs*hub+sn*offset;
     const point=patch[i],surface=roadSurface(x,z);
     const axleLoad=front?load:1-load,across=right?1-side:side;
-    const weight=axleLoad*across;
+    const weight=axleLoad*across*(1+(pulseLoad?.[i]||0))/sum;
     const grip=roadGrip(cfg,surface,wet);
     // A loaded outside tyre gains force a little more slowly than load.
-    const capacity=grip*weight*clamp(1.067-.26*weight,.87,1.046);
+    const capacity=grip*(c.normal||1)*weight*clamp(1.067-.26*weight,.87,1.046);
     const toe=front?Math.atan(Math.tan(delta)/(1-offset*Math.tan(delta)/base)):0;
     const st=sin(toe),ct=cos(toe);
     const f=v-omega*offset,r=u+omega*arm;
@@ -600,7 +708,8 @@ function drivePatches(c,control,dt,wet,assist=1){
   }
   let rate=clamp(turn+yawAcc*dt,-2.81,2.81);
   const low=1-clamp((speed-1.5)/3.8);
-  const newV=v+longitudinal*dt;
+  const gravity=9.81*(c.grade||0)*clamp(speed*.91);
+  const newV=v+(longitudinal-gravity*sn)*dt;
   let forward=Math.sign(newV)*max(0,abs(newV)-dt*resistance);
   // Brake pressure takes time to bleed off. Even on a fast pedal
   // change, that residual pressure must not drive the car backwards.
@@ -609,12 +718,12 @@ function drivePatches(c,control,dt,wet,assist=1){
   if(!target&&abs(forward)<.038)forward=0;
   const limit=c.surface==='sand'?15.7:c.surface==='grass'?25.6:cfg.top*(1-.25*reduce);
   if(forward>limit)forward=max(limit,forward-dt*17.3);
-  if(forward< -12.3)forward=min(-12.3,forward+dt*16);
+  if(forward< -9.19)forward=min(-9.19,forward+dt*16);
   // At parking speed the no-slip geometric solution is well conditioned.
   // Blend into it instead of dividing by a vanishing forward velocity.
   const parking=forward*Math.tan(delta)/base;
   rate=mix(rate,parking,low*clamp(dt*22));
-  c.speed=forward;c.lateral=u+lateral*dt;
+  c.speed=forward;c.lateral=u+(lateral-gravity*cs)*dt;
   c.yawRate=abs(forward)<.035?0:rate;
   if(low>0&&abs(spin)<.15)c.lateral=mix(c.lateral,b*parking,low*clamp(dt*14));
   if(abs(c.lateral)<.006)c.lateral=0;
@@ -665,13 +774,14 @@ function driveVehicle(c,control,dt,context){
     if(hit.approach>1.9)impact(hit.approach,null,false,hit);
   }
   if(c.tumble)return;
-  const [slope,bank]=rideHeight(c,collision,here,dt,speed,impact);
-  suspension(c,dt,slope,bank,off?0:(c.speed-v0)/dt,accel);
+  const [slope,bank]=rideHeight(c,collision,here,dt,speed,impact,context.contact);
+  if(c.airborne)aerialPose(c,dt,control);
+  else suspension(c,dt,slope,bank,off?0:(c.speed-v0)/dt,accel);
   // Seat belts restrain the hips. Filter longitudinal and lateral load
   // separately for a short passenger lean under braking and cornering.
   c.surge=approach(c.surge||0,clamp((v0-c.speed)/dt*.0039,-.034,.11),11,dt);
   c.sway=approach(c.sway||0,clamp(-accel*.0059,-.097,.097),9,dt);
-  if(c.travel&&!c.airborne&&c.y<.193){
+  if(c.travel&&!c.airborne&&c.support){
     const front=cfg.axle*.5*sin(c.pitch),side=(cfg.width-.145)*sin(c.roll);
     for(let i=0;i<4;i++)c.travel[i]=clamp(c.travel[i]+(i<2?-front:front)+(i%2?-side:side),-.128,.128);
   }

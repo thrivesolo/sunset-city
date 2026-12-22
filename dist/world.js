@@ -1,5 +1,23 @@
 'use strict';
 const N=96,roadsX=[-768,-672,-576,-384,-288,-192,-96,0],bridges=[-192,0,192];
+// Sunset Causeway has a crest and two eased approaches. All road heights,
+// expansion joints, lamp positions and vehicles use this profile in metres.
+const spanHalf=84,spanToe=18,spanCrown=36,spanRise=7.65;
+const spanGrade=spanRise/(spanHalf-(spanToe+spanCrown)*.5);
+const spanJoints=[-71,-41,-14,14,41,71];
+function deckLift(local){
+  const u=abs(local),d=spanHalf-u;
+  if(d<=0)return 0;
+  if(d<spanToe)return spanGrade*d*d/(2*spanToe);
+  if(u<spanCrown)return spanRise-spanGrade*u*u/(2*spanCrown);
+  return spanGrade*(d-spanToe*.5);
+}
+function deckGrade(local){
+  return -Math.sign(local)*spanGrade*clamp(min((spanHalf-abs(local))/spanToe,abs(local)/spanCrown));
+}
+const onSpan=(x,z)=>abs(x+480)<spanHalf&&abs(z)<=9.83;
+const inChannel=(x,z)=>abs(x+480)<16.65&&abs(z)<10.1;
+const underSpan=p=>(p.swim||p.kind==='boat')&&inChannel(p.x,p.z);
 const poi=[
  {x:48,z:58,name:'Boat launch',symbol:'anchor',color:'#61deff'},
  {x:35,z:-76,name:'Sundial Pier',symbol:'wheel',color:'#ff6593'},
@@ -52,7 +70,7 @@ function worldData(){
  floorG.plane(21.8,0,3,838,.074,'#e59881');
  floorG.plane(23.5,0,.17,838,.078,'#fff2c3');
  floorG.plane(16,0,2.3,838,.079,'#f1dda9');
- for(let z of bridges)floorG.plane(-478, z,150,19.6,-.034,'@#454a5a');
+ for(let z of bridges)if(z)floorG.plane(-478,z,150,19.6,-.034,'@#454a5a');
  place(floorG,0,0,0,0,2800).flat=true;
  let names=['OASIS','SUN CLUB','RIVIERA','PALMS','SAVOY','AZUL','TROPIC','EL SOL','LUNA','BREEZE','ARCADIA','MIRAGE','SOLAR','ISLA','MOON BAY'];
  let shops=['SURF CO','JUICE','TACOS','FLAMINGO','DELI','BAKERY','GELATO','DINER','SCUBA','PIZZA','CAFE','RECORDS','COFFEE','CITRUS'];
@@ -129,9 +147,14 @@ function worldData(){
  for(let i=0;i<8;i++)lot(-28-46*i,405,PI,'hotel',28,19,14+random()*19);
  function stripes(x,z,yaw,len){
    let g=new Geometry(),y=-.012;
+   const raised=x===-480&&z===0;
    for(let s of [-1,1]){
-     g.plane(s*.155,0,.115,len,y,':#ffc342');
-     g.plane(s*8.15,0,.118,len,y,':#e2e0d6');
+     const cuts=raised?87:1;
+     for(let k=0;k<cuts;k++){
+       const t=len*((k+.5)/cuts-.5);
+       g.plane(s*.155,t,.115,len/cuts,y,':#ffc342');
+       g.plane(s*8.15,t,.118,len/cuts,y,':#e2e0d6');
+     }
      for(let t=-len/2+3;t<len/2-1;t+=8)g.plane(s*4.15,t,.135,3.65,y,':#edece2')
    }
    for(let s of [-1,1]){
@@ -139,7 +162,8 @@ function worldData(){
     g.plane(s*4.05,s*(-len/2+4.25),7.95,.32,y+.002,':#e6e5dc')
    }
    if(len===78)streetMarkings(g,abs(x*13+z*9+round(yaw*66))%337);
-   place(g,x,z,yaw,0,len*.5+5,170).flat=true;
+   if(raised)for(let i=0;i<g.n;i+=9)g.raw[i+1]+=deckLift(g.raw[i+2]);
+   place(g,x,z,yaw,0,len*.5+5,raised?310:170).flat=true;
  }
  for(let x of roadsX){
    let m=x<-500?288:384;
@@ -157,7 +181,7 @@ function worldData(){
    place(geo(bayBridge,z),-480,z,0,0,85);
  }
  function berth(...args){let hull=place(...args);boats.push(hull);return hull}
- for(let k=0;k<16;k++)berth(geo(yacht,k),-420-random()*98,-296+k*39+(k%2)*12+(k===7?-11:k===8?6:0),random()*TAU,-.43,9,260);
+ for(let k=0;k<16;k++)berth(geo(yacht,k),-420-random()*98,-296+k*39+(k%2)*12+(k===7?-22:k===8?15:0),random()*TAU,-.43,9,260);
  for(let z=-370;z<384;z+=12){
    if(abs(z+76)<10)continue;
    let r=random(),x=10.64+r*.89;
@@ -211,6 +235,7 @@ function land(x,z,r=0){
  return x>22&&x<102-r&&abs(z+76)<7.1-r
 }
 function ground(x,z){
+ if(onSpan(x,z))return deckLift(x+480)-.031;
  if(x>23&&abs(z+76)<7.5)return .14;
  if(x>23.5)return -.06;if(x>9)return .08;
  let onRoad=roadsX.some(X=>abs(X-x)<=9)||abs(z-round(z/96)*96)<=9||x<-398&&x>-550;

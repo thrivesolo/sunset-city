@@ -84,7 +84,8 @@ function strike(a,b){
   const pinned=car({speed:46});
   const events=drive(pinned,450,{...coast,gas:1},.55,wall);
   assert(events.length<=3&&pinned.z>-3.71&&Math.abs(pinned.speed)<.2);
-  drive(pinned,60,{...coast,brake:1},.55,wall);
+  // V7 reverse ramps up gradually, like pulling out of a parking space.
+  drive(pinned,104,{...coast,brake:1},.55,wall);
   assert(pinned.z>-2&&pinned.speed<0,'Backing out of wall contact must work');
 }
 {

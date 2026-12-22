@@ -8,16 +8,20 @@ function bayBridge(g,z){
   const bulb=(x,y,v,r,...rgba)=>(g.bulbs??=[]).push([x,y,v,r,...rgba]);
   const wire=(x,y,X,Y,v,r=.052,col=cable)=>g.rod([x,y,v],[X,Y,v],r,r,col,5);
   // Joint recesses and reflectors sit between the paint stripes.
-  for(let i of [-71,-41,-14,14,41,71]){
+  for(let i of spanJoints){
     g.plane(i,0,.238,18.49,-.008,'#373b43');
     for(let side of [-1,1])g.plane(i+side*.107,0,.038,18.39,-.006,steel);
   }
   for(let side of [-1,1]){
     const v=side*9.432;
-    g.box(0,.20,v,152,.586,.661,'&#aeb6b9');
-    g.box(0,1.047,v,152,.145,.184,steel);
-    g.box(0,.651,v,152,.112,.162,dark);
-    g.box(0,-.23,v+.1*side,152,.293,.773,dark);
+    const count=z===0?76:1;
+    for(let k=0;k<count;k++){
+      const x=-76+(k+.5)*152/count,length=152/count;
+      g.box(x,.20,v,length,.586,.661,'&#aeb6b9');
+      g.box(x,1.047,v,length,.145,.184,steel);
+      g.box(x,.651,v,length,.112,.162,dark);
+      g.box(x,-.23,v+.1*side,length,.293,.773,dark);
+    }
     for(let i=-75;i<76;i+=3){
       g.box(i,.771,v,.099,.568,.134,dark);
       if(i%6===0){
@@ -129,6 +133,51 @@ function bayBridge(g,z){
         g.box(x+.254*k,5.985,u,.025,.366,.103,'!#fffde1');
         g.tri([x+.27*k,5.91,u-.213],[x+.27*k,5.91,u+.213],[x+.27*k,5.665,u],'!#fffde1');
       }
+    }
+  }
+  if(z===0){
+    // Extend the deck over both abutments. Fine divisions keep road paint
+    // and tyres in contact along the curved section, including at the crest.
+    for(let x=-spanHalf;x<spanHalf;x+=2){
+      g.plane(x+1,0,2,19.65,-.034,'@#484c55');
+      g.plane(x+1,0,2,19.63,-.55,'#777f84');
+      for(const side of [-1,1]){
+        g.box(x+1,-.289,side*9.78,2,.516,.093,steel);
+        g.box(x+1,-.599,side*5.268,2,.212,.626,dark);
+        g.box(x+1,-.71,side*5.268,2,.062,.792,steel);
+      }
+      if(x%6===0)g.box(x,-.596,0,.263,.173,18.33,steel);
+    }
+    for(let i=0;i<g.n;i+=9)g.raw[i+1]+=deckLift(g.raw[i]);
+    for(const p of g.bulbs)p[1]+=deckLift(p[0]);
+    // A visibly marked central fairway and collision-safe pier fenders.
+    for(const k of [-1,1]){
+      const h=deckLift(k*36);
+      g.box(k*36,(h-2)/2,0,4.62,h+1.81,18.966,'&#b5aea0');
+      g.box(k*36,h-.76,0,5.39,.69,19.98,'#566677');
+      for(const side of [-1,1]){
+        const x=k*36,v=side*9.62;
+        g.rod([x,-1.87,v],[x,1.132,v],2.31,2.31,'#293c46',14);
+        g.rod([x,.796,v],[x,.926,v],2.366,2.366,'#e3b64b',14);
+        const u=k*16.65,y=deckLift(u)-1.22;
+        g.box(u,y,v,.94,1.32,.331,dark);
+        for(let i=0;i<3;i++)g.box(u,y-.39+.36*i,v+.187*side,.91,.16,.055,'#fdc248');
+        const tint=k*side===1?'!#46ffaf':'!#ff413c';
+        g.ball(u,y+.742,v+.251*side,.182,.196,.171,tint);
+        bulb(u,y+.742,v+.38*side,3.65,...(k*side===1?[.22,1,.633]:[1,.118,.056]),.98);
+        for(let j=0;j<4;j++){
+          const a=side*(11.5+j*2.18),r=16.9+.172*j*j;
+          g.rod([r*k,-1.6,a],[r*k,1.017,a],.527,.449,'#594438',9);
+          g.rod([r*k,.862,a],[r*k,1.064,a],.458,.458,'#ffd899',9);
+          for(const height of [.17,.71])g.rod([r*k-.27*k,height,a],
+            [k*(16.9+.172*(j+1)**2)-.27*k,height,a+2.18*side],.18,.18,'#634c3a',6);
+        }
+      }
+    }
+    for(let k of [-1,1]){
+      const x=k*60,h=deckLift(x);
+      g.box(x,h*.5-1,0,3.7,h+1.7,18.91,'&#a09e96');
+      g.box(k*70,-.962,0,17.7,1.846,19,'&#9b9991');
     }
   }
 }

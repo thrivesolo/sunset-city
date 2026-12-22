@@ -4,6 +4,9 @@
 function renderer(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
  if(!gl)throw Error('WebGL 2 is unavailable');
+ // A disabled WebGL attribute defaults to (0,0,0,1). Motion type 1 is a
+ // spinning hub. Static geometry must never inherit the last car's rotation.
+ gl.vertexAttrib4f(3,0,0,0,0);
  const T=gl.TEXTURE_2D,F=gl.FRAMEBUFFER,C=gl.TEXTURE_CUBE_MAP;
  function program(name,vs,fs){
    const p=gl.createProgram();
@@ -29,6 +32,7 @@ function renderer(canvas){
  const depth=program('Sunlight',meshVertex,shadowFragment);
  const lights=program('Lights',lightVertex,lightFragment);
  const bloom=program('Bloom',screenVertex,bloomFragment);
+ const parking=program('Reverse camera',screenVertex,parkingFragment);
  const finish=program('Color grade',screenVertex,finishFragment);
  let u;
  function use(pr){gl.useProgram(pr.p);u=pr.loc}
@@ -140,7 +144,7 @@ function renderer(canvas){
  }
  const closeShadow=shadowBuffer(2048),farShadow=shadowBuffer(1536);
  const main=target('Scene',true),plane=target('Water',true,true),probe=target('Paint',true,true,true);
- const rear=target('Rear view',true);
+ const rear=target('Rear view',true),bumper=target('Parking',true);
  const dash=instrumentDisplay(),displayTexture=texture(T,gl.LINEAR_MIPMAP_LINEAR);
  gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,dash.canvas);
  gl.generateMipmap(T);
@@ -475,6 +479,17 @@ function renderer(canvas){
      const behind=surroundings.filter(o=>b[2][0]*(o.x-eye[0])+b[2][2]*(o.z-eye[2])>-o.r);
      reflected(eye,b,[.946,.267],behind,-10);
    }
+   if(cam.rear?.rect){
+     const q=cam.rear;
+     const b=lightBasis(q.yaw,q.pitch),rw=[288,456,648][quality];
+     bumper.resize(rw,round(rw/2.4));select(bumper);
+     // The normal view is culled forwards. Include the road and the
+     // traffic directly behind, without the player's own body or cockpit.
+     const behind=objects.filter(o=>!o.self&&!o.cabin&&!o.decal&&!o.ghost&&
+       (o.x-q.pos[0])**2+(o.z-q.pos[2])**2<(o.r+89)**2&&
+       b[2][0]*(o.x-q.pos[0])+b[2][2]*(o.z-q.pos[2])> -o.r-2);
+     reflected(q.pos,b,[1.395,.58125],behind,-10);
+   }
    select(main);gl.clear(gl.DEPTH_BUFFER_BIT);background(eye,axes,lens);
    meshes(city,view);common();
    gl.uniformMatrix4fv(u.sm,false,sm);gl.uniformMatrix4fv(u.fm,false,farMatrix);
@@ -526,7 +541,16 @@ function renderer(canvas){
    gl.uniform1f(u.quality,quality);gl.uniform1f(u.aspect,aspect);
    let z=dot(sun,forward);
    gl.uniform2f(u.solar,z>0?.5+.5*dot(sun,axes[0])/(lens[0]*z):-1,z>0?.5+.5*dot(sun,axes[1])/(lens[1]*z):-1);
-   quad();frame++;
+   quad();
+   if(cam.rear?.rect){
+     const {rect,bend,width,rise,overhang,clearance,side}=cam.rear;
+     gl.viewport(...rect);
+     use(parking);sampler('rearView',0,bumper.tex);
+     gl.uniform4f(u.track,rise,bend,width,-.281);
+     gl.uniform3f(u.alert,clearance,side,overhang);
+     quad();gl.viewport(0,0,w,h);
+   }
+   frame++;
  }
  return render;
 }

@@ -28,6 +28,7 @@ function game(city,sound,notify,profile=driverHistory()){
     looking:0,offset:0,tilt:0,started:false,shake:0,horn:0,odometer:0,reduceMotion:false,worldTime:0,
     analog:{throttle:0,brake:0,x:0,y:0},race:null,ride:null,showGhost:true
   };
+  const rig=drivingView(physics,state,sound);
   const dispatch=rideDispatch(state,network,sound,notify,setWaypoint);
   let follow=-.27,camHeight=1.899,arm=6.23,impact=0,seatCooldown=0,routeTimer=0;
   let cameraTarget=null,changeSeat=null,returnTo=null;
@@ -283,6 +284,7 @@ function game(city,sound,notify,profile=driverHistory()){
     if(state.vehicle||state.ped?.reaction)return null;
     let best=null,nearest=Infinity;
     for(let car of roster.concat(boats)){
+      if(abs((car.y||0)-state.ped.y)>3.1)continue;
       let d=dist(car,state.ped);
       if(!car.overturned&&!car.tumble&&d<(car.kind==='boat'?8.64:4.5)&&roadSpeed(car)<4.5&&d<nearest){
         nearest=d;best=car;
@@ -296,7 +298,7 @@ function game(city,sound,notify,profile=driverHistory()){
       shiftTime:0,vy:0,airborne:false,suspension:0,rpm:876});
   }
   function align(yaw){
-    prevTime=-1;glance=0;wake.clear();stunts.reset();
+    prevTime=-1;glance=0;wake.clear();stunts.reset();rig.clear();
     state.mode=0;state.offset=0;state.tilt=0;state.looking=0;follow=yaw;
     for(const k in recoil)recoil[k]=0;
     state.shake=impact=0;state.pulse=null;state.repairHint=false;seatCooldown=.28;routeTimer=0;
@@ -331,10 +333,11 @@ function game(city,sound,notify,profile=driverHistory()){
         const w=abs(side)===1?(yacht?4.58:1.817):(yacht?8.11:3.29);
         const x=car.x+sin(car.yaw+ang)*w,z=car.z-cos(car.yaw+ang)*w;
         if(!inBay(x,z)||!physics.clear(x,z,.371,.1,yacht))continue;
-        if(roster.some(c=>c!==car&&hypot(x-c.x,z-c.z)<2.44))continue;
-        if(boats.some(b=>b!==car&&overlapsHull(b,x,z,.43)))continue;
+        if(roster.some(c=>c!==car&&abs(c.y-car.y)<2.82&&hypot(x-c.x,z-c.z)<2.44))continue;
+        if(boats.some(b=>b!==car&&abs(car.y-b.y)<2.82&&overlapsHull(b,x,z,.43)))continue;
         if(underPier(x,z))continue;
-        const swim=!land(x,z);
+        const swim=!land(x,z)||yacht&&inChannel(x,z);
+        if(yacht&&land(x,z)&&!swim&&ground(x,z)>1.3)continue;
         if(state.trip)dispatch.cancel();
         settle(car);
         // Keep the precise exit point. A GPS pin in the centre of a
@@ -430,7 +433,9 @@ function game(city,sound,notify,profile=driverHistory()){
   function lineUp(){
     const car=player();
     settle(car);fx.clear();fx.repair(car);hitTime.delete(car);
-    Object.assign(car,HOME);car.y=ground(car.x,car.z);
+    Object.assign(car,HOME);car.z=stuntRunUp(car,state.wet,state.assist);
+    car.y=ground(car.x,car.z);
+    state.practice.run={at:null,degrees:0,height:0,air:0,speed:0,meters:car.z-stuntDeck.z,done:null};
     cameraTarget=changeSeat=null;align(0);arm=6.23;
     notify('Hold the accelerator · Lift off early for a shorter jump');
   }
@@ -599,7 +604,9 @@ function game(city,sound,notify,profile=driverHistory()){
         if(amount<.5)c.speed*=.41;
         c.immobile=amount<.25&&!reverse?c.immobile+dt:0;
       }else c.speed=0;
-      c.y=ground(c.x,c.z);drivetrain(c,dt);
+      c.y=ground(c.x,c.z);
+      c.pitch=onSpan(c.x,c.z)?deckGrade(c.x+480)*sin(c.yaw):0;
+      drivetrain(c,dt);
     }
     const atSea=p.swim||p.kind==='boat';
     state.pinned=!atSea&&seen&&nearest<5.41&&abs(p.speed)<2.6?state.pinned+dt:max(0,state.pinned-1.6*dt);
@@ -678,7 +685,16 @@ function game(city,sound,notify,profile=driverHistory()){
       routeTimer=.125;
     }
   }
-  const context={collision:physics,wet:state.wet,impact:bump};
+  function roadKnock(amount,side,joint){
+    if(state.vehicle?.kind==='boat')return;
+    sound.roadKnock?.(amount,side,joint);
+    recoil.vy=clamp(recoil.vy+amount*(joint?.79:1.65),-3.5,3.5);
+    if(side){
+      const yaw=state.vehicle.yaw,strength=side*amount*.44;
+      recoil.vx+=cos(yaw)*strength;recoil.vz+=sin(yaw)*strength;
+    }
+  }
+  const context={collision:physics,wet:state.wet,impact:bump,contact:roadKnock};
   function step(dt){
     if(dt<=0||state.race?.done)return;
     if(changeSeat){
@@ -708,7 +724,7 @@ function game(city,sound,notify,profile=driverHistory()){
     else if(state.vehicle){
       const rolled=p.overturned;
       driveVehicle(p,control,dt,context);
-      if(state.practice){rampContact(p,dt);drivetrain(p,dt)}
+      if(state.practice){rampContact(p,dt);drivetrain(p,dt);logPractice(state.practice,p,dt)}
       if(p.tumble||p.overturned){
         if(state.mode>1)state.mode=0;
         if(p.overturned&&!rolled)notify(state.practice?'T to try again · U to return':'T to recover your car');
@@ -748,6 +764,7 @@ function game(city,sound,notify,profile=driverHistory()){
     }
     state.odometer+=meters;
     fx.step(dt,p,state,sound);wake.record(p,dt);
+    rig.step(p,dt);
     const peek=state.vehicle?(+down('KeyE')-down('KeyQ'))*1.24:0;
     glance=state.reduceMotion?peek:approach(glance,peek,12.4,dt);
     if(down('KeyQ')&&!state.vehicle)state.offset-=2.11*dt;
@@ -755,7 +772,7 @@ function game(city,sound,notify,profile=driverHistory()){
     if(state.ride&&!state.ride.view)state.offset=clamp(state.offset,-1.143,1.143);
     if(state.vehicle&&state.looking<0&&roadSpeed(p)>.45){
       const spin=clamp(abs(p.spinRate||0)/3);
-      const guided=p.yaw-p.drift*(.41+.26*spin);
+      const guided=p.yaw-p.drift*(.41+.26*spin)+rig.view.lead;
       follow=smoothTurn(follow,guided,6.45-3.35*spin,dt);
       state.offset=smoothTurn(state.offset,0,4.68,dt);
       state.tilt=approach(state.tilt,0,3.88,dt);
@@ -837,9 +854,14 @@ function game(city,sound,notify,profile=driverHistory()){
       if(p.tumble||p.overturned){distance+=1.7;height+=.86;aim-=.113}
       distance+=motion*clamp(speed/62)*.67;
       if(!boat){
-        const curve=clamp((p.yawRate||0)*speed*.019,-.48,.48);
-        offset+=motion*curve;
-        height-=motion*clamp(p.pitch*1.4,-.11,.12);
+        offset+=motion*rig.view.side;
+        distance+=motion*rig.view.surge;
+        const grade=rig.view.grade*sin(yaw);
+        const acrossHill=grade*(far?.61:.71);
+        height-=distance*acrossHill;
+        aim+=acrossHill;
+        height+=clamp((p.vy||0)*.069,-.51,.47);
+        height-=motion*clamp((p.pitch-grade)*1.32,-.11,.12);
       }
       height+=min(.42,speed*.012);
       aim-=motion*min(.026,speed*.0007);
@@ -856,6 +878,13 @@ function game(city,sound,notify,profile=driverHistory()){
       const lift=-sin(tilt)*distance*(photo?1.:.91);
       let slope=(y+lift-target)/max(.01,extension);
       let clip=physics.cameraDistance(x,target,z,-sin(yaw),slope,cos(yaw),extension);
+      if(car&&!boat&&clip<min(4.2,extension)){
+        // Lift the boom over low walls and parked equipment before
+        // shortening it. A tall wall still stops the camera at its face.
+        const raised=slope+clamp((4.27-clip)*.31,0,.667);
+        const high=physics.cameraDistance(x,target,z,-sin(yaw),raised,cos(yaw),extension);
+        if(high>clip+.48){clip=high;pitch-=Math.atan(raised)-Math.atan(slope);slope=raised}
+      }
       if(!car){
         const obstruction=mobileCameraLimit(x,target,z,-sin(yaw),slope,cos(yaw),clip);
         if(photo&&obstruction<min(1.73,clip)){
@@ -887,16 +916,26 @@ function game(city,sound,notify,profile=driverHistory()){
     if(cabin){x-=.34*cos(p.yaw);z-=.34*sin(p.yaw)}
     x+=impulse*recoil.x;z+=impulse*recoil.z;
     pitch+=motion*(fore*.104+recoil.y*.09+(car&&hood?(p.pitch||0)*.42:0));
-    let limit=land(x,z)?physics.elevation(x,z)+.295:-.164;
+    const under=(boat||p.swim)&&inChannel(x,z);
+    let limit=land(x,z)&&!under?physics.elevation(x,z)+.295:-.164;
     y=max(limit,y+bob+impulse*recoil.y+shake*.029*sin(state.elapsed*83));
+    if((boat||p.swim)&&abs(x+480)<31&&abs(z)<24){
+      // Ease under the deck before the camera reaches the girder edge.
+      const roof=deckLift(clamp(x+480,-16.8,16.8))-1.38;
+      const y0=y;
+      y=mix(y,min(y,roof),ease01((24-abs(z))/13)*ease01((31-abs(x+480))/13));
+      if(!hood)pitch+=Math.atan2(y0-y,max(2.8,distance))*.86;
+    }
     let fov=photo?photo.fov:(car?1.04:.977)+motion*(car?min(.126,speed*.00238):.069*sprint)+zoom*.29;
     if(cabin)fov=1.274+zoom*.152+motion*min(.044,speed*.001);
     const cam={pos:[x,y,z],pitch:pitch+shake*.005*sin(state.elapsed*75),yaw:yaw-motion*across*.119,
       fov,subject:[p.x,target,p.z],speed:photo?0:speed,hideSubject:hood||(!photo&&distance<(car?2.39:.692)),
       sparks:fx.sprites(),wake:wake.view(p)};
-    if(cabin)cam.cockpit={kind:p.kind,speed:p.speed,gear:p.gear,rpm:p.rpm,yaw:p.yaw,
+    if(car&&!boat&&!photo&&!behind&&!p.tumble&&!p.overturned)
+      cam.rear=rig.lens(p);
+    if(cabin&&!behind)cam.cockpit={kind:p.kind,speed:p.speed,gear:p.gear,rpm:p.rpm,yaw:p.yaw,
       hour:state.hour,station:state.station,route:state.route};
-    if(hood&&car&&!boat&&!cabin)cam.bonnet=true;
+    if(hood&&car&&!boat&&!cabin&&!behind)cam.bonnet=true;
     if(car&&!boat&&!p.tumble&&!p.overturned){
       cam.damage=p.damage;
       cam.headlamp=[p.x,p.z,sin(p.yaw),-cos(p.yaw)];
@@ -1052,6 +1091,11 @@ function game(city,sound,notify,profile=driverHistory()){
      for(let o of [c.body,c.shadow,c.bar]){
       if(!o)continue;
       o.x=c.x;o.z=c.z;o.a=-c.yaw;o.y=o===c.shadow?ground(c.x,c.z)+.035:c.y;
+      if(o===c.shadow){
+        const grade=onSpan(c.x,c.z)?deckGrade(c.x+480):0;
+        if(grade)(o.motion??=new Float32Array(4)).set([0,0,grade*sin(c.yaw),grade*cos(c.yaw)]);
+        else o.motion=null;
+      }
       if(o===c.bar){let i=floor(state.elapsed*8)%2;o.g=getG('bar'+i,g=>bar(g,i));o.mesh=null}
       if(item!==state.vehicle||!hidden||o===c.shadow){
         if(vela&&o===c.body)o={...o,g:getG('Vela '+c.color,g=>velaGT(g,c.color))};

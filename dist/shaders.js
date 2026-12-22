@@ -965,6 +965,42 @@ void main(){
   frag=vec4(c,1.);
 }`;
 
+// A live, mirrored bumper camera. Reconstruct each pixel's intersection
+// with the road. Constant-curvature steering predicts the two tyre arcs.
+const parkingFragment=`#version 300 es
+precision highp float;
+uniform sampler2D rearView;
+uniform vec4 track;
+uniform vec3 alert;
+in vec2 uv;
+out vec4 frag;
+void main(){
+  vec3 rgb=texture(rearView,vec2(1.-uv.x,uv.y)).rgb/.69;
+  rgb=pow(max(vec3(.001),rgb),vec3(.839))*vec3(.98,1.041,1.069);
+  vec2 q=(uv*2.-1.)*vec2(1.395,.58125);
+  float y=sin(track.w)+q.y*cos(track.w);
+  float distance=track.x/max(.001,-y);
+  float z=distance*(cos(track.w)-q.y*sin(track.w)),x=q.x*distance;
+  float k=track.y,o=alert.z;
+  float radial=length(vec2(1.-k*x,k*(z+o)));
+  float lane=(2.*x-k*(x*x+z*(z+2.*o)))/(radial+1.);
+  float across=abs(abs(lane)-track.z);
+  float dash=min(abs(z-1.38),min(abs(z-2.72),abs(z-5.15)));
+  float d=min(across,max(dash,abs(abs(lane)-track.z+.118)-.118));
+  float pixel=max(.013,fwidth(d));
+  float line=1.-smoothstep(.015,.023+pixel,d);
+  line*=smoothstep(.84,1.08,z)*(1.-smoothstep(5.15,5.36,z));
+  line*=1.-smoothstep(.811,1.04,abs(k*z));
+  vec3 paint=z<1.43?vec3(1.,.285,.203):z<2.76?vec3(1.,.74,.22):vec3(.34,1.,.82);
+  rgb=mix(rgb,paint,line*.95);
+  vec2 inset=abs(uv-.5);
+  rgb*=1.-smoothstep(.22,.55,inset.y)*.164;
+  if(alert.x<2.51&&uv.y<.04&&abs(uv.x-.5-.289*alert.y)<.14){
+    rgb=alert.x<.75?vec3(1.,.25,.13):vec3(1.,.74,.22);
+  }
+  frag=vec4(rgb,1.);
+}`;
+
 const finishFragment=`#version 300 es
 precision highp float;
 uniform sampler2D frameTex, depthTex, bloomTex, veilTex;

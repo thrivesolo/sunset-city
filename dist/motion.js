@@ -74,7 +74,14 @@ function stepWalker(p,dt,control,view,world){
     p.yaw+=clamp(nearAngle(p.yaw,aim)*(1-Math.exp(-17*dt)),-limit,limit);
   }
   const x=p.x+p.vx*dt,z=p.z+p.vz*dt;
-  if(!land(x,z,.354)){
+  // Stay on the current level at the high bridge. A swimmer passes
+  // below the traffic. A person on the deck cannot walk through its rail.
+  if(p.swim&&abs(x+480)<76&&abs(z)<21.4){
+    if(inWater(x,z,.33)){p.x=x;p.z=z}
+  }else if(onSpan(p.x,p.z)&&!p.swim&&abs(p.x+480)<76.1){
+    if(abs(z)<8.81||abs(z)<abs(p.z))physics.translate(p,p.vx*dt,p.vz*dt,.323);
+    else physics.translate(p,p.vx*dt,0,.323);
+  }else if(!land(x,z,.354)){
     if(inBay(x,z)&&physics.clear(x,z,.31,p.y,true)){p.x=x;p.z=z}
   }else physics.translate(p,p.vx*dt,p.vz*dt,.323);
   let y=physics.elevation(p.x,p.z),perch=null;
@@ -98,7 +105,7 @@ function stepWalker(p,dt,control,view,world){
   };
   for(const c of roster)checkCar(c);
   for(const c of pursuit)checkCar(c);
-  if(underPier(p.x,p.z)||boats.some(b=>overlapsHull(b,p.x,p.z,.312))){
+  if(underPier(p.x,p.z)||boats.some(b=>abs(b.y-p.y)<3.24&&overlapsHull(b,p.x,p.z,.312))){
     p.x=oldX;p.z=oldZ;
   }
   const moved=hypot(p.x-oldX,p.z-oldZ);
@@ -112,7 +119,7 @@ function stepWalker(p,dt,control,view,world){
   p.gait=approach(p.gait,clamp(p.speed/(p.crouch?1.1:1.65)),19,dt);
   p.pace=p.speed<.05?0:p.speed>3.89?2:1;
   if(!p.airborne)p.phase=(p.phase+moved*(p.swim?2.86:TAU/strideLength(p.run,p.crouch)))%TAU;
-  const water=!land(p.x,p.z);
+  const water=!land(p.x,p.z)||underSpan(p);
   if(water&&!p.swim){notify('Swim close to a boat to board');sound.step?.('swim',true)}
   p.swim=water;
   if(water){

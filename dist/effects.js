@@ -51,7 +51,7 @@ function tyreTracks(){
     if(p!==last){last=p;tails.fill(null)}
     dirty=lines.length>0;
     while(lines.length&&lines[0].until<=elapsed)lines.shift();
-    if(!p?.patch||p.airborne||p.overturned||p.tumble||p.y>.28){
+    if(!p?.patch||p.airborne||p.overturned||p.tumble||p.y-ground(p.x,p.z)>.28){
       tails.fill(null);return;
     }
     const cfg=chassis[p.kind],sn=sin(p.yaw),cs=cos(p.yaw);

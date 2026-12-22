@@ -605,6 +605,20 @@ function start(){
       if(innerWidth<=620)cam.pitch-=.208;
       else cam.yaw-=min(.39,Math.atan(aspect*Math.tan(view.fov*.5)*.345));
     }
+    const aid=$('rearAid'),rear=cam.rear;
+    aid.hidden=!rear||!!layer||!!options.lite;
+    if(!aid.hidden){
+      const w=min(429,innerWidth<740?innerWidth*.52:innerWidth*.339,innerHeight*.44),h=w/2.4;
+      const x=(innerWidth-w)*.5,top=innerWidth<740?max(57,innerHeight*.091):max(16,innerHeight*.038);
+      const tiny=software||w<177||innerHeight<338;
+      const X=canvas.width/innerWidth,Y=canvas.height/innerHeight;
+      if(!tiny)rear.rect=[round(x*X),round((innerHeight-top-h)*Y),round(w*X),round(h*Y)];
+      aid.style.top=top+'px';aid.style.width=(tiny?138:w)+'px';aid.style.height=(tiny?29:h)+'px';
+      aid.classList.toggle('compact',tiny);
+      aid.classList.toggle('alert',rear.clearance<.79);
+      const distance=rear.clearance<.42?'Stop':rear.clearance<4.3?precisionDistance(rear.clearance,options.metric):'Rear';
+      uiText(aid.querySelector('span'),distance);
+    }
     const focus=orbit?.focus?hypot(...cam.pos.map((v,i)=>v-cam.subject[i])):0;
     const quality=capture?2:options.quality<0?autoTier:options.quality;
     render(sim.scene(blend),cam,s.hour,sim.renderTime(blend),{quality,wet:s.wet,rain:s.rain,metric:options.metric,radar:$('radar'),
