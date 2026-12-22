@@ -86,3 +86,10 @@ test('Returning from the bike leaves the same painted car and damage in the same
   assert.deepEqual([car.x,car.z,car.yaw],initial);
   assert.equal(sim.player(),car);
 });
+
+test('only a known gallery selection can open a guide card',()=>{
+  const api=load('guideLink,outings');
+  for(const q of api.outings)assert.equal(api.guideLink('#guide='+q.id),q);
+  for(const value of ['#guide=','',undefined,'#guide=kite&go','kite','#guide=return','#guide=other'])
+    assert.equal(api.guideLink(value),undefined);
+});

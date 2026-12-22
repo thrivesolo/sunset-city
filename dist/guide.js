@@ -145,10 +145,15 @@ function travelGuide(context){
   return {reason,go,returning,busy};
 }
 
-function cityBook(sim,driver,input,show,notify){
+// The local photo gallery can open a guide card. Match a known activity
+// exactly. Travel and changes to the car still require input.
+function guideLink(hash){
+  return outings.find(q=>hash==='#guide='+q.id);
+}
+function cityBook(sim,driver,input,show,notify,first){
   const s=sim.state,guide=sim.guide;
   const list=$('destList'),strip=$('categories'),go=$('goNow'),gps=$('directions'),back=$('backToCar');
-  let selected=outings[0],active='All',device=0;
+  let selected=first||outings[0],active='All',device=0;
   const entries=new Map(),tabs=new Map();
   function update(outing){
     selected=outing;

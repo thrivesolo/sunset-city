@@ -71,7 +71,8 @@ function start(){
   const input=bindInput(canvas,sim,{panel:()=>layer,action,unlock,photo:()=>orbit,
     zoom:amount=>{if(orbit){setDistance(orbit.distance+amount);dirty=true}},
     changed:()=>{lastLook=performance.now();dirty=true},back});
-  const book=cityBook(sim,driver,input,show,notify);
+  const firstStop=guideLink(globalThis.location?.hash);
+  const book=cityBook(sim,driver,input,show,notify,firstStop);
   const clockLabel=()=>timeNames[periodOf(s.hour)];
   const distance=m=>distanceLabel(m,options.metric);
   const setIcon=(id,name)=>uiIcon($(id),name);
@@ -846,7 +847,9 @@ function start(){
       renderFrame(0);$('loading').hidden=true;notify('Graphics restored');
     }catch(error){failure(error)}
   });
-  $('loading').hidden=true;$('hud').hidden=false;requestAnimationFrame(frame);
+  $('loading').hidden=true;$('hud').hidden=false;
+  if(firstStop)show('book');
+  requestAnimationFrame(frame);
 }
 function failure(error){
   $('loading').hidden=false;$('loading').textContent=error.message;console.error(error);
