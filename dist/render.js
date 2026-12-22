@@ -187,8 +187,10 @@ function renderer(canvas){
  const emptyWash=new Float32Array(8),still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
  const intact=new Float32Array([1,1,1,1]);
  let lastTravel,lastMotion,lastVehicle,lastTrim,lastDamage,lastCabin,clock=0;
+ let drawRange=99;
  function draw(o){
-   const m=upload(o.g);
+   const small=o.g.proxy&&((previousEye[0]-o.x)**2+(previousEye[2]-o.z)**2>drawRange*drawRange);
+   const m=upload(small?o.g.proxy:o.g);
    gl.uniform4f(u.pose,o.x,o.z,cos(o.a),sin(o.a));
    gl.uniform1f(u.base,o.y);
    const travel=o.car?.travel||still;
@@ -371,7 +373,7 @@ function renderer(canvas){
    clock=time;
    const w=canvas.width,h=canvas.height,aspect=w/h,fov=Math.tan(cam.fov/2);
    const axes=lightBasis(cam.yaw,cam.pitch,cam.roll),eye=cam.pos,lens=[aspect*fov,fov],forward=axes[2];
-   const view=projection(eye,axes,lens);
+   const view=projection(eye,axes,lens),frustum=viewPlanes(axes,lens);
    const quality=settings.quality??1,rain=settings.rain??0,wet=settings.wet??rain;
    const instant=previousHour===undefined||abs(hour-previousHour)>.1||previousQuality!==quality||
      hypot(previousEye[0]-eye[0],previousEye[2]-eye[2])>19||main.w!==w||main.h!==h;
@@ -410,6 +412,7 @@ function renderer(canvas){
      use(sky);common(camera,b,field);quad();gl.enable(gl.DEPTH_TEST);
    }
    function meshes(pr,matrix){
+     drawRange=(pr===city?[74,124,172][quality]*clamp(.58/fov,.7,4):pr===depth?47:30);
      use(pr);lastTravel=lastMotion=null;lastVehicle=null;lastTrim=null;lastDamage=undefined;
      sampler('leaves',10,leaves);
      gl.uniform1f(u.time,time);gl.uniformMatrix4fv(u.vp,false,matrix);
@@ -430,10 +433,7 @@ function renderer(canvas){
        if(ds<(r+108)**2&&!o.self&&(!o.g.car||abs(o.x-focus[0])+abs(o.z-focus[2])>1.8))surroundings.push(o);
      }
      if(cam.cockpit&&o.flat&&!o.decal&&ds<(r+110)**2)surroundings.push(o);
-     if(ds>(r+7)**2){
-       const along=dx*axes[0][2]-dz*axes[0][0],side=abs(dx*axes[0][0]+dz*axes[0][2]);
-       if(along < -r-4 || side>max(0,along)*lens[0]*1.26+r*(1.71+lens[0])+5)continue;
-     }
+     if(clipped(frustum,o,dx,o.y-eye[1],dz))continue;
      if(o.decal)decals.push(o);else{
        visible.push(o);
        if(!o.flat&&ds<(r+210)**2)planar.push(o);

@@ -280,6 +280,104 @@ function makeInteriors(){
     plant(index%2?62:447,226,.91);
     if(index%3===0)for(let i=0;i<17;i++)box(0,4+i*9,512,5,'#1f28385c');
   }
+  function upstairs(i,accent){
+    const walnut='#704132',linen='#ffe6b6',glass='#3b6071';
+    function library(x,y,width,height){
+      box(x,y,width,height,'#3d2925');
+      const n=floor(height/32);
+      for(let k=0;k<n;k++){
+        const base=y+(k+1)*height/n-5;
+        let a=x+5;
+        while(a<x+width-13){
+          const w=4+floor(r()*7),h=16+floor(r()*12);
+          box(a,base-h,w,h,pick([accent,glass,linen,'#828152','#bb6353','#bf8c53','#383543']));
+          box(a+1,base-h+4,w-2,2,'#f6d99485');
+          a+=w+2+r()*2;
+        }
+        box(x-3,base,width+6,5,walnut);
+      }
+    }
+    function monitor(x,y,w,h,off){
+      box(x-5,y-5,w+10,h+10,black);
+      box(x,y,w,h,off?'#26303f':gradient(x,y,h,'#356389','#fb9971'));
+      if(!off){
+        disc(x+w*.644,y+h*.54,15,'#ffe09c');
+        for(let j=0;j<23;j++){
+          const r0=5+r()*h*.41,w0=w/23;
+          box(x+j*w0,y+h-r0,w0+.5,r0,'#272b43');
+          for(let k=5;k<r0-1;k+=6)box(x+j*w0+2,y+h-k,2,2,'#faad6a');
+        }
+        glow(x+w*.67,y+h*.68,h*1.26,'#93e2ff38');
+      }
+      disc(x+w*.5,y+h+2,1.8,'#fb5448');
+    }
+    function chair(x,y){
+      box(x-19,y-13,38,45,'#26303a');
+      box(x-22,y+29,44,5,'#543940');
+      box(x-4,y+34,8,25,black);
+      box(x-23,y+58,46,6,black);
+    }
+    if(i===17||i===23){
+      box(0,20,512,152,i===17?'#945442':'#2a484d');
+      for(let k=0;k<28;k++)box(8+k*18,18,3,173,'#37292a3d');
+      monitor(148,53,211,91,i===23);
+      box(109,160,301,42,walnut);box(103,156,309,7,'#b97f4e');
+      for(let k=0;k<6;k++)box(134+k*48,172,11,4,linen);
+      if(i===23)library(14,29,79,171);
+      else plant(57,206,1.449);
+      couch(89,222,225,accent);
+      couch(327,224,119,i===17?'#5e9f94':'#ca7752');
+      pendant(452,67,black);
+    }else if(i===19||i===27){
+      // Galley kitchen, overhead cabinets and an island with three stools.
+      box(112,34,370,153,walnut);
+      for(let x=126;x<460;x+=49){
+        box(x,41,44,68,i===27?glass:'#dfb37f');box(x+5,96,14,3,black);
+      }
+      stripLight(119,110,348);box(117,116,359,34,linen);
+      for(let x=116;x<470;x+=15)box(x,116,1,34,'#997765');
+      for(let y of [126,139])box(118,y,356,1,'#997765');
+      box(30,36,84,163,'#7f817e');box(34,41,36,153,'#e4f0eb5e');
+      box(31,96,83,3,black);box(96,101,6,47,'#463e36');
+      box(339,96,42,50,black);box(343,100,34,29,'#475864');
+      box(346,136,26,2,'#ffba57');plant(172,159,.51);
+      box(81,156,333,53,i===27?walnut:'#456463');
+      box(73,149,351,8,linen);
+      for(let j=0;j<3;j++){
+        let x=159+j*90;
+        box(x-3,178,6,48,black);box(x-14,221,28,4,black);
+        box(x-18,173,36,7,accent);pendant(x,49+j%2*12,'#ca7742');
+      }
+    }else if(i===20||i===30){
+      box(28,25,449,165,'#414341');
+      library(34,35,131,162);
+      library(340,35,128,162);
+      poster(194,52,123,89,accent);
+      couch(156,211,197,i===20?'#ae7046':'#536d6f');
+      for(let x of [109,398])pendant(x,68,'#96784c');
+      plant(84,219,1.331);
+    }else if(i===21){
+      box(21,33,151,172,walnut);box(30,40,133,155,'#1b4657');
+      for(let z=0;z<22;z++){
+        const x=45+r()*97,y=63+r()*111;
+        disc(x,y,2+r()*5,linen);
+        poly(accent,x+3,y,x-9,y+6,x-9,y-5);
+      }
+      for(let x=48;x<150;x+=28)plant(x,196,.592);
+      for(let x of [234,309,384])poster(x,61,53,74,x>300?accent:glass);
+      couch(193,214,252,'#b79778');
+      pendant(454,62,'#28232d');plant(469,224,1.143);
+    }else if(i===24||i===31){
+      box(32,32,448,163,'#b9b3a1');
+      monitor(171,49,171,78,false);
+      for(let j=0;j<4;j++)chair(83+j*117,132);
+      box(59,148,394,10,'#bf8150');
+      for(let x of [78,420])box(x,157,12,50,black);
+      for(let j=0;j<3;j++)chair(133+j*119,157);
+      stripLight(57,31,393);
+      plant(37,215,1.275);plant(472,221,1.022);
+    }
+  }
   const wood='#8a4926',black='#221e20';
   for(let i=0;i<32;i++){
     c.save();c.translate(i%4*512,floor(i/4)*256);
@@ -292,7 +390,8 @@ function makeInteriors(){
     for(let t=0;t<13;t++)box(0,198+t*t*.47,512,1,'#352c2777');
     for(let t=0;t<14;t++)poly('#432d2988',t*39,196,t*39+1,196,(t-2)*57+3,256,(t-2)*57,256);
     for(let t=0;t<34;t++)box(t*16,27,1,169,'#20181e3d');
-    if(i>=24)studio(i,accent);
+    if([17,19,20,21,23,24,27,30,31].includes(i))upstairs(i,accent);
+    else if(i>=24)studio(i,accent);
     else if(i>=8&&i<16)foyer(i,accent);
     else if(i<8){
       if(i%4===0){

@@ -31,7 +31,7 @@ function localVisits(state,city,physics,sound,notify){
 
 const lookouts=[
   {name:'Sundial Wheel',x:82,y:23.11,z:-76},
-  {name:'Marina Tower',x:-4,y:78.9,z:-405},
+  {name:'Marina Tower',x:-4,y:90.81,z:-405},
   {name:'Bell buoy 8',x:183.5,y:2.417,z:-274.7}
 ];
 const bell=lookouts[2];

@@ -1,5 +1,5 @@
 /* Facades are in metres, in a building-local frame. The entrance faces +Z. */
-function building(g, style, w, d, h, seed = 0, name = 'BAY') {
+function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
   if(style==='hangar'||style==='depot')return depot(g,style,w,d,h,seed,name);
   let state = Math.imul(Math.trunc(seed * 1009) ^ 0x685c335d, 0x4b33d3d);
   const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -331,67 +331,5 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY') {
     return;
   }
 
-  // Glass towers use continuous spandrels to remain legible at skyline scale.
-  const ledge = base+Math.min(5,h*.13);
-  course((base+ledge)/2,ledge-base,0,wall);
-  course(ledge,.42,.42,trim);
-  course(ledge-.48,.20,.1,ink);
-  front.slab(0,base-.12,.35,10,.27,1.59,ink);
-  front.panel(0,base-.12,1.158,9.9,.10,neon);
-  front.sign(0,(base+ledge)/2,.045,Math.min(w*.7,Math.max(7,name.length*1.45)),1.94,'#fff3de',ink);
-  // Canopy, pilasters and illuminated reveal on the office podiums.
-  for(let s of [-1,1]){
-    for(let j=0;j<4;j++)front.slab(s*(w*.294+j*.83),ledge*.5,.136,.212,ledge,.423,',#526373');
-    front.slab(s*5.62,base*.5,.883,.19,base,1.921,trim);
-    front.slab(s*5.62,base*.5,1.864,.054,base-.294,.035,'*#f9d687');
-  }
-  front.slab(0,base-.218,.931,11.68,.281,2.282,trim);
-  front.slab(0,base-.226,2.088,11.576,.083,.058,neon);
-  let lower=ledge;
-  const tiers=variant===0?3:variant===3?2:1;
-  for(let t=0;t<tiers;t++){
-    const upper = t===tiers-1 ? h : ledge+(h-ledge)*(t===0 ? .58 : .84);
-    const set= .7 + t*1.67;
-    const W=w-2*set,D=d-2*set;
-    const floors = Math.max(1,Math.round((upper-lower)/4.05));
-    const pitch=(upper-lower)/floors;
-    const mid=(upper+lower)/2;
-    box(0,mid,0,W,upper-lower,D,glass);
-    for (let f=0;f<floors;f++){
-      let y=lower+(f+.52)*pitch;
-      const cantilever = variant===2 || (variant===0 && f%3===0);
-      if(cantilever) box(0,y-pitch*.4,0,W+.70,.39,D+.70,trim);
-      for(const {L,panel} of faces) {
-        const len=L-2*set-.45;
-        if(!cantilever) panel(0,y-pitch*.4,-set+.04,len,.24,ink);
-        panel(0,y+pitch*.234,-set+.015,len,pitch*.275,sky);
-        if (random()<(tiers===1 ? .33 : .19)) panel(pick([-.32,-.16,0,.16,.32])*len,y,-set+.035,len*.125,pitch*.40,random()<.3?'#ffd597':ink);
-      }
-    }
-    for (const {L,slab,panel} of faces) {
-      const len=L-2*set;
-      for (const side of [-1,1]) {
-        if(t===0 && tiers===1) slab(side*(len/2-.35),mid,-set+.14,.63,upper-lower,.54,variant===1?trim:wall);
-        else panel(side*(len/2-.35),mid,-set+.06,.63,upper-lower,wall);
-        if(variant===1 || variant===3) panel(side*len*.25,mid,-set+.10,.25,upper-lower,trim);
-        else panel(side*len*.25,mid,-set+.07,.12,upper-lower,ink);
-      }
-    }
-    if(variant!==0){
-      for(const {L,panel} of faces)for(let k=-4;k<=4;k++){
-        if(k===0||k===-2||k===2)continue;
-        panel(k*(L-2*set)/9.5,mid,-set+.071,.117,upper-lower,variant===1?trim:ink);
-      }
-    }
-    box(0,upper,0,W+.67,.58,D+.67,trim);
-    box(0,upper-.55,0,W+.25,.16,D+.25,neon);
-    lower=upper;
-  }
-  if(variant===1 || variant===3) {
-    box(0,h+1.75,0,w*.57,3.5,d*.53,ink);
-    box(0,h+3.5,0,w*.59,.32,d*.55,trim);
-    box(0,h+4.1,0,w*.47,.98,d*.38,glass);
-    g.rod([0,h+4,0],[0,h+10,0],.19,.06,trim,5);
-    box(0,h+10,0,.19,.33,.19,'!#ff7569');
-  } else rooftop(h+.31);
+  highRise(g,{w,d,h,seed,form:site.form||'rib',base,faces,front,course});
 }

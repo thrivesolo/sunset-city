@@ -29,6 +29,7 @@ const materialCodes=Object.freeze({
   'f':-19,'g':-20,'y':-21, // foliage, red and yellow blossom
   'j':-22, // fountain jets
   'h':-23, // transparent safety glass
+  'n':-33, // glazing with floor-aligned room coordinates
   'm':-31, // painted masonry
   'v':-32, // signal cloth
   'l':-27, // sea floor
@@ -39,7 +40,7 @@ const materialCodes=Object.freeze({
   'r':-24,'t':-25 // reversing lights and turn indicators
 });
 function simpleMode(n){
- return n>=0?n:([0,2,2,0,0,0,0,1,1,0,0,1,2,0,0,2,2,0][-n]||0);
+ return n===-33?2:n>=0?n:([0,2,2,0,0,0,0,1,1,0,0,1,2,0,0,2,2,0][-n]||0);
 }
 function colorInfo(c){
   if(colors.has(c)) return colors.get(c);
@@ -120,4 +121,50 @@ function viewMatrix(p,axes,xScale,yScale,zScale,zBias,persp){
  for(let i=0;i<4;i++){mat[i*4]=(i===3?-dot(p,r):r[i])*xScale;mat[i*4+1]=(i===3?-dot(p,u):u[i])*yScale;
  let z=i===3?-dot(p,d):d[i];mat[i*4+2]=z*zScale+(i===3?zBias:0);mat[i*4+3]=persp?z:(i===3?1:0)}
  return mat
+}
+
+// Construction buffers grow geometrically. Once the scene is assembled,
+// retain its used portion and an upright envelope for each shared model.
+// Moving boats are tested against a sphere by the renderer instead.
+function finishScenery(objects){
+  for(const {g} of objects){
+    if(g.dynamic||!g.n||g.volume)continue;
+    const d=g.raw;
+    let low=Infinity,high=-Infinity,radius=0;
+    for(let i=0;i<g.n;i+=9){
+      low=min(low,d[i+1]);high=max(high,d[i+1]);
+      radius=max(radius,d[i]*d[i]+d[i+2]*d[i+2]);
+    }
+    g.volume={r:sqrt(radius)+.56,mid:(low+high)/2,half:(high-low)/2+.68};
+    if(g.n<d.length*.971)g.raw=g.data.slice();
+    if(g.proxy)g.proxy.raw=g.proxy.data.slice();
+  }
+}
+// Use the actual four sides of the camera frustum. A flat heading cone
+// drops rooftops when the camera is looking down or the plane is banking.
+function viewPlanes(axes,lens){
+  const planes=[];
+  for(let i=0;i<2;i++)for(let side of [-1,1]){
+    const [x,y,z]=norm(axes[2].map((v,k)=>lens[i]*v+side*axes[i][k]));
+    planes.push({x,y,z,h:abs(y),r:hypot(x,z)});
+  }
+  return planes;
+}
+function clipped(planes,o,dx,dy,dz){
+  const v=o.g.volume;
+  if(v&&!o.g.yacht&&!o.motion&&!(o.g.parts||o.g.wheel)){
+    const up=dy+v.mid;
+    for(let i=0;i<4;i++){
+      const p=planes[i];
+      if(p.x*dx+p.z*dz+p.y*up< -p.r*v.r-p.h*v.half)return true;
+    }
+  }else{
+    // A turning wheel or swinging cabin can cover more than one height.
+    const r=o.g.wheel?46:v?max(o.r+1,v.r+v.half+abs(v.mid)):o.r+4.61;
+    for(let i=0;i<4;i++){
+      const p=planes[i];
+      if(p.x*dx+p.y*dy+p.z*dz< -r)return true;
+    }
+  }
+  return false;
 }

@@ -61,6 +61,7 @@ function street(x,z){
 const baseObject=(g,x=0,z=0,a=0,y=0,r=4,far=485)=>({g,x,z,a,y,r,far});
 function worldData(){
  const objects=[],boats=[],bounds=[],ramps=[],mapFootprints=[],random=rng(1955);
+ const chooseTower=planSkyline();
  let seed=0;
  const geo=(cb,...args)=>{let g=new Geometry();cb(g,...args);return g};
  function place(g,x,z,a=0,y=0,r=5,far=485){let o=baseObject(g,x,z,a,y,r,far);objects.push(o);return o}
@@ -88,7 +89,8 @@ function worldData(){
    if(style==='shop'&&x<-576&&z<-100){
      style='depot';name=['BAY CARGO','TRANSIT','COLD STORAGE','BONDED','FREIGHT'][s%5];
    }
-   let g=geo(building,style,w,d,h,s,name);
+   const form=style==='tower'?chooseTower(x,z,s):null;
+   let g=geo(building,style,w,d,h,s,name,{x,z,a,form});
    place(g,x,z,a,.14,hypot(w,d)*.5+2,style==='tower'?480:310);
    let W=abs(sin(a))>.5?d:w,D=W===w?d:w;
    obstacle(x,z,W+.34,D+.34,h);mapFootprints.push([x,z,W,D])
@@ -247,6 +249,8 @@ function worldData(){
  const {furniture,guests}=dressCity(objects,place,geo,bounds);
  oceanDrive(objects,place,geo,furniture,guests);
  lightStation(objects,place,geo,furniture,guests);
+ accountForRoofs(objects,furniture);
+ finishScenery(objects);
  return {objects,bounds,ramps,mapFootprints,boats,furniture,guests}
 }
 function pierDeck(x,z,r=0){

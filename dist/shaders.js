@@ -389,6 +389,7 @@ const reflectedFragment=`#version 300 es
 precision highp float;
 `+atmosphereGL+meshInputs+`
 uniform float cut;
+uniform vec4 pose;
 void main(){
   float mode=floor(tint.a+.5);
   if(world.y<cut||mode==4.||mode==6.)discard;
@@ -406,8 +407,9 @@ void main(){
     glow=.76;
   }else{
     col*=lit;
-    if(mode==-2.||mode==-12.){
-      float win=step(.67,hash(floor(vec2((world.x+world.z)*.45,world.y*.32))));
+    if(mode==-2.||mode==-12.||mode==-33.){
+      vec2 w=mode==-33.?tex:vec2((world.x+world.z)*.45,world.y*.32);
+      float win=step(.67,hash(floor(w)+pose.xy));
       col+=vec3(1.,.67,.328)*win*nightfall()*.78;
       col+=skyTint(reflect(dir,n))*.18;
     }
@@ -732,6 +734,84 @@ vec3 asphalt(vec3 albedo,vec3 dir,vec3 n,float dist,float mode,float shadow,vec3
   return col;
 }
 
+// Give each bay a fixed box of interior space. Intersect an eye ray with
+// the floor, ceiling, back and side planes behind the glass. The outer pane
+// stays fixed as the furniture and internal partitions shift in parallax.
+vec3 roomGlass(vec3 tint,vec3 dir,vec3 n,float dist,vec2 panes,float shadow){
+  vec2 cell=floor(panes),b=fract(panes);
+  vec2 footprint=min(vec2(.49),max(vec2(.0011),fwidth(panes)*.55));
+  vec2 building=floor(pose.xy)*vec2(.73,1.321);
+  vec2 apartment=vec2(floor(cell.x*.5),cell.y)+building;
+  float unit=hash(apartment);
+  float seed=hash(cell+building.yx+2.518);
+  float floorSeed=hash(vec2(cell.y,building.x+building.y));
+  float density=.644-.168*floorSeed+.078*smoothstep(29.,78.,world.y);
+  float lamp=smoothstep(density-.014,density+.026,unit);
+  float cosine=sat(dot(-dir,n)),fresnel=pow(1.-cosine,4.);
+  vec2 glassUV=b;
+  // One apartment can span two exterior lights. Its furniture continues
+  // across the mullion instead of restarting with each individual pane.
+  b.x=(b.x+mod(cell.x,2.))*.5;
+  vec2 s=vec2(dot(dir,cross(Y,n)),dir.y)*vec2(.539,.788)/max(.061,cosine);
+  vec2 t=(step(vec2(0.),s)-b)/mix(vec2(-1.),vec2(1.),step(vec2(0.),s))/max(abs(s),vec2(.0001));
+  float deep=.807+.361*unit;
+  float distanceToRoom=min(min(t.x,t.y),deep);
+  vec2 q=b+s*distanceToRoom;
+  float wall=1.-smoothstep(.82,1.,distanceToRoom/deep);
+  float side=step(t.x,t.y)*wall;
+  float top=(1.-step(t.x,t.y))*wall*step(.0,s.y);
+  float bottom=wall-side-top;
+  float edge=min(min(q.x,1.-q.x),min(q.y,1.-q.y));
+  float strip=1.-smoothstep(.053,.128,abs(fract(distanceToRoom*2.117)-.483));
+  strip*=smoothstep(.121,.169,min(q.x,1.-q.x));
+  // Every pair of windows shares a tenant and light temperature. A blind
+  // may be lowered in just one room. Fade the slats below pixel scale.
+  vec3 kelvin=mix(vec3(1.,.593,.284),vec3(1.,.833,.566),floorSeed);
+  kelvin=mix(kelvin,vec3(.68,.858,1.),smoothstep(.68,.769,seed*.214+floorSeed*.82));
+  vec2 addressPoint=clamp(mix(q,b,.379),vec2(.014),vec2(.986));
+  float type=hash(apartment.yx+vec2(7.717,.133));
+  float id=16.+floor(type*15.998);
+  if(mod(floor(unit*37.91),2.)>.5)addressPoint.x=1.-addressPoint.x;
+  vec2 address=(vec2(mod(id,4.),floor(id/4.))+vec2(addressPoint.x,1.-addressPoint.y))/vec2(4.,8.);
+  vec3 backdrop=textureLod(interiors,address,clamp(log2(max(1.,dist*.129)),0.,5.)).rgb;
+  float near=1.-smoothstep(38.,152.,dist);
+  float sill=mix(.246,.711,smoothstep(.0,.041,edge));
+  vec3 room=mix(vec3(sill),backdrop*(1.41+.38*unit),near);
+  room=mix(room,vec3(.172+.27*unit),side);
+  room=mix(room,vec3(.055+.138*unit),bottom);
+  room=mix(room,vec3(.436+.184*floorSeed+strip*1.231),top);
+  float curtain=step(.611,seed)*(1.-smoothstep(.127+.64*unit,.157+.64*unit,1.-b.y));
+  float slat=.5+.5*cos(166.7*b.y);
+  room=mix(room,vec3(.38+.186*slat*(1.-smoothstep(.002,.023,footprint.y))),curtain);
+  float reveals=(.68+.32*smoothstep(.023,.146,b.y))*(1.-.31*smoothstep(.76,.997,b.y));
+  vec3 lightInside=room*kelvin*(.04+lamp*(.593+.311*seed)*nightfall());
+  lightInside+=room*day*vec3(.124,.139,.161);
+  vec3 ref=reflect(dir,n);
+  ref.y+=(seed-.5)*.016;
+  vec3 sky=skyTint(ref);
+  vec3 shift=(world-probePos)*vec3(.014,.008,.014);
+  vec3 ray=normalize(ref+clamp(shift,-.316,.316));
+  vec3 city=textureLod(probe,ray,.562+.614*seed).rgb/.69;
+  float horizon=1.-smoothstep(-.16,.49,ref.y);
+  float proximity=(1.-smoothstep(32.,138.,dist))*(1.-smoothstep(14.,49.,world.y));
+  sky*=mix(vec3(.364,.397,.46),vec3(.93,1.,1.),smoothstep(-.21,.093,ref.y));
+  sky+=vec3(.166,.162,.143)*day*smoothstep(.11,.31,ref.y)*
+    smoothstep(.431,.636,textureLod(surface,ref.xz/(.171+max(.0,ref.y))*.376+time*.00093,.72).r);
+  vec3 reflected=mix(sky,city,(.379+.621*horizon)*(.274+.692*proximity));
+  vec3 glass=tint*vec3(.364,.437,.502)*(.14+.945*day)*(.66+.391*seed);
+  glass+=reflected*(.174+.148*day+.519*fresnel)*mix(vec3(.89,.927,1.04),tint,.221);
+  glass+=lightInside*(.948-.69*fresnel);
+  glass*=reveals*(.929+.071*shadow);
+  vec2 border=min(glassUV,1.-glassUV);
+  vec2 frame=vec2(.018,.039);
+  vec2 cover=smoothstep(frame-footprint,frame+footprint,border);
+  cover=mix(cover,vec2(.964,.922),smoothstep(.08,.32,footprint));
+  float transom=1.-smoothstep(.009,.016+footprint.y,abs(b.y-.778));
+  transom*=.344*step(.42,floorSeed)*(1.-smoothstep(.027,.061,footprint.y));
+  vec3 frameColor=mix(vec3(.061,.096,.131),tint,.16)*(.22+.68*day);
+  return mix(frameColor,glass,cover.x*cover.y*(1.-transom));
+}
+
 vec3 glazing(vec3 baseColor,vec3 dir,vec3 n,float dist,bool shop){
   float a=abs(n.x)>.75?world.z:world.x;
   float w=shop?2.18:1.78;
@@ -1005,6 +1085,10 @@ void main(){
     float on=mode==-7.?(.76+night*.29+vehicle.x*1.17):(.61+night*.81)*vehicle.y;
     rgb=albedo*(on+.13*day);
     emission=min(1.,on*on*1.26)*(1.-wear.w);
+  }else if(mode==-33.){
+    rgb=roomGlass(albedo,dir,n,dist,tex,shadow);
+    rgb+=vec3(1.196,.891,.586)*shadow*pow(facing,363.)*(1.-rain);
+    emission=night*smoothstep(.531,1.12,max(rgb.r,rgb.b))*.513;
   }else if(mode==-2.||mode==-12.){
     rgb=glazing(albedo,dir,n,dist,mode==-12.);
     rgb+=vec3(1.28,.97,.541)*shadow*pow(facing,296.)*(1.-rain);

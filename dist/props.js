@@ -8,6 +8,7 @@ function coastRandom(seed) {
 }
 
 function palm(g, seed, height = 10) {
+  const standalone=!g.n&&!g.x&&!g.y&&!g.z&&g.c===1;
   g.tree = true;
   const r = coastRandom(seed), tau = Math.PI * 2;
   const a = tau*r(), lean = .45 + r()*1.52;
@@ -39,6 +40,8 @@ function palm(g, seed, height = 10) {
     const q=a+tau*i/6;
     g.tri(old[i],old[(i+1)%6],[dx+Math.cos(q)*.46, y-.42-r()*.53,dz+Math.sin(q)*.46],i%2?'#886439':'#70572e');
   }
+  const proxy=standalone?new Geometry(2400):null;
+  if(proxy){proxy.raw.set(g.data);proxy.n=g.n;g.proxy=proxy}
   for(let k=0;k<7;k++){
     const t=k*2.4;
     g.ball(dx+.25*cos(t),y-.235-.34*r(),dz+.25*sin(t),.127,.181,.121,k%2?'#a2743e':'#6f6a29',6,4);
@@ -64,6 +67,16 @@ function palm(g, seed, height = 10) {
     }
     // Long arcing midribs and individually tapering pinnae. Broken tips and
     // overlap give the crown a soft, irregular silhouette in backlight.
+    if(proxy){
+      // Use the same crown, arcs, bends and tip positions in the distance
+      // and in reflections. Individual leaflets would be smaller than a pixel.
+      for(let k=0;k<6;k++)for(let side of [-1,1]){
+        const p=k/6,t=(k+1)/6;
+        const w=u=>side*.654*pow(max(0,sin(PI*u)),.585);
+        const pt=u=>leaf(min(1,u+.061*(1-u)),w(u));
+        proxy.quad(leaf(p),leaf(t),pt(t),pt(p),'?'+leafColors[tier][k<3?1:2]);
+      }
+    }
     const steps=26+Math.floor(r()*9);
     for(let i=0; i<steps; i++){
       const t=i/steps,n=(i+1)/steps;
