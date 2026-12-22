@@ -269,6 +269,14 @@ void main(){
         v.xz=rotate(motion.y*hand)*(v.xz-vec2(0.,hinge))+vec2(0.,hinge);
       }
     }
+    if(extra.w==51.){
+      v.xz=rotate(motion.x)*(v.xz-extra.xz)+extra.xz;
+      if(vehicle.w>.5&&length(v.xz)>.564)v.xz=normalize(v.xz)*.564;
+    }
+    if(extra.w==52.){
+      v.yz=rotate(motion.y)*(v.yz-extra.yz)+extra.yz;
+      if(vehicle.w>.5&&length(v.yz-extra.yz)>.16)v.yz=extra.yz+normalize(v.yz-extra.yz)*.16;
+    }
     if(extra.w==24.){
       if(vehicle.w>.5)v=extra.xyz;
       else v.xy=rotate(motion.x)*(v.xy-extra.xy)+extra.xy;
@@ -342,6 +350,8 @@ void main(){
       h.yz=rotate(-clamp(motion.z,-.31,.84)*.756)*h.yz;
       h.xy=rotate(-motion.w*.43)*h.xy;
     }
+    if(extra.w==51.)h.xz=rotate(motion.x)*h.xz;
+    if(extra.w==52.)h.yz=rotate(motion.y)*h.yz;
     if(extra.w==24.)h.xy=rotate(motion.x)*h.xy;
     if(extra.w==25.||extra.w==26.||extra.w==28.)h.yz=rotate(extra.w==25.?sign(pos.x)*vehicle.z:extra.w==26.?-vehicle.x:vehicle.y)*h.yz;
     if(extra.w==27.)h.xz=rotate(motion.y*.389)*h.xz;
@@ -1076,6 +1086,15 @@ void main(){
     vec3 col=mix(albedo,vec3(.941,.876,.706),smoothstep(.787,.83,r));
     float tips=smoothstep(.781,.879,r);
     float opacity=(.119+.151*pass+.122*tips)*(1.-smoothstep(.96,1.,r));
+    if(albedo.b>albedo.r+.022){
+      // With a longer disc the blade roots occupy more of each turn.
+      // A swept exposure leaves three soft silhouettes and two tip bands.
+      float sweep=cos(3.*a-time*14.1-.186*r*r);
+      float blade=smoothstep(.531,.984,sweep);
+      float strobe=smoothstep(.858,.874,r)*(1.-smoothstep(.902,.924,r))+smoothstep(.976,.981,r);
+      col=mix(albedo,vec3(1.,.762,.127),strobe);
+      opacity=(.061+.39*blade/(.81+r)+.07*strobe+.146*pow(1.-r,2.))*(1.-smoothstep(.991,1.,r));
+    }
     frag=vec4(col*(.183+.456*day),opacity);return;
   }
   if(mode==-23.){

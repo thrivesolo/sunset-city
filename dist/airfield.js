@@ -132,7 +132,7 @@ function pavedRoll(p,input,dt,state,sound,notify,impact){
   const direction=cos(p.yaw)>=0?1:-1;
   const remain=direction>0?p.z-azure.north:azure.south-p.z;
   const centre=nearAngle(p.yaw,direction>0?0:PI);
-  const other=state.boats.find(q=>q!==p&&q.flight?.paved&&abs(q.x-p.x)<5&&
+  const other=state.boats.find(q=>q!==p&&!q.rotor&&q.flight?.paved&&abs(q.x-p.x)<5&&
     (p.z-q.z)*direction>=0&&(p.z-q.z)*direction<absV*absV/12+12);
   const brakes=handbrake||other||remain<8.74+v*v/12&&v>0;
   const pressure=brakes?1:backing?0:brake;
@@ -230,6 +230,12 @@ function wheelChocks(p,physics,parked){
     const b=orientBounds({x:p.x+t*sin(p.yaw),z:p.z-t*cos(p.yaw),low,h},-p.yaw,w,d);
     f.chocks.push(physics.indexVolume(b,true));
   };
+  if(p.rotor){
+    box(.392,2.288,3.875,p.y-.261,p.y+2.778);
+    box(-3.756,.624,4.87,p.y+1.271,p.y+2.14);
+    box(-6.11,.208,.943,p.y+.63,p.y+3.228);
+    return;
+  }
   box(.089,3.55,5.78,-1,1.216);
   box(-1.212,1.542,7.144,1.058,3.393);
   box(.138,12.34,1.557,3.201,3.613);

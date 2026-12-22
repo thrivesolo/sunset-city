@@ -229,6 +229,23 @@ function roadEffects(){
       }
     }
     tracks.step(dt,p,wet);
+    // A low rotor blows dry sand away from the pad or lifts spray over
+    // open water. Never emit through the deck of a bridge or a roof.
+    const h=state.tern;
+    if(h&&h.y<12&&h.flight.spool>.48&&abs(h.x-p.x)<75&&abs(h.z-p.z)<75){
+      const power=h.flight.spool*clamp(1-h.y/12);
+      if(random()<1.71*power){
+        const a=random()*TAU,r=3.741+3.85*random(),u=sin(a),v=cos(a);
+        const x=h.x+r*u,z=h.z+r*v,sea=!land(x,z);
+        const sand=x>23.4&&x<49&&!pierDeck(x,z)||onKey(x,z);
+        if(sea||sand||wet){
+          const q=sea?[.747,.882,.932,.261*power]:sand?[.922,.749,.534,.204*power]:[.72,.766,.841,.122*power];
+          const speed=(3.781+random()*5.13)*power;
+          particle(x,sea?-.269:ground(x,z)+.139,z,u*speed,.641+random()*1.28,v*speed,
+            sea?-4.9:-1.53,.32+.38*random(),.49+random()*.43,q);
+        }
+      }
+    }
     if(walk&&p.dive>.248||p.flight&&(p.airborne||p.flight.paved))return;
     if(walk&&p.pace&&onGround){
       const stride=floor(p.phase/PI);

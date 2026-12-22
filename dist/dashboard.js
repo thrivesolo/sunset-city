@@ -49,7 +49,7 @@ function createCluster(canvas){
     const gear=car.flight&&car.airborne?'F':car.speed<-.13?'R':abs(car.speed)<.13?'N':boat?'D':String(max(1,car.gear||1));
     const rpm=boat?clamp(car.rpm/car.spec.redline):clamp((car.rpm||876)/7600);
     const damaged=!!car.damage?.engine;
-    const status=car.kind==='bike'&&car.wheelRun>1?'Wheelie '+(metric?round(car.wheelRun)+'m':round(car.wheelRun*3.28084)+'ft'):car.flight&&car.airborne?(car.flight.stalled?'Stall':car.flight.flaps>.41?'Flaps':'Air'):damaged?'Low power':car.cruise||(car.burnout>.21?'Burnout':
+    const status=car.kind==='bike'&&car.wheelRun>1?'Wheelie '+(metric?round(car.wheelRun)+'m':round(car.wheelRun*3.28084)+'ft'):car.rotor&&car.airborne?(car.flight.to?'Guided':speed<2?'Hover':'Air'):car.flight&&car.airborne?(car.flight.stalled?'Stall':car.flight.flaps>.41?'Flaps':'Air'):damaged?'Low power':car.cruise||(car.burnout>.21?'Burnout':
       car.absPulse>.5?'ABS':car.slip>.31?'Sliding':car.surface==='sand'?'Sand':car.surface==='grass'?'Grass':'');
     const key=[car.kind,speed,gear,round(rpm*64),metric,status,car.blink].join('-');
     if(previous===key)return;
@@ -111,7 +111,7 @@ function createDashboard(sim,atlas,options){
   const distance=m=>distanceLabel(m,options.metric);
   function instrument(now,device){
     const p=sim.player(),car=s.vehicle,boat=car?.kind==='boat',r=s.race;
-    const mode=s.visit?.kind||(s.fishing?'fishing':s.ride?'ride':p.flight?'plane':boat?'boat':car?'car':p.swim?'swim':'walk'),pad=device==='gamepad';
+    const mode=s.visit?.kind||(s.fishing?'fishing':s.ride?'ride':p.rotor?'rotor':p.flight?'plane':boat?'boat':car?'car':p.swim?'swim':'walk'),pad=device==='gamepad';
     const touch=options.touch===1||options.touch===0&&device==='touch';
     const reduced=options.lite;
     const intro=hintTime===Infinity;
@@ -127,7 +127,7 @@ function createDashboard(sim,atlas,options){
       uiText($('enter'),p.swim?'Dive':car?'Exit':'Enter');
       uiText($('runKey'),pad?'D-Pad ↓':'J');
       uiText(exit,car?'Exit':'Enter');uiText(slide,p.flight?'Land':boat?'Slow':car?'Slide':p.swim?'Dive':'Jump');
-      uiText(sprint,p.flight?'Boost':car?'Cruise':p.swim?'Fast':'Run');
+      uiText(sprint,p.rotor?'Rise':p.flight?'Boost':car?'Cruise':p.swim?'Fast':'Run');
       sprint.hidden=boat;slide.hidden=false;priorRide=p.kind;
       if(p.kind==='bike'){uiText($('brake'),'Rear brake');uiText(slide,'Lift')}
       $('runKey').parentElement.hidden=!car||boat;
@@ -135,10 +135,10 @@ function createDashboard(sim,atlas,options){
       $('duckHint').hidden=mode!=='walk';
       crouch.hidden=mode!=='walk'&&mode!=='car'&&!boat;
       if(boat){
-        uiText(crouch,p.flight?'Trail':'Rescue');
-        uiText($('rescueHint').querySelector('span'),p.flight?'Sky Trail':'Coast Watch');
-        $('pedals').children[0].setAttribute('aria-label',p.flight?'Descend or reverse':'Brake or reverse');
-        $('pedals').children[1].setAttribute('aria-label',p.flight?'Climb or take off':'Accelerate');
+        uiText(crouch,p.rotor?'Pads':p.flight?'Trail':'Rescue');
+        uiText($('rescueHint').querySelector('span'),p.rotor?'Scenic flights':p.flight?'Sky Trail':'Coast Watch');
+        $('pedals').children[0].setAttribute('aria-label',p.rotor?'Brake or reverse':p.flight?'Descend or reverse':'Brake or reverse');
+        $('pedals').children[1].setAttribute('aria-label',p.rotor?'Forward or lift off':p.flight?'Climb or take off':'Accelerate');
       }else{
         $('pedals').children[0].setAttribute('aria-label','Brake or reverse');
         $('pedals').children[1].setAttribute('aria-label','Accelerate');
@@ -194,7 +194,17 @@ function createDashboard(sim,atlas,options){
     if(p.flight&&p.airborne)exit.hidden=true;
     root.classList.toggle('onTrip',!tripCard.hidden);
     if(!tripCard.hidden){
-      if(p.flight){
+      if(p.rotor){
+        const f=p.flight,stop=f.to||closestPad(p),d=range2D(p,stop);
+        const key=touch?'Pads':pad?'B':'X',land=touch?'Land':pad?'A':'Space',up=touch?'Rise':pad?'LB':'Shift';
+        const alt=round(max(0,p.y)*(options.metric?1:3.28084))+(options.metric?' m':' ft');
+        uiText($('tripPhase'),f.to?'Tern Air  /  Guided':p.airborne?'Tern 4  /  Manual':'Tern 4');
+        uiText($('tripPay'),p.airborne?alt:'H'+(1+helipads.indexOf(f.pad)));
+        uiText($('tripName'),stop.name+(p.airborne?'  ·  '+distance(d):''));
+        uiText($('tripHint'),f.to?f.caution+'  ·  Steer to fly':p.airborne?
+          f.caution==='Climbing over obstacle'?f.caution:land+' to land   ·   '+up+' to rise':up+' to lift   ·   '+key+' for flights');
+        comfort.style.transform='scaleX('+clamp(f.to?1-d/max(f.leg,1):p.y/167)+')';
+      }else if(p.flight){
         const f=p.flight,run=s.tour;
         const altitude=h=>round(max(0,h)*(options.metric?1:3.28084))+(options.metric?' m':' ft');
         const rate=p.vy*(options.metric?1:3.28084);
@@ -346,7 +356,7 @@ function createDashboard(sim,atlas,options){
     if(p.swim)uiText(exit,disc?.ready?'Take':'Board');
     if(p.swim)exit.hidden=!disc?.ready&&!sim.closest();
     if(mode==='walk'||mode==='fishing'){
-      uiText(exit,destination?.kind==='seat'?'Sit':destination?.kind==='arcade'?'Play':destination?.kind==='jukebox'?'Record':destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
+      uiText(exit,destination?.kind==='helipad'?'Call':destination?.kind==='seat'?'Sit':destination?.kind==='arcade'?'Play':destination?.kind==='jukebox'?'Record':destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
       exit.hidden=!!s.fishing||!!s.inside&&!destination;
     }
     const ready=s.visit||destination||disc?.ready||rescue?.ready||valve||fishing||ride||sim.closest();

@@ -442,9 +442,12 @@ function pelicanIsland(objects,place,geo,props,guests){
       const x=cx+k*(9.91+i*8.164);
       place(palms[(i+3*(k>0))%6],x,cz+7.831,1.77*i,.853,7,216);
       obstruct(x,cz+7.831,.42,.42,9.566);
-      place(geo(picnic,i+2),x,cz+19.874,1.352*k,.857,3.767,91);
+      // The two south-facing tables leave the west pad and its sign clear.
+      const south=k<0&&i>0,tx=south?cx+(i===1?4.74:-4.74):x;
+      const tz=cz+(south?24.946:19.874);
+      place(geo(picnic,i+2),tx,tz,1.352*k,.857,3.767,91);
       const shade=geo(umbrella,i+2);
-      place(shade,x,cz+22.106,.413*k,ground(x,cz+22.106),3.5,184);
+      place(shade,tx,tz+2.232,.413*k,ground(tx,tz+2.232),3.5,184);
     }
     const g=geo(artDecoLamp);
     for(let j of [3.818,27.404]){

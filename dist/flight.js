@@ -52,6 +52,7 @@ function floatplane(boats,getG){
   return plane;
 }
 function parkAircraft(p){
+  if(p.rotor)parkTern(p);
   p.airborne=false;p.airTime=p.runUp=p.prop=p.drift=p.pitchRate=p.rollRate=0;
   p.throttle=0;p.rpm=791;p.body.motion.fill(0);p.body.vehicle.fill(0);
   Object.assign(p.flight,{flaps:.483,rotation:0,trim:0,turn:0,bank:0,caution:'',impact:0,landing:0,climb:0,
@@ -67,7 +68,7 @@ function aircraftPoint(p,x,y,z){
 }
 function aircraftSeat(p){
   const angle=-p.pitch,bank=p.roll;
-  const pos=aircraftPoint(p,.288,2.386,.227);
+  const pos=p.rotor?aircraftPoint(p,.341,2.082,.886):aircraftPoint(p,.288,2.386,.227);
   return {pos,pitch:Math.asin(clamp(sin(angle)*cos(bank),-1,1)),roll:bank,
     yaw:p.yaw+atan2(sin(angle)*sin(bank),cos(angle))};
 }
@@ -329,7 +330,7 @@ function airTrial(state,setWaypoint,notify,sound){
   const profile=state.profile;
   let p;
   function start(){
-    if(!state.vehicle?.flight||state.tour||state.vehicle.flight.impact||state.heat)return false;
+    if(!state.vehicle?.flight||state.vehicle.rotor||state.tour||state.vehicle.flight.impact||state.heat)return false;
     p=state.vehicle;p.flight.practice=false;
     state.tour={index:0,time:0,backup:state.waypoint,close:false,marks:0,
       from:{x:p.x,y:p.y,z:p.z},approach:0};

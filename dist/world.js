@@ -28,6 +28,16 @@ const poi=[
  {x:-624,z:145,name:'Airfield',symbol:'plane',color:'#ffdc70'},
  {x:-97,z:-336,name:'Skyline',symbol:'city',color:'#d49dfc'}
 ];
+// Tern sightseeing route. The walk-up pin is beside the skid, so walking
+// directions never end in the middle of a parked machine.
+const helipads=[
+  {name:'Coral South',x:39,z:190,y:.019,yaw:0},
+  {name:'Skyline Beach',x:39,z:-190,y:.019,yaw:PI},
+  {name:'Pelican Air',x:-255.6,z:495,y:.929,yaw:PI/2},
+  {name:'Azure East',x:-606,z:240,y:.178,yaw:PI/2}
+];
+const heliStops=helipads.map((q,i)=>({x:q.x-(i<2?3.35:0),z:q.z+(i<2?0:-3.35),
+  name:q.name,symbol:'heli',color:'#ffce5c',helipad:i}));
 // Destinations on the visitor map can have their own walk-up entrances.
 const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:gannet.door,z:gannet.z,name:gannet.title,symbol:'light',color:'#ffae71'},
@@ -37,7 +47,8 @@ const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:-65,z:80.104,name:'Starling diner',symbol:'diner',color:'#ffb8a5'},
  {x:-785.699,z:93,name:'Runway 36',symbol:'plane',color:'#fbb36d'},
  {x:-400.628,z:137.43,name:'Baywalk',symbol:'palm',color:'#36cda1'},
- {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'}
+ {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'},
+ ...heliStops
 ]);
 function zone(x,z){
  if(onKey(x,z))return 'Pelican Key';
@@ -280,6 +291,7 @@ function worldData(){
  buildParkway(objects,place,geo,furniture,guests);
  buildBaywalk(objects,place,geo,furniture,guests,palms);
  azureAirfield(objects,place,geo,furniture);
+ heliports(place,geo,furniture);
  const seats=citySeats(objects,furniture,guests);
  accountForRoofs(objects,furniture);
  finishScenery(objects);

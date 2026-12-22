@@ -2,7 +2,7 @@
 function createSound() {
   const random=rng(566236);
   let intake,throat,contact,wind,squeal,skidTone,skidBand,passing,passGain,passNote;
-  let rainfall,roof,patrol,uiBus,waterFilter;
+  let rainfall,roof,patrol,uiBus,waterFilter,blades,wash,chop;
   let nextRain=0,nextBird=7,lastBlade=-1,lastStep=-1;
   let ctx, out, motor, rumble, tires, ocean, gust, siren, alarm, overtone, noise;
   let enabled = true, paused = false, vehicle = null, lastMix = -1, radio = null;
@@ -80,6 +80,12 @@ function createSound() {
     rumble=[exhaust(0),exhaust(1),source(gain(pipes,.31),'sine',59,now),
       source(gain(pipes,.091),'triangle',119,now),source(gain(pipes,.036),'sine',314,now)];
     rumble.filterNode=pipes;
+    // Three blades modulate the filtered rotor wash independently of
+    // engine rpm. Also audible as a called flight comes in over the pad.
+    wash=gain(out);blades=gain(wash,.46);
+    source(filter(blades,'bandpass',254,.86),'noise',.798,now);
+    source(gain(blades,.285),'sine',48.64,now);
+    chop=source(gain(blades.gain,.437),'sine',16.2,now);
     intake=gain(out);
     throat=filter(intake,'bandpass',340,.91);source(throat,'noise',.57,now);
     tires=gain(out);
@@ -431,7 +437,9 @@ function createSound() {
     const shore=bound(1-(state.distanceToSea??300)/138,0,1)*(state.indoor?.16:1);
     edgeSounds(now,state,shore,rev);
     const shifting=state.shift>0||now-shiftAt<.09;
-    const ratios=state.plane?[.526,1,1.501,2.991,4.52]:[1,1.004,2.002,3.01,8.003];
+    glide(wash.gain,(state.tern||0)*(state.cabin?.264:.54),.053);
+    glide(chop.frequency,11.47+5.72*(state.rotor||state.tern||0),.156);
+    const ratios=state.rotor?[.438,.904,1.891,5.282,7.913]:state.plane?[.526,1,1.501,2.991,4.52]:[1,1.004,2.002,3.01,8.003];
     rumble.forEach((node,i)=>glide(node.frequency,pitch*ratios[i],shifting?.033:.047));
     glide(rumble.filterNode.frequency,(239+rev*459+power*657)*(cabin?.72:1));
     glide(motor.gain,vehicle?(.118+rev*.083+power*.112)*(shifting?.51:1)*(cabin?.775:1):0,.031);

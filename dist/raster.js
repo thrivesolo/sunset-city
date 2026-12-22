@@ -44,7 +44,7 @@ function softwareRenderer(canvas,mirrorPass=false){
        kind===13?0:kind===14||kind===15?steer:kind===16||kind===20?steer*1.14:
        kind===17?motion[0]*4.49:kind===18?min(1,.115+.899*motion[0])*4.49:kind===19?(.38-pitch*2.3)*4.49:
        kind>=29&&kind<=34?4.38*((kind<33?o.vehicle[kind-29]:kind===33?.5+roll*.374:.5-pitch*.61)-.5):
-       kind===24?motion[0]:kind===10?time*38:kind===11?time*1.93:-steer;
+       kind===24||kind===51?motion[0]:kind===52?motion[1]:kind===10?time*38:kind===11?time*1.93:-steer;
      const ca=cos(angle),sa=sin(angle);
      const spring=hub?o.car?.travel?.[(z<0?0:2)+(x<0?0:1)]||0:0;
      const lock=hub&&z<0?(o.toe?.[hubIndex]??steer):0,cl=cos(lock),sl=sin(lock);
@@ -82,6 +82,10 @@ function softwareRenderer(canvas,mirrorPass=false){
            w[i]=a*cos(steer*grip)-b*sin(steer*grip);
            w[i+2]=hinge+a*sin(steer*grip)+b*cos(steer*grip);
          }
+       }else if(kind===51){
+         w[i]=x+u*ca-t*sa;w[i+2]=z+u*sa+t*ca;
+       }else if(kind===52){
+         w[i+1]=y+v*ca-t*sa;w[i+2]=z+v*sa+t*ca;
        }else if(kind===24){
          w[i]=x+u*ca-v*sa;w[i+1]=y+u*sa+v*ca;
        }else if(kind>=25&&kind<=28){

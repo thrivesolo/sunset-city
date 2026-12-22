@@ -185,7 +185,7 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
   // point on the facing street when the pin falls inside a building.
   function destination(x,z,site,player){
     let target=site?{x:site.x,z:site.z}:{x,z};
-    if(player.flight&&player.airborne)return {...target,name:site?.name||zone(target.x,target.z),marine:true};
+    if(player.flight&&(player.airborne||player.rotor||player.flight.paved))return {...target,name:site?.name||zone(target.x,target.z),marine:true};
     const marine=player.swim||player.kind==='boat';
     if(marine){
       const closest=sea.point(target);
@@ -205,7 +205,7 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
     if(onParkway(x,z)||onKey(x,z)){
       if(onKey(x,z)&&player.kind&&!site?.parkway){
         const stop={x:pelicanKey.x,z:473},leg=foot.local(stop,target,true);
-        if(leg)return {...target,driveEnd:stop,walk:pathLength(leg),leg,name:'Pelican Key',marine:false};
+        if(leg)return {...target,driveEnd:stop,walk:pathLength(leg),leg,name:site?.name||'Pelican Key',marine:false};
       }
       return {...target,name:site?.name||street(x,z),marine:false,parkway:true};
     }
@@ -226,7 +226,7 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
   }
   function describe(player,target,customPath=null){
     if(!target)return null;
-    if(player.flight&&(player.airborne||target.gate!==undefined))return airRoute(player,target);
+    if(player.flight&&(player.airborne||player.flight.paved||target.gate!==undefined))return airRoute(player,target);
     const direct=target.marine||player.kind==='boat'||player.swim;
     const stop=!direct&&!customPath&&player.kind&&target.driveEnd?target.driveEnd:target;
     const path=customPath?customPath.slice():direct?sea.path(player,target):network.path(player,stop);

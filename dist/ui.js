@@ -137,7 +137,8 @@ function start(){
     audio.update({speed:roadSpeed(p),throttle:p.kind==='boat'||p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
       indoor:s.camera.indoor,record:s.inside?.kind==='diner'?s.jukebox:0,
       submerged:s.camera.submerged,distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
-      spray:sim.fixtures.soundLevel,plane:!!p.flight,paved:!!p.flight?.paved,aloft:!!(p.flight&&p.airborne),runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
+      spray:sim.fixtures.soundLevel,plane:!!p.flight,rotor:p.rotor?p.flight.spool:0,
+      tern:clamp(1-range2D(p,s.tern)/151)*s.tern.flight.spool,paved:!!p.flight?.paved,aloft:!!(p.flight&&p.airborne),runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
       time:s.elapsed,day:s.hour>6.25&&s.hour<18.75,cabin:!!s.camera.cockpit||!!p.flight&&s.mode===2,reduceMotion:s.reduceMotion,
       hidden:document.hidden||blurred});
@@ -209,7 +210,7 @@ function start(){
     const p=sim.player(),name=s.visit?.name|| (s.fishing?'Pier fishing':s.ride?'Sundial Wheel':vesselName(p)|| (p.swim?'Swimming':'On foot'));
     uiText($('where').querySelector('b'),s.race?.course.name||s.inside?.title||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
-    set('dispatchName',p.flight?'Flight school':p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
+    set('dispatchName',p.rotor?'Scenic flights':p.flight?'Flight school':p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
     $('abandon').hidden=!s.race;
     $('practiceBtn').hidden=!!s.race||!!s.trip||!!s.heat||!s.vehicle||p.kind==='boat'||p.kind==='bike';
     $('slowBtn').hidden=!!s.race;
@@ -317,6 +318,29 @@ function start(){
     uiText(fareTotal.querySelector('span'),log.fares+' completed '+(log.fares===1?'trip':'trips'));
     uiText(fareTotal.querySelector('b'),'$'+log.tips.toLocaleString('en-US'));
     list.replaceChildren();$('activeTrip').hidden=!r;
+    if(s.vehicle?.rotor){
+      const p=s.vehicle,f=p.flight;
+      set('panelTitle','Tern Air');
+      uiText(fareTotal.querySelector('span'),p.airborne?'In flight':f.pad.name);
+      uiText(fareTotal.querySelector('b'),log.airTaxis+(log.airTaxis===1?' flight':' flights'));
+      set('ridesHint',f.to?'Flying to '+f.to.name+'. Steer to take control.':'Choose a landing pad for a guided flight.');
+      const touch=options.touch===1||input.device()==='touch';
+      const [rise,fly,back,land]=touch?['Rise','Up pedal','down pedal','Land']:
+        input.device()==='gamepad'?['LB','RT','LT','A']:['Shift','W','S','Space'];
+      set('ratingsTip',fly+' flies forward. '+back+' reverses. '+rise+' climbs, '+rise+' + '+back+' descends. Release to hover. '+land+' lands at the nearest pad.');
+      for(const [i,q]of helipads.entries()){
+        if(f.pad===q&&!p.airborne)continue;
+        const btn=document.createElement('button'),desc=document.createElement('span');
+        const name=document.createElement('b'),info=document.createElement('small'),arrow=document.createElement('strong');
+        name.textContent=q.name;
+        info.textContent='H'+(i+1)+'   ·   '+['Coral Beach','Skyline Heights','Pelican Key','Azure Airfield'][i];
+        desc.append(name,info);arrow.textContent=distanceLabel(range2D(q,p),options.metric);
+        btn.append(desc,arrow);btn.disabled=f.to===q||!!s.heat;
+        btn.onclick=()=>{show();sim.taxi.go(q)};
+        list.append(btn);
+      }
+      return;
+    }
     if(s.vehicle?.flight){
       const tour=s.tour;
       set('panelTitle',tour?'Sky Trail':'Flight school');set('cancelFare','End flight trial');
@@ -394,7 +418,7 @@ function start(){
       ['Longest drift',precise(p.bestDrift)],['Behind the wheel',format(p.drive)],['On foot and swimming',format(p.walk)],
       ['At sea',format(p.sail)],['Airborne',format(p.flight)+'  ·  '+precise(p.peakHeight)+' high'],
       ['Soft water landings',p.softLandings+' / '+p.landings],['Runway landings',p.stripLandings+(p.bestArrival?'  ·  Best '+p.bestArrival+'/100':'')],['Sky Trail',p.flyby?elapsedText(p.flyby):'—'],
-      ['Keeper’s log',lookoutCount(p)+' / 3 sightings'],['Gallery visits',p.visits],
+      ['Tern Air',p.airTaxis+' flights'],['Keeper’s log',lookoutCount(p)+' / 3 sightings'],['Gallery visits',p.visits],
       ['Riptide pinball',p.pinBest?p.pinBest.toLocaleString('en-US')+' pts  ·  '+p.pinGames+' games':'—'],
       ['Mirage 50 m',p.bestSwim?elapsedText(p.bestSwim)+'  ·  '+p.swims+' finished':'—'],
       ['Pier fishing',fishCount(p)+' / '+pierFish.length+' species  ·  '+p.catches+' released'],['Longest fish',fishLength(p.bestFish,options.metric)],
