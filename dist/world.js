@@ -265,6 +265,8 @@ function worldData(){
  const platform=bounds[bounds.length-1];
  berth(geo(yacht,44),59,58,2.77,-.43,9,315);
  berth(runabouts[0],56,-48,PI/2,-.43,5,315);
+ // Only this stable prefix supports placement edits from the city file.
+ const editableObjects=objects.length,editableBounds=bounds.length;
  for(let [id,transform] of Object.entries(globalThis.SC_PLACEMENTS||{})){
    let o=objects[id]; if(!o)continue;
    const {x,y,z,a,bound,footprint}=transform;
@@ -301,7 +303,7 @@ function worldData(){
  const seats=citySeats(objects,furniture,guests);
  accountForRoofs(objects,furniture);
  finishScenery(objects);
- return {objects,bounds,ramps,mapFootprints,boats,furniture,guests,rooftop,seats,rooms}
+ return {objects,bounds,editableObjects,editableBounds,ramps,mapFootprints,boats,furniture,guests,rooftop,seats,rooms}
 }
 function pierDeck(x,z,r=0){
  const lateral=abs(z+76);

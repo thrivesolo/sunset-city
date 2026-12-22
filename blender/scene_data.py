@@ -8,10 +8,10 @@ HERE = Path(__file__).resolve().parent
 
 
 def read_scene():
-    with gzip.open(HERE / 'city.json.gz', 'rt', encoding='utf-8') as f:
+    with gzip.open(HERE / 'city-v7.json.gz', 'rt', encoding='utf-8') as f:
         scene = json.load(f)
-    if scene['version'] != 1:
-        raise ValueError("Expected scene version 1")
+    if scene['version'] != 7:
+        raise ValueError("Expected scene version 7")
     return scene
 
 
@@ -54,14 +54,18 @@ def verify(data):
     import re
     palette, meshes = data['palette'], data['meshes']
     for hex_rgb, mode in palette:
-        assert re.fullmatch(r'#[a-fA-F0-9]{6}', hex_rgb) and mode in range(10)
+        assert re.fullmatch(r'#[a-fA-F0-9]{6}', hex_rgb) and mode in range(12)
     for m in meshes:
         n = len(m['verts'])
         assert n and m['faces'] and len(m['faces']) == len(m['colors'])
+        if 'tint' in m:
+            assert len(m['tint']) == n
+            assert all(len(c) == 3 and all(0 <= v <= 255 for v in c) for c in m['tint'])
         assert all(len(p) == 3 and all(map(math.isfinite, p)) for p in m['verts'])
         assert all(len(f) in (3, 4) and len(set(f)) == len(f) and min(f) >= 0 and max(f) < n for f in m['faces'])
         assert all(0 <= c < len(palette) for c in m['colors'])
-        for text, x, y, z, width, height, yaw, color in m['signs']:
+        for text, x, y, z, width, height, yaw, color, vertical in m['signs']:
+            assert isinstance(vertical, bool)
             assert text and all(map(math.isfinite, (x, y, z, width, height, yaw)))
             assert min(width, height) > 0 and 0 <= color < len(palette)
     seen = set()

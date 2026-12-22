@@ -11,7 +11,7 @@ from scene_data import read_scene, placement, game_pose
 data = read_scene()
 scene = bpy.context.scene
 if scene.get('city_version') != data['version']:
-    raise ValueError('Open the matching SunsetCircuit.blend for this snapshot')
+    raise ValueError('Open the matching v7 city for this snapshot')
 expected = {o['id']: o for o in data['objects'] if 'id' in o}
 found = set()
 changes = {}
@@ -35,7 +35,12 @@ for obj in scene.objects:
         changes[i] = override
 if found != expected.keys():
     raise ValueError(f'Missing placements: {sorted(expected.keys()-found)}')
-target = HERE.parent / 'dist' / 'placements.js'
+args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+if len(args) > 1:
+    raise ValueError('Specify one output .js path after --')
+target = Path(args[0]) if args else HERE.parent / 'dist' / 'placements.js'
+if target.suffix != '.js':
+    raise ValueError("Expected a JavaScript output path")
 content = 'globalThis.SC_PLACEMENTS = '+json.dumps(changes, sort_keys=True, indent=2)+';\n'
 tmp = target.with_suffix('.js.tmp')
 tmp.write_text(content, encoding='utf-8')

@@ -1,5 +1,5 @@
 'use strict';
-// Run with node blender/figure.cjs. This writes only the local v6 GLB.
+// Run with node blender/figure.cjs. This writes only the local v7 GLB.
 // Positions are in metres, +Y up and -Z forward. Blender converts the axes
 // on import. The character is at the origin, alongside an empty Vela GT.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -52,7 +52,7 @@ const marks=anchors(points);
 assert.equal(ranges.length,10);
 assert.equal(ranges.at(-1)[1],hero.n);
 assert.equal(Object.keys(marks).length,19);
-const doc={asset:{version:'2.0',generator:'Sunset Circuit v6 • Ocean Drive'},scene:0,
+const doc={asset:{version:'2.0',generator:'Sunset Circuit v7 • High Tide'},scene:0,
   scenes:[{name:'Sunset Circuit • Driver and Vela GT',nodes:[]}],nodes:[],meshes:[],materials:[],accessors:[],bufferViews:[],buffers:[],skins:[]};
 const little=n=>{const b=Buffer.alloc(4);b.writeUInt32LE(n);return b};
 const pad=(b,byte=0)=>Buffer.concat([b,Buffer.alloc((4-b.length%4)%4,byte)]);
@@ -296,6 +296,6 @@ const json=pad(Buffer.from(JSON.stringify(doc)),32);
 const output=Buffer.concat([Buffer.from('glTF'),little(2),little(28+json.length+size),little(json.length),Buffer.from('JSON'),json,little(size),Buffer.from('BIN\0'),...chunks]);
 assert.equal(output.readUInt32LE(8),output.length);
 console.log({meshStats,joints:joints.length,materials:materials.size,bytes:output.length});
-const out=path.join(project,'Play');
+const out=path.join(project,'Play','High Tide');
 fs.mkdirSync(out,{recursive:true});
-fs.writeFileSync(path.join(out,'Driver-and-Vela-v6.glb'),output);
+fs.writeFileSync(path.join(out,'Driver-and-Vela-v7.glb'),output);
