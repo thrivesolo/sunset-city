@@ -8,9 +8,9 @@ const petrelSpec={
   heave:5.876,float:-.461,plane:.114,reverse:8.871,redline:2840
 };
 const petrelStart={x:59.68,z:112,yaw:PI-.063};
-function petrel(g){
+function petrel(g,scheme={}){
   g.petrel=g.yacht=true;
-  const part=k=>sculpture(g,petrelMeshes[k],{'%#fff3ce':'#eddab2','%#12696e':'%#0a5b66'});
+  const part=k=>sculpture(g,petrelMeshes[k],{'%#fff3ce':'#eddab2','%#12696e':'%#0a5b66',...scheme});
   for(const k of ['cabin','tail','port','starboard','floats'])part(k);
   g.animate(24,[0,1.857,2.342],()=>part('prop'));
   g.animate(25,[0,2.822,-.731],()=>part('aileron'));
@@ -55,7 +55,8 @@ function parkAircraft(p){
   p.airborne=false;p.airTime=p.runUp=p.prop=p.drift=p.pitchRate=p.rollRate=0;
   p.throttle=0;p.rpm=791;p.body.motion.fill(0);p.body.vehicle.fill(0);
   Object.assign(p.flight,{flaps:.483,rotation:0,trim:0,turn:0,bank:0,caution:'',impact:0,landing:0,climb:0,
-    wingLoad:0,weather:0,timer:0,contact:0,stalled:false});
+    wingLoad:0,weather:0,timer:0,contact:0,stalled:false,gear:p.flight.paved?1:0,
+    angular:0,spin:0,rolling:0,approach:false,runway:false,practice:false,brakeTime:0,steerAssist:0});
 }
 // Use the very same centre, axis order and signs as the mesh vertex shader.
 function aircraftPoint(p,x,y,z){
@@ -72,6 +73,10 @@ function aircraftSeat(p){
 }
 function aircraftRig(p,dt,onPower,reduceMotion){
   const f=p.flight,m=p.body.motion;
+  const open=f.paved||p.airborne&&(f.approach||f.gear>.471&&p.airTime<.92);
+  f.gear=clamp(f.gear+dt*(open?.827:-.692));
+  f.angular=f.paved?p.speed:approach(f.angular,0,1.48,dt);
+  f.spin+=f.angular*dt;
   // A three-blade propeller has identical geometry every third turn.
   f.rotation=(f.rotation+dt*(onPower?8.7+21.81*p.throttle:0))%TAU;
   m[0]=f.rotation;m[1]=p.steer;m[2]=p.pitch;m[3]=p.roll;
@@ -81,7 +86,7 @@ function airspace(p,physics,boats){
   // The most distant samples are warnings, never hard collisions. Wing
   // tips and the two pontoons are checked at their actual banked heights.
   function roof(x,z,r){
-    let level=land(x,z)?max(2.16,ground(x,z)+1.89):-1;
+    let level=onStrip(x,z,-1.178)?-.174:land(x,z)?max(2.16,ground(x,z)+1.89):-1;
     for(const b of physics.near(x,z)){
       if(!physics.active(b)||abs(b.x-x)>b.w+r||abs(b.z-z)>b.d+r)continue;
       if(!b.axes||boxGap(b,x,z)<=r*r)level=max(level,b.h+(b.h>12?1.633:0));
@@ -142,10 +147,11 @@ function flightDynamics(plane,physics,state,sound,notify,bump,reset){
     if(f.impact)return;
     f.impact=1.16;p.speed=0;p.vy=0;
     f.caution='Airframe contact';bump(15.96,null,true);
-    notify('Hard contact  ·  Returning to the floats');
+    notify(f.homeStrip?'Hard contact  ·  Back to the runway':'Hard contact  ·  Returning to the floats');
   }
   function touchdown(energy,hard){
     if(hard){recover();return}
+    f.paved=f.approach=f.practice=false;
     p.airborne=false;p.airTime=0;p.vy=max(0,energy*.186);
     p.y=seaLevel()+.068;p.yawRate*=.61;p.slam=clamp(energy*.188);p.roll*=.38;
     p.pitchRate=p.rollRate=f.turn=f.bank=f.timer=0;f.landing=1.61;
@@ -191,19 +197,22 @@ function flightDynamics(plane,physics,state,sound,notify,bump,reset){
     const stop=approachRun||brake>.85;
     const wind=.31*sin(state.elapsed*.794)+.219*sin(state.elapsed*1.89+.147*p.z);
     const liftWind=rain*(.684*sin(state.elapsed*2.413)+.116*cos(.14*p.x));
-    const v=max(1,p.speed),h=p.y-seaLevel(),airSpeed=hypot(v,p.vy);
+    const final=runwayApproach(p,input);
+    f.approach=!!final;
+    const v=max(1,p.speed),h=final?p.y-azure.earth:p.y-seaLevel(),airSpeed=hypot(v,p.vy);
     f.timer-=dt;
     if(f.timer<=0){f.timer=.109;f.ahead=sky.ahead()}
     const shore=land(p.x,p.z)||!inWater(p.x,p.z,5.76);
-    const obstructed=shore||f.ahead>=0;
+    const obstructed=!final&&(shore||f.ahead>=0);
     const deck=obstructed?min(14,max(8.7,f.ahead+4.16)):0;
-    const bankCmd=boundary(steer,stop,h),inward=!!f.turn;
+    const bankCmd=final?final.lateral:boundary(steer,stop,h),inward=!!f.turn;
+    if(final)f.turn=0;
     const low=h<21&&obstructed;
     const landing=stop&&!obstructed&&!inward;
     const flare=landing?1-ease01((h-1.75)/13.8):0;
     const hold=approachRun&&obstructed;
     const sink=approachRun?min(7.58,.85+.281*max(h-1,.0)):brake*8.82;
-    let target=approachRun?-sink:gas*9.671-sink;
+    let target=final?final.target:approachRun?-sink:gas*9.671-sink;
     if(stop&&h<14)target=max(target,-1.46-.396*h);
     if(inward)target=max(target,clamp((16.38-h)*.92,0,9.43));
     if(hold)target=max(target,clamp((max(deck,f.ahead+11)-h)*.67,-7.7,10.4));
@@ -211,7 +220,7 @@ function flightDynamics(plane,physics,state,sound,notify,bump,reset){
     target=clamp(target,-11.48,min(10.74,max(-9.1,(136-h)*.513)));
     f.climb=approach(f.climb,target,approachRun?2.47:2.88,dt);
     p.steer=approach(p.steer,bankCmd,5.62,dt);
-    const authority=inward?clamp((h-.7)/9,.386,1):clamp(h/8,.16,1);
+    const authority=inward?clamp((h-.7)/9,.386,1):final?clamp(h/4,.43,1):clamp(h/8,.16,1);
     const aim=clamp(p.steer*(inward?1.124:.914)*authority+.054*rain*wind,-1.14,1.14);
     p.rollRate+=((aim-p.roll)*29.41-8.56*p.rollRate)*dt;
     p.roll=clamp(p.roll+p.rollRate*dt,-1.16,1.16);
@@ -256,7 +265,13 @@ function flightDynamics(plane,physics,state,sound,notify,bump,reset){
     p.rpm=approach(p.rpm,1371+1457*p.throttle,6.13,dt);
     f.caution=inward?'Turning inland':f.stalled?'Stall · Climb':f.ahead>p.y-2&&f.ahead>6?'Pull up':
       hold?'Land on open water':low?'Coast clearance':landing?flare>.5?'Flare':'Approach':'';
+    if(final)f.caution=final.flare?'Flare  ·  Hold to brake':f.gear<.98?'Extending wheels':'Runway 36  ·  Hold to land';
+    else if(f.practice&&!f.impact&&p.z>272)f.caution='Hold landing control to line up';
     if(!inBay(p.x,p.z)||sky.contact()){recover();return}
+    if(onStrip(p.x,p.z)&&p.y<=azure.earth-.492*p.pitch&&p.vy<0&&p.airTime>.33){
+      landOnWheels(p,profile,state,notify,sound,recover);
+      return;
+    }
     if(p.y<=seaLevel()+.067&&p.vy<0&&p.airTime>.33){
       const energy=-p.vy+7.731*abs(p.roll);
       touchdown(energy,energy>8.18||!inWater(p.x,p.z,3.68)||p.pitch>.284);
@@ -267,6 +282,7 @@ function flightDynamics(plane,physics,state,sound,notify,bump,reset){
       f.impact-=dt;
       if(f.impact<=0)reset();
     }else if(p.airborne)skyborne(dt,input);
+    else if(f.paved)pavedRoll(p,input,dt,state,sound,notify,recover);
     else afloat(dt,input);
     if(p.airborne)profile.peakHeight=max(profile.peakHeight,p.y+.42);
   }
@@ -310,9 +326,11 @@ function airRing(g,lit){
   }
 }
 function airTrial(state,setWaypoint,notify,sound){
-  const p=state.plane,profile=state.profile;
+  const profile=state.profile;
+  let p;
   function start(){
-    if(state.vehicle!==p||state.tour||p.flight.impact||state.heat)return false;
+    if(!state.vehicle?.flight||state.tour||state.vehicle.flight.impact||state.heat)return false;
+    p=state.vehicle;p.flight.practice=false;
     state.tour={index:0,time:0,backup:state.waypoint,close:false,marks:0,
       from:{x:p.x,y:p.y,z:p.z},approach:0};
     setWaypoint(skyTrail[0]);sound.cue?.('count');

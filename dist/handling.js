@@ -154,15 +154,23 @@ function createCollisionWorld(city){
   const active=b=>!removed.size||!removed.has(b);
   function disable(b,off=true){if(off)removed.add(b);else removed.delete(b)}
   // Populate every cell touched by a box padded for a car's full radius.
-  for(let b of props){
+  function indexVolume(b,temporary=false){
+    const slots=temporary?[]:null;
     for(let x=floor((b.x-b.w-3)/cell);x<=floor((b.x+b.w+3)/cell);x++){
       for(let z=floor((b.z-b.d-3)/cell);z<=floor((b.z+b.d+3)/cell);z++){
         let id=x*128+z;
         if(!grid.has(id))grid.set(id,[]);
         grid.get(id).push(b);
+        if(slots)slots.push(grid.get(id));
       }
     }
+    if(slots)return ()=>{
+      for(const list of slots){
+        const i=list.indexOf(b);if(i>=0)list.splice(i,1);
+      }
+    };
   }
+  for(const b of props)indexVolume(b);
   const empty=[],near=(x,z)=>grid.get(floor(x/cell)*128+floor(z/cell))||empty;
   function clear(x,z,r,y=.1,water=false){
     if(!water&&!land(x,z,r))return false;
@@ -258,7 +266,7 @@ function createCollisionWorld(city){
     return len;
   }
   const inside=(p,kind)=>roomAt(city,p.x,p.y,p.z)?.kind===kind;
-  return {clear,near,footprints,translate,elevation,landingHeight,cameraDistance,active,disable,inside,tyreRise};
+  return {clear,near,footprints,translate,elevation,landingHeight,cameraDistance,active,disable,inside,tyreRise,indexVolume};
 }
 
 // Longitudinal velocity and lateral velocity are stored in the car's own

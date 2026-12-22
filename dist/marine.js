@@ -50,6 +50,9 @@ function overlapsHull(b,x,z,r){
 // Resolve the deepest contact first. A glancing touch keeps tangential
 // momentum. An off-centre hit turns the nose away from the obstruction.
 function hullContact(p,boats){
+  // On wheels or in flight the pontoons have left the water. The
+  // aircraft's ground contacts or wing probes resolve collisions instead.
+  if(p.flight&&(p.airborne||p.flight.paved))return null;
   const sn=sin(p.yaw),cs=cos(p.yaw);
   let best=null;
   function hit(f,dx,dz,r,other){
@@ -78,7 +81,7 @@ function hullContact(p,boats){
   }
   for(const o of boats){
     const dx=p.x-o.x,dz=p.z-o.z;
-    if(o===p||o.flight&&o.airborne&&o.y>3.61||dx*dx+dz*dz>(limit+o.spec.length)**2)continue;
+    if(o===p||o.flight&&(o.flight.paved||o.airborne&&o.y>3.61)||dx*dx+dz*dz>(limit+o.spec.length)**2)continue;
     const s=sin(o.yaw),c=cos(o.yaw);
     for(const [f,r] of p.spec.rings){
       const x=dx+sn*f,z=dz-cs*f;

@@ -50,7 +50,16 @@ function softwareRenderer(canvas,mirrorPass=false){
      const lock=hub&&z<0?(o.toe?.[hubIndex]??steer):0,cl=cos(lock),sl=sin(lock);
      for(let i=start*9;i<end*9;i+=9){
        const u=src[i]-x,v=src[i+1]-y,t=src[i+2]-z;
-       if(kind>=40&&kind<=46){
+       if(kind>=47&&kind<=50){
+         const nose=kind===48||kind===50;
+         const hy=nose?.201:.169,hz=nose?2.678:-.592;
+         const spin=kind<49?motion[0]/(nose?.19:.321):0;
+         const swing=(1-steer)*(nose?-1.608:1.88);
+         const a=v*cos(spin)-t*sin(spin)+y-hy;
+         const b=v*sin(spin)+t*cos(spin)+z-hz;
+         w[i+1]=hy+a*cos(swing)-b*sin(swing);
+         w[i+2]=hz+a*sin(swing)+b*cos(swing);
+       }else if(kind>=40&&kind<=46){
          if(kind===45){
            const b=o.g.boot,j=i/3-3*b.start;
            for(let d=0;d<3;d++)w[i+d]+=b.delta[j+d]*o.vehicle[3];
@@ -61,6 +70,12 @@ function softwareRenderer(canvas,mirrorPass=false){
              w[i]=a*cos(steer)-b*sin(steer);w[i+2]=hinge+a*sin(steer)+b*cos(steer);
            }
          }else{
+           if(kind===46){
+             const nod=-clamp(pitch,-.31,.84)*.756,bank=-roll*.43;
+             const h=v*cos(nod)-t*sin(nod);
+             w[i]=x+u*cos(bank)-h*sin(bank);w[i+1]=y+u*sin(bank)+h*cos(bank);
+             w[i+2]=z+v*sin(nod)+t*cos(nod);
+           }
            const grip=kind===44?soft(.1,.348,-src[i+2]):0,tuck=o.vehicle[2]*soft(.94,1.5,src[i+1])*(1-grip);
            w[i+1]-=tuck*.088;w[i+2]-=tuck*.126;
            const hinge=-.509+.422*(w[i+1]-.864),a=w[i],b=w[i+2]-hinge;

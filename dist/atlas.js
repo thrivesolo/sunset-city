@@ -54,8 +54,15 @@ function cityChart(city,network){
     let lim=x===-768?288:384;rect(x-4.5,-lim,9,lim*2,'#cdd2d4');
   }
   for(let z of bridges)rect(-768,z-4.2,768,8.4,'#c0c9cd');
-  rect(-611,110,9,156,'#727f8a');
-  for(let z=115;z<266;z+=8)rect(-607,z,.85,4,'#d2d7d7');
+  for(let z=-336;z<384;z+=96){
+    rect(-407,z-36,13,72,'#837363');rect(-401.46,z-36,2.1,72,'#ab6658');
+  }
+  rect(azure.x-9.8,azure.north,19.6,azure.south-azure.north,'#485764');
+  for(let i=-8;i<=8;i++)rect(azure.x-.91,azure.z+11*i-3,1.82,6,'#dae6eb');
+  for(let s of [-1,1]){
+    rect(azure.x+s*9.04-1,azure.north,2,azure.south-azure.north,'#a0acb2');
+    for(let j=-2;j<=2;j++)rect(azure.x+3.16*j-.77,azure.z-7+s*105,1.54,14,'#eee6c6');
+  }
   return canvas;
 }
 function createAtlas(city,sim,onPin){

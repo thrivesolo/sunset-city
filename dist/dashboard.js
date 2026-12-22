@@ -202,10 +202,12 @@ function createDashboard(sim,atlas,options){
         const note=run?(run.approach?'Circle back':s.waypoint.name+'  ·  '+altitude(s.waypoint.y+.42)):
           p.airborne?key+' to land on water':(touch?'Up pedal':pad?'RT':'W')+' to take off';
         const glyph=rate<-.7?'↓ ':rate>.7?'↑ ':'→ ';
-        uiText($('tripPhase'),run?'Sky Trail  /  '+(run.index+1)+' of '+skyTrail.length:'Petrel 6');
-        uiText($('tripPay'),run?elapsedText(run.time):p.airborne?glyph+abs(rate).toFixed(1)+(options.metric?' m/s':' ft/s'):'On water');
-        uiText($('tripName'),p.airborne?altitude(p.y+.42)+(run?'  '+glyph:''):'Seaplane');
-        uiText($('tripHint'),f.caution||note);
+        const inbound=f.approach||f.practice;
+        uiText($('tripPhase'),run?'Sky Trail  /  '+(run.index+1)+' of '+skyTrail.length:inbound?'Runway 36':vesselName(p));
+        uiText($('tripPay'),run?elapsedText(run.time):p.airborne?glyph+abs(rate).toFixed(1)+(options.metric?' m/s':' ft/s'):f.paved?'On wheels':'On water');
+        uiText($('tripName'),p.airborne?altitude(p.y+.42)+(run?'  '+glyph:''):f.paved?'Azure Airfield':'Seaplane');
+        const hint=f.practice&&!f.approach&&p.z>272?'Hold '+key+' to line up':f.caution||note;
+        uiText($('tripHint'),hint);
         comfort.style.transform='scaleX('+clamp(run?run.index/skyTrail.length:(p.y+.42)/136)+')';
       }else if(rescue){
         const pickup=rescue.stage==='locate',k=rescue.transfer;

@@ -17,7 +17,7 @@ function deckGrade(local){
 }
 const onSpan=(x,z)=>abs(x+480)<spanHalf&&abs(z)<=9.83;
 const inChannel=(x,z)=>abs(x+480)<16.65&&abs(z)<10.1||!!keyPassage(x,z);
-const underSpan=p=>(p.swim||p.kind==='boat')&&inChannel(p.x,p.z);
+const underSpan=p=>(p.swim||p.kind==='boat'&&!p.airborne&&!p.flight?.paved)&&inChannel(p.x,p.z);
 const poi=[
  {x:48,z:58,name:'Boat launch',symbol:'anchor',color:'#61deff'},
  {x:35,z:-76,name:'Sundial Pier',symbol:'wheel',color:'#ff6593'},
@@ -35,6 +35,7 @@ const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:mirageSite.door,z:mirageSite.z,name:'Mirage pool',symbol:'pool',color:'#8cf3ed'},
  {x:-234,z:468.21,name:'Pelican Key',symbol:'palm',color:'#8aebac',parkway:true},
  {x:-65,z:80.104,name:'Starling diner',symbol:'diner',color:'#ffb8a5'},
+ {x:-785.699,z:93,name:'Runway 36',symbol:'plane',color:'#fbb36d'},
  {x:-400.628,z:137.43,name:'Baywalk',symbol:'palm',color:'#36cda1'},
  {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'}
 ]);
@@ -63,6 +64,7 @@ function bayStairs(x,z){
 const baywalkAt=(x,z)=>x>=-407&&x< -393&&abs(z)<384&&abs(z-round(z/96)*96)>12;
 function street(x,z){
  if(baywalkAt(x,z))return 'Baywalk';
+ if(x< -778&&x>=-800&&z>68&&z<303)return 'Runway 36';
  if(onParkway(x,z)||onKey(x,z))return 'Pelican Parkway';
  if(abs(x+48)<39&&abs(z-240)<39)return 'South Palms';
  if(headland(x,z))return 'Light Station';
@@ -135,7 +137,7 @@ function worldData(){
      if(apron&&x===-720)for(let j of [-1,1])lot(x+8,z+j*18,PI/2,'hangar',29,36,9,
        z===144?(j===1?'TOWER':'AIR TAXI'):(j===1?'HANGAR 04':'HANGAR 03'));
      if(apron&&x===-624){
-       runway(g,z===240);
+       apronPaint(g,z===240);
        // Parked prop plane
        if(z===144){
          const plane=geo(airTaxi);
@@ -277,6 +279,7 @@ function worldData(){
  const rooftop=roofDistrict(objects,place,geo,furniture,guests);
  buildParkway(objects,place,geo,furniture,guests);
  buildBaywalk(objects,place,geo,furniture,guests,palms);
+ azureAirfield(objects,place,geo,furniture);
  const seats=citySeats(objects,furniture,guests);
  accountForRoofs(objects,furniture);
  finishScenery(objects);
@@ -306,6 +309,7 @@ function ground(x,z){
    if(road)return keySurface(road);
    if(onKey(x,z))return keyCoast(keyRadius(x,z));
  }
+ if(x>=-799.2&&x<=-778.8&&z>69&&z<301)return -.006;
  if(baywalkAt(x,z))return bayStairs(x,z)?min(.123,(x+407)*.72):.123;
  if(onSpan(x,z))return deckLift(x+480)-.031;
  if(headland(x,z))return gannetHeight(x);

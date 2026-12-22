@@ -137,7 +137,7 @@ function start(){
     audio.update({speed:roadSpeed(p),throttle:p.kind==='boat'||p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
       indoor:s.camera.indoor,record:s.inside?.kind==='diner'?s.jukebox:0,
       submerged:s.camera.submerged,distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
-      spray:sim.fixtures.soundLevel,plane:!!p.flight,aloft:!!(p.flight&&p.airborne),runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
+      spray:sim.fixtures.soundLevel,plane:!!p.flight,paved:!!p.flight?.paved,aloft:!!(p.flight&&p.airborne),runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
       time:s.elapsed,day:s.hour>6.25&&s.hour<18.75,cabin:!!s.camera.cockpit||!!p.flight&&s.mode===2,reduceMotion:s.reduceMotion,
       hidden:document.hidden||blurred});
@@ -209,7 +209,7 @@ function start(){
     const p=sim.player(),name=s.visit?.name|| (s.fishing?'Pier fishing':s.ride?'Sundial Wheel':vesselName(p)|| (p.swim?'Swimming':'On foot'));
     uiText($('where').querySelector('b'),s.race?.course.name||s.inside?.title||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
-    set('dispatchName',p.flight?'Sky Trail':p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
+    set('dispatchName',p.flight?'Flight school':p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
     $('abandon').hidden=!s.race;
     $('practiceBtn').hidden=!!s.race||!!s.trip||!!s.heat||!s.vehicle||p.kind==='boat'||p.kind==='bike';
     $('slowBtn').hidden=!!s.race;
@@ -319,22 +319,30 @@ function start(){
     list.replaceChildren();$('activeTrip').hidden=!r;
     if(s.vehicle?.flight){
       const tour=s.tour;
-      set('panelTitle','Sky Trail');set('cancelFare','End flight trial');
+      set('panelTitle',tour?'Sky Trail':'Flight school');set('cancelFare','End flight trial');
       uiText(fareTotal.querySelector('span'),log.landings+' water landings');
       uiText(fareTotal.querySelector('b'),log.flyby?'Best  '+elapsedText(log.flyby):skyTrail.length+' rings');
       $('activeTrip').hidden=!tour;
       set('ridesHint',tour?'Ring '+(tour.index+1)+' of '+skyTrail.length+'  ·  '+s.waypoint.name:
-        'Follow the amber rings over both islands. The first ring starts the clock.');
+        'Choose a timed ring course or start an approach over Azure Bay.');
       const touch=options.touch===1||input.device()==='touch';
       const [up,down,fast,land]=touch?['Up pedal','down pedal','Boost','Land']:
         input.device()==='gamepad'?['RT','LT','LB','A']:['W','S','Shift','Space'];
-      set('ratingsTip',up+' to climb, '+down+' to descend. Release to fly level. Hold '+fast+' to go faster. Hold '+land+' over open water for landing.');
+      set('ratingsTip',up+' climbs, '+down+' descends. Release to level out. Hold '+fast+' for speed. Hold '+land+' over water to land, or keep holding through touchdown on Runway 36.');
       if(!tour){
         const btn=document.createElement('button'),desc=document.createElement('span');
         const name=document.createElement('b'),info=document.createElement('small'),arrow=document.createElement('strong');
-        name.textContent='Start Sky Trail';info.textContent=log.flyby?'Beat your best time':'Unlock Sunburst paint';
+        name.textContent='Start Sky Trail';info.textContent=log.flyby?'Beat your best time':'Pass 13 rings for Sunburst paint';
         desc.append(name,info);arrow.textContent='→';btn.append(desc,arrow);
         btn.onclick=()=>{show();if(!sim.trail.start())notify('Trail unavailable')};list.append(btn);
+        const landing=document.createElement('button'),label=document.createElement('span');
+        const subtitle=document.createElement('small'),title=document.createElement('b'),score=document.createElement('strong');
+        title.textContent='Approach Runway 36';
+        subtitle.textContent='Start in the air. Hold '+land+' to line up and brake.';
+        score.textContent=log.bestArrival?log.bestArrival+' / 100':'→';
+        label.append(title,subtitle);landing.append(label,score);
+        landing.onclick=()=>{show();sim.practiceArrival()};
+        list.append(landing);
       }
       return;
     }
@@ -385,7 +393,7 @@ function start(){
     const values=[['Best chain',p.bestChain.toLocaleString('en-US')+' pts'],['Longest jump',precise(p.bestJump)],
       ['Longest drift',precise(p.bestDrift)],['Behind the wheel',format(p.drive)],['On foot and swimming',format(p.walk)],
       ['At sea',format(p.sail)],['Airborne',format(p.flight)+'  ·  '+precise(p.peakHeight)+' high'],
-      ['Smooth landings',p.softLandings+' / '+p.landings],['Sky Trail',p.flyby?elapsedText(p.flyby):'—'],
+      ['Soft water landings',p.softLandings+' / '+p.landings],['Runway landings',p.stripLandings+(p.bestArrival?'  ·  Best '+p.bestArrival+'/100':'')],['Sky Trail',p.flyby?elapsedText(p.flyby):'—'],
       ['Keeper’s log',lookoutCount(p)+' / 3 sightings'],['Gallery visits',p.visits],
       ['Riptide pinball',p.pinBest?p.pinBest.toLocaleString('en-US')+' pts  ·  '+p.pinGames+' games':'—'],
       ['Mirage 50 m',p.bestSwim?elapsedText(p.bestSwim)+'  ·  '+p.swims+' finished':'—'],

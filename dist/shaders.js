@@ -235,6 +235,13 @@ void main(){
         curved=true;
       }
     }
+    if(extra.w>=47.&&extra.w<=50.){
+      bool nose=extra.w==48.||extra.w==50.;
+      vec2 pivot=nose?vec2(.201,2.678):vec2(.169,-.592);
+      if(extra.w<=48.)v.yz=rotate(motion.x*(nose?1./.19:1./.321))*(v.yz-extra.yz)+extra.yz;
+      float swing=(1.-motion.y)*(nose?-1.608:1.88);
+      v.yz=rotate(swing)*(v.yz-pivot)+pivot;
+    }
     if(extra.w>=40.&&extra.w<=46.){
       if(extra.w<=42.){
         if(extra.w<42.){
@@ -323,6 +330,12 @@ void main(){
   if(uv.x>8.&&uv.x<=11.01&&abs(uv.y)>=1.99&&color.a<10.){
     vec2 n=vec2(uv.x-10.,uv.y-3.*sign(uv.y));
     vec3 h=vec3(n,sqrt(max(0.,1.-dot(n,n)))*sign(uv.y));
+    if(extra.w>=47.&&extra.w<=50.){
+      bool nose=extra.w==48.||extra.w==50.;
+      float angle=(1.-motion.y)*(nose?-1.608:1.88);
+      if(extra.w<=48.)angle+=motion.x*(nose?1./.19:1./.321);
+      h.yz=rotate(angle)*h.yz;
+    }
     if(extra.w==40.||extra.w==41.)h.yz=rotate(extra.w==40.?wheelAngles.x:wheelAngles.z)*h.yz;
     if(extra.w==40.||extra.w==42.)h.xz=rotate(motion.y)*h.xz;
     if(extra.w==46.){

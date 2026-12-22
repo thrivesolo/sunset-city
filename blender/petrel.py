@@ -290,11 +290,55 @@ for i in range(3):
     s.loft('Swept propeller blade',sections,lambda k,j:[coal,coal,coal,ivory,sun][k],
            (rubber, sun),smooth=True)
 
+# Amphibious gear. Tyres rotate about the axle, while the oleo, fork
+# and axle all swing together about the trunnion at the float.
+def wheel(group, x, y, z, radius, half, count=20):
+    s.use(group)
+    sections = []
+    for u, k in [(-.82,.57),(-1,.779),(-.83,.941),(-.59,1),(.59,1),
+                 (.83,.941),(1,.779),(.82,.57)]:
+        sections.append([(x+half*u,y+radius*k*cos(TAU*i/count),z+radius*k*sin(TAU*i/count))
+                         for i in range(count)])
+    s.loft('Pneumatic tyre', sections, rubber, (coal,coal), smooth=True)
+    for a in (-1,1):
+        c = x+a*.833*half
+        for k, r, coat in [(.22,.563,rim),(.31,.462,blue),(.38,.271,brass),(.46,.142,rim)]:
+            tube('Recessed rim',[(c,y,z),(c+a*k*half,y,z)],radius*r,coat,14)
+        for i in range(6):
+            ang = i*TAU/6
+            h, d = y+radius*.36*cos(ang),z+radius*.36*sin(ang)
+            tube('Spoke',[(c+a*.316*half,h,d),(c+a*.339*half,h,d)],radius*.048,rim,5)
+    for d in (-.346,.346):
+        tube('Circumferential groove',[(x+half*d,y+.995*radius*cos(TAU*i/count),
+                                       z+.995*radius*sin(TAU*i/count)) for i in range(count)],
+             .006, '#080f13',4,close=True)
+
+
+for a in (-1,1):
+    x=a*1.179
+    wheel('Main tyres',a*1.683,-.347,-.492,.321,.117)
+    wheel('Bow tyres',x,-.478,2.966,.19,.072,16)
+    s.use('Main gear')
+    tube('Trunnion',[(a*1.438,.169,-.592),(a*1.672,.169,-.592)],.095,teal,12)
+    tube('Oleo',[(a*1.526,.169,-.592),(a*1.508,-.187,-.51)],.063,cream,10)
+    tube('Slider',[(a*1.508,-.16,-.52),(a*1.513,-.347,-.492)],.043,rim,10)
+    tube('Axle',[(a*1.476,-.347,-.492),(a*1.711,-.347,-.492)],.057,coal,9)
+    tube('Torque links',[(a*1.522,-.084,-.543),(a*1.502,-.197,-.737),
+                          (a*1.514,-.347,-.492)],.024,teal,7)
+    s.use('Bow gear')
+    tube('Drag strut',[(x,.201,2.678),(x,-.212,2.813)],.047,ivory,10)
+    tube('Oleo piston',[(x,-.184,2.806),(x,-.268,2.836)],.037,rim,10)
+    for k in (-1,1):
+        u=x+.104*k
+        tube('Caster fork',[(x,-.252,2.828),(u,-.278,2.851),(u,-.478,2.966)],.022,teal,7)
+    tube('Stub axle',[(x-.128,-.478,2.966),(x+.128,-.478,2.966)],.028,brass,7)
+
 s.export('petrel', 'petrelMeshes', {
     'cabin':['Hull','Cabin','Spinner'], 'tail':['Tail'],
     'port':['Port'], 'starboard':['Starboard'], 'floats':['Port float','Starboard float'],
     'glass':['Windows'], 'prop':['Blades'], 'aileron':['Ailerons'], 'flap':['Flaps'],
-    'rudder':['Rudder'], 'elevator':['Elevators']
+    'rudder':['Rudder'], 'elevator':['Elevators'],
+    'main':['Main tyres'], 'bow':['Bow tyres'], 'legs':['Main gear'], 'fork':['Bow gear']
 })
 s.camera((10.2, 5.71, 16.2), (0,1.6,-.43), lens=48, width=1280, height=800)
 s.lighting((0,1.6,-.35),arm=1.62)

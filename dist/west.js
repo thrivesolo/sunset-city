@@ -344,7 +344,7 @@ function launchRamp(g,x,z){
   g.pose();
 }
 
-function runway(g,threshold){
+function apronPaint(g,helipad){
   const ink=':#f7f1da';
   for(let i=-3;i<=3;i++){
     for(let side of [-1,1]){
@@ -354,30 +354,37 @@ function runway(g,threshold){
       (g.bulbs??=[]).push([x,.353,z,2.22,.221,.532,1,.92]);
       (g.pools??=[]).push([x,z,4.5,16,49,100]);
     }
-    if(!threshold||i<=0)g.plane(18,10*i,.477,5.37,.168,ink);
   }
-  for(let s of [-1,1])g.plane(18+10*s,0,.213,72,.17,ink);
-  for(let k=-3;k<=3;k++){
-    for(let side of [-1,1]){
-      const z=k*9.329,x=18+side*(1.957+.081*sin(k*5.11));
-      g.plane(x,z,.078,8.096,.164,'@#514e58');
-      g.plane(x-.344*side,z,.102,8.177,.165,'@#575461');
+  // Two separate aprons. Leave northbound numbers and piano keys to 36.
+  const gold=':#eca929';
+  for(const s of [-1,1]){
+    for(let n=-1;n<=1;n++){
+      const z=n*23;
+      g.plane(18+s*9.03,z,.119,16,.179,gold);
+      for(let d of [-1,1])g.plane(18+s*6.829,z+d*8,4.516,.121,.181,gold);
     }
+    const len=helipad?22:26;
+    g.plane(18,s*(36-len*.5),.159,len,.173,gold);
+    for(let k=-4;k<=4;k++)g.plane(18+k*1.274,s*32,.921,.385,.174,ink);
   }
-  if(threshold){
-    // Numerals follow the heading of the existing northbound strip.
-    for(let [x,bars] of [[15.467,'01236'],[20.533,'023456']]){
-      for(let b of bars){
-        let j=+b,across=j===0||j===3||j===6;
-        g.plane(x+(across?0:j===1||j===2?1.57:-1.57),14+
-          (j===0?-3.35:j===6?0:j===3?3.35:j===1||j===5?-1.661:1.661),
-          across?3.859:.719,across?.72:3.391,.183,ink);
+  if(helipad){
+    const ring=(i,r)=>[18+sin(TAU*i/60)*r,.174,cos(TAU*i/60)*r];
+    for(let i=0;i<60;i++){
+      for(let [r,w,c] of [[6.86,.382,ink],[7.665,.146,gold]])
+        g.quad(ring(i,r),ring(i+1,r),ring(i+1,r+w),ring(i,r+w),c);
+      if(i%5===0){
+        const [x,,z]=ring(i,7.922);
+        g.rod([x,.167,z],[x,.194,z],.127,.107,'*#65f3ac',7);
       }
     }
-    for(let n=0;n<6;n++)for(let s of [-1,1])g.plane(18+s*(1.797+n*1.348),26.82,.764,9.687,.172,ink);
-    g.plane(18,33.34,19.996,.657,.174,ink);
+    for(let s of [-1,1])g.plane(18+s*2.102,0,1.071,7.094,.176,ink);
+    g.plane(18,0,3.348,1.06,.176,ink);
+  }else{
+    g.plane(18,0,.159,20,.173,gold);
+    for(let z of [-4.23,-2.13,4.97])g.plane(18,z,3.465,.19,.174,gold);
+    for(let s of [-1,1])g.plane(18+s*5,2.4,3.06,.184,.174,ink);
   }
-  // Taxi lines curve away from the operational runway.
+  // Narrow lines lead to the general aviation stands.
   for(let s of [-1,1]){
     const p=(i,r)=>[8-sin(i*PI/22)*r,.171,s*(28-cos(i*PI/22)*r)];
     for(let i=0;i<11;i++)g.quad(p(i,4.131),p(i,4.241),p(i+1,4.241),p(i+1,4.131),':#f3b632');
