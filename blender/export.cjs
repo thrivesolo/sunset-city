@@ -3,7 +3,12 @@
 const fs = require('node:fs'), path = require('node:path');
 const vm = require('node:vm'), zlib = require('node:zlib');
 const read = file => fs.readFileSync(path.join(__dirname,'..','dist',file+'.js'),'utf8');
-const scripts = ['engine','roadster','cars','architecture','props','people','gardens','landmarks','coast','west','streets','world','routes','handling','traffic','effects','runs','cockpit','rides','freeroam','game'].map(read);
+// Match the browser load order as character and physics modules evolve.
+// Export the original city and apply placement overrides once, below.
+const html = fs.readFileSync(path.join(__dirname,'..','dist','index.html'),'utf8');
+const modules = [...html.matchAll(/<script src="([a-z]+)\.js"><\/script>/g)].map(m=>m[1]);
+if(modules.pop()!=='ui'||!modules.includes('game'))throw Error('Expected game modules followed by ui.js');
+const scripts = modules.filter(name=>name!=='placements').map(read);
 const placements = vm.runInNewContext(read('placements')+'; globalThis.SC_PLACEMENTS || {}', {});
 const source = scripts.join('\n;\n') + `
 function tagged(fn, describe){
