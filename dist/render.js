@@ -181,6 +181,7 @@ function renderer(canvas){
    m={vao,count:g.n/9,vertexBuffer,frame};
    gpu.set(g,m);return m;
  }
+ const shipping=new Float32Array(8*8);
  const emptyWash=new Float32Array(8),still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
  const intact=new Float32Array([1,1,1,1]);
  let lastTravel,lastMotion,lastVehicle,lastTrim,lastDamage,lastCabin,clock=0;
@@ -512,6 +513,15 @@ function renderer(canvas){
    gl.uniform4fv(u.playerLights,cam.damage?.lamps||intact);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);
    gl.uniform4fv(u.wash,cam.pools||emptyWash);
+   let berth=0;
+   for(const o of objects){
+     if(!o.g.yacht||o.self||(o.x-eye[0])**2+(o.z-eye[2])**2>186**2)continue;
+     const k=o.g.kestrel;
+     shipping.set([o.x,o.z,sin(o.a),cos(o.a),k?1.258:2.27,k?4.09:7.63,o.motion?.[0]||0,o.motion?.[1]||0],berth*8);
+     if(++berth>=8)break;
+   }
+   gl.uniform1i(u.hullCount,berth);
+   if(berth)gl.uniform4fv(u.hulls,shipping,0,berth*8);
    gl.uniform1f(u.wakeKind,cam.wake?.kind||0);
    if(cam.wake)gl.uniform4fv(u.bowTrail,cam.wake.trail);
    points(visible,eye,night,cam);

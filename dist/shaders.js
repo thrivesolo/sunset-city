@@ -399,6 +399,8 @@ uniform vec4 tailLight; // height, spacing, brake and reverse
 uniform vec4 bowTrail[13];
 uniform vec4 wash[2];    // active hydrant pools, x z radius strength
 uniform float wakeKind;
+uniform int hullCount;
+uniform vec4 hulls[16];
 uniform float patrol,mirrorPlane,mirrorEnabled;
 uniform vec3 probePos;
 uniform vec4 pointLight[6]; // closest traffic headlights and flashing light bars
@@ -486,6 +488,34 @@ float turbulence(vec2 q,vec2 grain,inout vec2 slope){
   return sat(foam)*smoothstep(.02,.28,churn+.076);
 }
 
+// Small rings at idle, spreading wake for other boats. Bend the foam
+// through a turn with the estimated local curvature of their track.
+float hullWash(vec2 q,float grain,inout vec2 slope){
+  float froth=0.;
+  for(int i=0;i<8;i++){
+    if(i>=hullCount)break;
+    vec4 h=hulls[2*i],v=hulls[2*i+1];
+    vec2 delta=q-h.xy;
+    if(dot(delta,delta)>2280.)continue;
+    float x=dot(delta,vec2(h.w,-h.z));
+    float z=dot(delta,h.zw);
+    float d=length(vec2(x/v.x,z/v.y))-1.;
+    float phase=d*11.-time*4.21+grain*3.;
+    float ripple=sin(phase)*exp(-abs(d)*2.18);
+    slope+=ripple*(vec2(x,z)/max(.01,length(delta)))*.44;
+    float line=.335*max(0.,ripple)*smoothstep(.31,.656,grain);
+    froth=max(froth,line);
+    if(v.z<.024||z>v.y||z< -43.)continue;
+    float a=v.y-z;
+    float beam=abs(x+min(1.,abs(v.w)*6.97)*a*a*.0085);
+    float wave=v.x*min(1.,a*.426)+.143*a;
+    float edge=abs(beam-wave+.481*(grain-.5));
+    float foam=1.-smoothstep(.03,.48+.036*a,edge);
+    foam+=.64*smoothstep(1.68,2.,a/v.y)*(1.-smoothstep(.0,v.x+.06*a,beam));
+    froth=max(froth,foam*(.33+grain)*smoothstep(.02,.25,v.z)*(1.-smoothstep(11.,41.,a)));
+  }
+  return froth;
+}
 vec3 sea(vec3 dir,float dist,float shade){
   vec2 q=world.xz;
   float phase=time*.041;
@@ -494,9 +524,9 @@ vec3 sea(vec3 dir,float dist,float shade){
   float nearWater=1.-smoothstep(10.,110.,dist);
   vec2 slope=t.gb-.5+vec2(.61,.73)*(b.rg-.5);
   slope.y+=.44*(t.r-.5);
-  float wake=0.;
+  float wake=dist<159.?hullWash(q,t.g,slope):0.;
   if(wakeKind>.5&&distance(q,bowTrail[0].xy)<(wakeKind>1.5&&wakeKind<2.5?14.:94.))
-    wake=turbulence(q,vec2(t.g,b.r),slope);
+    wake+=turbulence(q,vec2(t.g,b.r),slope);
   bool pond=world.y>.2&&normalHint.y<.5;
   float beach=smoothstep(49.,55.,q.x)*(1.-smoothstep(61.,103.,q.x))*(1.-smoothstep(407.,433.,abs(q.y)));
   float swell=q.x*.538+time*1.89+.936*sin(q.y*.087+time*.326)+.394*sin(q.y*.212-time*.163);
@@ -873,7 +903,7 @@ void main(){
     // grazing angles. Keep the darker tint on the lower body panels.
     if(enamel&&trim.x>.5){
       float u=smoothstep(.07,.873,1.-sat(-dot(n,dir))+.124*dot(n,light));
-      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):vec3(.708,.087,.469);
+      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):vec3(1.,.786,.189);
       float v=clamp(max(albedo.r,max(albedo.g,albedo.b))*1.628,.13,1.);
       albedo=mix(albedo*1.13,side*v,u);
       float flake=texture(surface,world.xz*1.82+world.y*vec2(.97,1.17)).b;

@@ -3,9 +3,9 @@
 // One-shot actions use the same phase range but sample the endpoint as well.
 function person(g,seed,phase=0,pace=0,action='walk',detail=false){
   const helm=action==='helm',hero=seed===0,near=hero||detail,officer=seed>=80&&seed<=83;
-  const idle=action==='idle',wave=action==='wave',crouch=action==='crouch';
+  const idle=action==='idle',wave=action==='wave'||action==='help',crouch=action==='crouch';
   const coupeSeat=action==='coupeSeat',coupe=action==='pilot'||action==='rider';
-  const jump=action==='jump',land=action==='land',swim=action==='swim',seat=action==='seat'||coupeSeat;
+  const jump=action==='jump',land=action==='land',swim=action==='swim'||action==='help',seat=action==='seat'||coupeSeat;
   const impact=action==='impact',stumble=action==='stumble',dodge=action==='dodge';
   const rest=action==='rest',dine=action==='dine',passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
   const random=rng(seed+127);

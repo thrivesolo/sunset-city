@@ -144,6 +144,15 @@ function createSound() {
   function audible() {
     return ctx && out && ctx.state === 'running' && enabled && !paused;
   }
+  function hail(pan){
+    if(!audible())return;
+    const now=ctx.currentTime,bus=ctx.createStereoPanner?ctx.createStereoPanner():out;
+    if(bus!==out){bus.pan.value=bound(-pan,-1,1);bus.connect(out)}
+    for(const t of [0,.36]){
+      voice(bus,now+t,'sawtooth',166,.071,.254,.034,161,723);
+      voice(bus,now+t,'sawtooth',213,.056,.242,.026,208,712);
+    }
+  }
   function horn() {
     if (!audible() || !vehicle || ctx.currentTime - lastHorn < .18) return;
     const now = lastHorn = ctx.currentTime;
@@ -380,5 +389,5 @@ function createSound() {
     if(patrol.pan)glide(patrol.pan,state.patrolPan||0,.113);
     schedule(vehicle&&(state.station===1||state.station===2)?state.station:0,now);
   }
-  return {unlock,update,horn,impact,indicator,parking,roadKnock,door,step:footstep,cue};
+  return {unlock,update,horn,hail,impact,indicator,parking,roadKnock,door,step:footstep,cue};
 }

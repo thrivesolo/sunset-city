@@ -163,7 +163,7 @@ function pathLength(line){
 }
 
 
-function createNavigation(network,world,physics=createCollisionWorld(world),roster=[]){
+function createNavigation(network,world,physics=createCollisionWorld(world),roster=[],boats=[]){
   const sea=waterGraph(),foot=walkingPaths(physics,world,roster),entrances=new Map();
   function entrance(site){
     if(entrances.has(site))return entrances.get(site);
@@ -215,6 +215,7 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
     const direct=target.marine||player.kind==='boat'||player.swim;
     const stop=!direct&&!customPath&&player.kind&&target.driveEnd?target.driveEnd:target;
     const path=customPath?customPath.slice():direct?sea.path(player,target):network.path(player,stop);
+    if(path&&player.kind==='boat'&&player.spec)fairway(path,player,boats,sea.clear);
     if(!path)return null;
     if(!direct&&!customPath&&!player.kind){
       const line=foot.route(player,target,path),meters=pathLength(line);
@@ -261,6 +262,41 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
   return {destination,describe,sea};
 }
 
+
+// Add short tangent legs around anchored vessels. The main visibility graph
+// stays independent of movable objects. Leave room to aim at another boat
+// intentionally and never put a detour across a jetty or low bridge.
+function fairway(path,p,boats,clear){
+  const taken=new Set();
+  for(let i=1;i<path.length&&taken.size<12;i++){
+    const a=path[i-1],b=path[i],len=range2D(a,b);
+    if(len<4)continue;
+    const dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;
+    const blockers=[];
+    for(const o of boats){
+      if(o===p||o.crew||taken.has(o))continue;
+      const x=o.x-a.x,z=o.z-a.z,t=x*dx+z*dz,across=z*dx-x*dz;
+      const r=p.spec.beam+o.spec.length+1.613;
+      if(t<=0||t>=len||abs(across)>=r||range2D(o,a)<r||range2D(o,b)<r)continue;
+      blockers.push({o,t,across,r});
+    }
+    if(!blockers.length)continue;
+    const {o,t,across,r}=blockers.sort((a,b)=>a.t-b.t)[0];
+    taken.add(o);
+    const point=(u,v)=>({x:o.x+dx*u-dz*v,z:o.z+dz*u+dx*v});
+    let best=null,value=Infinity;
+    for(const sign of [-1,1]){
+      const side=sign*(r+2.63);
+      const front=point(-min(t*.429,r*1.2),side),back=point(min((len-t)*.429,r*1.2),side);
+      if(!clear(a,front)||!clear(front,back)||!clear(back,b))continue;
+      if(!inWater(front.x,front.z,4.27)||!inWater(back.x,back.z,4.27))continue;
+      const cost=abs(across+side)+.37*abs(nearAngle(p.yaw,headingTo(a,front)));
+      if(cost<value){best=[front,back];value=cost}
+    }
+    if(best){path.splice(i,0,...best);i--}
+  }
+  return path;
+}
 
 // Only the central fairway clears a Marlin. The two lower bridges still
 // divide the outer basins. Keep the fender piles out of the GPS corridor.

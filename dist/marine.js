@@ -176,3 +176,81 @@ function buoyancy(b,time,rain,dt,active,sound){
   m[0]=clamp(roadSpeed(b)/spec.top);m[1]=b.steer*.564;m[2]=b.pitch;m[3]=b.roll;
   Object.assign(b.body,{x:b.x,z:b.z,a:PI-b.yaw,y:b.y});
 }
+
+// Four day boats share a coastwise lane. Advance by arc length so both ends
+// of the loop have the same speed as the straights. The turn away from the
+// beach leaves space for the jetty and the boats at anchor.
+const coastTurn=58,coastLeg=694,coastArc=PI*coastTurn;
+const coastLoop=2*(coastArc+coastLeg);
+function cruisePose(d){
+  const leg=d%(coastLeg+coastArc),side=d%coastLoop<coastLeg+coastArc?1:-1;
+  const bend=leg>=coastLeg?(leg-coastLeg)/coastTurn:0;
+  const x=187-side*coastTurn*cos(bend);
+  const z=side*(min(leg,coastLeg)-coastLeg*.5+coastTurn*sin(bend));
+  return {x,z,yaw:(side===1?PI:0)-bend,radius:leg>coastLeg?coastTurn:0};
+}
+function localShipping(boats,sound){
+  const traffic=[];
+  for(let i=0;i<4;i++){
+    const small=i%2===1;
+    const model=boats.filter(o=>!!o.body.g.kestrel===small)[i+1].body.g;
+    const along=328+i*coastLoop/4,q=cruisePose(along);
+    const body=baseObject(model,q.x,q.z,PI-q.yaw,-.42,small?5:9,318);
+    const b=launchCraft(body);
+    b.crew=2+i;b.along=along;b.speed=11.3;b.warned=0;
+    traffic.push(b);
+  }
+  // Keep the two marked beach launches at the end of the public list.
+  boats.splice(boats.length-2,0,...traffic);
+  function step(dt,state,p){
+    const swimmer=p.swim?p:null;
+    for(const b of traffic){
+      let target=11.9-state.rain*3.32+.69*sin(state.elapsed*.146+b.crew);
+      const sn=sin(b.yaw),cs=cos(b.yaw);
+      b.warned=max(0,b.warned-dt);
+      function yieldTo(o,r){
+        const dx=o.x-b.x,dz=o.z-b.z,along=dx*sn-dz*cs;
+        if(along<0||along>64)return;
+        const wing=abs(dx*cs+dz*sn);
+        const space=along-b.spec.length-r-2.86;
+        // Wider CPA for a swimmer or someone stopped to collect a survivor.
+        const clearance=(o.swim?7.3:o===p?5.51:2.33)+b.spec.beam+r*.58;
+        if(wing>clearance+.049*along)return;
+        const safe=sqrt(2*3.42*max(0,space));
+        if(safe>=target)return;
+        target=safe;
+        if(o===p&&b.warned<=0&&b.speed>1.86){
+          b.warned=8.4;sound.hail?.((dx*cos(p.yaw)+dz*sin(p.yaw))/max(1,along));
+        }
+      }
+      for(const o of boats)if(o!==b&&abs(o.x-b.x)<70&&abs(o.z-b.z)<70)yieldTo(o,o.spec.length);
+      if(swimmer)yieldTo(swimmer,1);
+      if(state.rescue?.stage==='locate')yieldTo(state.rescue.caller,1);
+      const prior=b.along,v=b.speed;
+      b.speed+=clamp(target-v,-4.13*dt,1.41*dt);
+      b.along=(b.along+dt*(v+b.speed)*.5)%coastLoop;
+      const q=cruisePose(b.along),previousYaw=b.yaw;
+      b.x=q.x;b.z=q.z;b.yaw+=nearAngle(b.yaw,q.yaw);
+      if(hullContact(b,boats)||swimmer&&overlapsHull(b,swimmer.x,swimmer.z,1.86)){
+        b.along=prior;
+        const prev=cruisePose(prior);
+        b.x=prev.x;b.z=prev.z;b.yaw=previousYaw;b.speed=0;
+      }
+      b.yawRate=(b.yaw-previousYaw)/dt;
+      b.steer=approach(b.steer,b.yawRate*1.26,4,dt);
+      b.runUp=approach(b.runUp,clamp((b.speed-v)/dt,-5,2),4.53,dt);
+    }
+  }
+  return {traffic,step};
+}
+// The boat rolls around its waterline, so the passengers need to be part
+// of the same local coordinate system as their seats.
+function passengerAboard(g,seed,small,seat=1){
+  person(g,seed,0,0,'passenger',true);
+  const x=small?.536:seat*1.062,y=small?.546:1.19,z=small?-.56:-6.041;
+  for(let i=0;i<g.n;i+=9){
+    const a=g.raw;
+    a[i]=x-(a[i]-.401);a[i+1]+=y;a[i+2]=z-(a[i+2]-.226);
+    if(a[i+7]>8){a[i+7]=20-a[i+7];a[i+8]-=6*Math.sign(a[i+8])}
+  }
+}

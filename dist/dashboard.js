@@ -126,9 +126,11 @@ function createDashboard(sim,atlas,options){
       uiText(exit,car?'Exit':'Enter');uiText(slide,boat?'Slow':car?'Slide':'Jump');
       uiText(sprint,car?'Cruise':p.swim?'Fast':'Run');
       sprint.hidden=boat;slide.hidden=!!p.swim;
-      $('runKey').parentElement.hidden=!car;
+      $('runKey').parentElement.hidden=!car||boat;
+      $('rescueHint').hidden=!boat;uiText($('rescueHint').querySelector('kbd'),pad?'B':'X');
       $('duckHint').hidden=mode!=='walk';
-      crouch.hidden=mode!=='walk'&&mode!=='car';
+      crouch.hidden=mode!=='walk'&&mode!=='car'&&!boat;
+      if(boat)uiText(crouch,'Rescue');
       if(mode==='car')uiText(crouch,'Hazards');
       uiText($('duckHint').querySelector('kbd'),pad?'B':'X');
       $('speed').hidden=!car;prevVehicle=car;priorMode=mode;previousDevice=device;
@@ -171,11 +173,25 @@ function createDashboard(sim,atlas,options){
       delta.className=displayDelta&&r.delta>0?'positive':'negative';
     }else lights.hidden=true;
     stage.hidden=!r;exit.hidden=!!r;
-    const ticket=s.trip,receipt=s.receipt;
-    tripCard.hidden=!!r||!!s.heat||!ticket&&!receipt;
+    const ticket=s.trip,receipt=s.receipt,rescue=s.rescue;
+    if(boat)uiText(exit,rescue?rescue.stage==='locate'?'Help':'Land':'Exit');
+    tripCard.hidden=!!r||!!s.heat||!ticket&&!receipt&&!rescue;
     root.classList.toggle('onTrip',!tripCard.hidden);
     if(!tripCard.hidden){
-      if(ticket){
+      if(rescue){
+        const pickup=rescue.stage==='locate',k=rescue.transfer;
+        const key=pad?'Y':touch?'Tap':'F';
+        const help=pickup?'Help swimmer':'Bring ashore';
+        uiText($('tripPhase'),(pickup?'Rescue':'Aboard')+'  /  '+rescue.rider);
+        uiText($('tripPay'),'$'+rescue.fare);
+        uiText($('tripName'),pickup?rescue.caller.name:rescue.to.name);
+        const seconds=Math.ceil(rescue.targetTime-rescue.elapsed);
+        const note=k?(pickup?'Helping aboard':'Going ashore'):rescue.ready?key+'  ·  '+help:
+          rescue.approach||rescue.stopping?'Slow to a stop':rescue.caution?'Watch the hull':
+          (seconds>0?seconds+'s  ·  ':'')+(pickup?'Find the orange flare':'Stop by the green buoys');
+        uiText($('tripHint'),note);
+        comfort.style.transform='scaleX('+clamp(k||rescue.safety)+')';
+      }else if(ticket){
         const pickup=ticket.stage==='pickup',drive=ticket.stage==='driving';
         const stage=pickup?'Pickup':drive?'Drop-off':ticket.stage==='boarding'?'Boarding':'Arriving';
         uiText($('tripPhase'),stage+'  /  '+ticket.rider);
@@ -189,10 +205,10 @@ function createDashboard(sim,atlas,options){
         uiText($('tripHint'),msg);
         comfort.style.transform='scaleX('+clamp(ticket.pending>0?ticket.pending/.316:ticket.comfort)+')';
       }else{
-        uiText($('tripPhase'),'Trip complete');
+        uiText($('tripPhase'),receipt.rescue?'Rescue complete':'Trip complete');
         uiText($('tripPay'),'+ $'+receipt.total);
         uiText($('tripName'),receipt.rider+'  ·  '+round(receipt.rating*100)+'%');
-        uiText($('tripHint'),'$'+receipt.base+' fare  ·  $'+receipt.tip+' tip');
+        uiText($('tripHint'),'$'+receipt.base+(receipt.rescue?' call  ·  $':' fare  ·  $')+receipt.tip+(receipt.rescue?' bonus':' tip'));
         comfort.style.transform='scaleX('+clamp(receipt.ttl/5)+')';
       }
     }
@@ -233,7 +249,7 @@ function createDashboard(sim,atlas,options){
     uiText($('district'),district);uiText($('street'),road);
     uiText($('heading'),direction(car?p.yaw:s.camera.yaw));
     const guide=$('guide'),route=s.route;
-    guide.classList.toggle('trip',!!ticket);
+    guide.classList.toggle('trip',!!ticket||!!rescue);
     guide.hidden=!route;$('distance').hidden=!route;
     if(route){
       const turn=route.turn;
@@ -243,7 +259,7 @@ function createDashboard(sim,atlas,options){
       const slowDown=onRoad&&(ticket||turn==='park')&&
         (turn==='finish'||turn==='park')&&p.speed>3&&route.distance<approachDistance(p,s.wet)+1;
       const crest=onRoad&&p.speed>crestSpeed(p,s.wet,.48);
-      const braking=corner||slowDown||crest;
+      const braking=corner||slowDown||crest||!!(rescue?.stopping&&!rescue.ready&&!rescue.transfer);
       guide.classList.toggle('braking',braking);
       const park=turn==='park';
       uiIcon(guide,turn==='finish'?r?'flag':'pin':park?'walk':turn);
@@ -260,11 +276,11 @@ function createDashboard(sim,atlas,options){
     }
     const ride=s.ride||sim.rideAvailable();
     const valve=sim.fixtures.valve(s.ped);
-    const ready=valve||ride||sim.closest();
+    const ready=rescue?.ready||valve||ride||sim.closest();
     $('feet').hidden=!ready;
     if(ready){
       uiText($('feet').querySelector('kbd'),pad?'Y':touch?'Tap':'F');
-      uiText($('feet').querySelector('span'),valve?'Shut off water':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
+      uiText($('feet').querySelector('span'),rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
         (ready.kind==='boat'?'Board ':'Enter ')+vesselName(ready));
     }
     hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7);

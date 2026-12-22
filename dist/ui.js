@@ -208,7 +208,7 @@ function start(){
     const p=sim.player(),name=s.ride?'Sundial Wheel':vesselName(p)|| (p.swim?'Swimming':'On foot');
     uiText($('where').querySelector('b'),s.race?.course.name||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
-    set('dispatchName',s.trip?'Current trip':'Bay Rides');
+    set('dispatchName',p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
     $('abandon').hidden=!s.race;
     $('practiceBtn').hidden=!!s.race||!!s.trip||!!s.heat||!s.vehicle||p.kind==='boat';
     $('slowBtn').hidden=!!s.race;
@@ -218,7 +218,7 @@ function start(){
       document.querySelector('nav [data-open='+page+']').disabled=!!s.practice||
         page==='garage'&&(!!s.trip||!!s.race||!!p.overturned||!!p.tumble||!garageModels.includes(p.kind));
     }
-    uiText($('respawn').querySelector('span'),s.race?'Last gate  (+3 s)':s.practice?'Retry stunt':s.trip?'Reset and end trip':'Reset position');
+    uiText($('respawn').querySelector('span'),s.race?'Last gate  (+3 s)':s.practice?'Retry stunt':s.trip||s.rescue?'Reset and end trip':'Reset position');
     $('respawn').disabled=!!s.race?.countdown;
   }
   function controls(type){
@@ -277,13 +277,13 @@ function start(){
   }
   function mapDetails(){
     const w=s.waypoint,r=s.race;
-    $('clearBtn').disabled=!w||!!r||!!s.trip;
+    $('clearBtn').disabled=!w||!!r||!!s.trip||!!s.rescue;
     $('mapHint').replaceChildren();
     if(w||r){
       const b=document.createElement('b');
       b.textContent=r?r.course.name:w.name;
       const route=s.route,walk=route?.walk;
-      const note=s.trip?'Bay Rides  /  Route locked':r?'Remaining  /  Route locked':
+      const note=s.rescue?'Coast Watch  /  Route locked':s.trip?'Bay Rides  /  Route locked':r?'Remaining  /  Route locked':
         w?.landGoal?'Go ashore and walk to your car':route?.turn==='park'?'Park here and walk':walk?'Walk the last '+distance(walk):'Follow the amber line';
       $('mapHint').append(b,distance(route?.meters||0)+'  ·  '+note);
     }else set('mapHint','Choose a place or tap a street. Drag to pan and scroll or pinch to zoom.');
@@ -296,7 +296,7 @@ function start(){
       uiText(parkedDistance,route?distance(route.meters):'—');
     }
     Array.from($('places').children).slice(1).forEach((el,i)=>{
-      const item=poi[i];el.disabled=!!r||!!s.trip;
+      const item=poi[i];el.disabled=!!r||!!s.trip||!!s.rescue;
       el.classList.toggle('selected',item.name===w?.name);
       const dest=sim.navigation.destination(item.x,item.z,item,sim.player());
       const info=sim.navigation.describe(sim.player(),dest);
@@ -308,12 +308,28 @@ function start(){
   $('clearBtn').onclick=()=>{sim.setWaypoint(null);atlas.refresh();mapDetails()};
 
   function showRides(){
-    const choices=sim.dispatch.offers(),r=s.trip,list=$('fares'),log=s.profile;
+    const boat=s.vehicle?.kind==='boat',job=boat?sim.rescue:sim.dispatch;
+    const choices=job.offers(),r=boat?s.rescue:s.trip,list=$('fares'),log=s.profile;
+    set('panelTitle',boat?'Coast Watch':'Bay Rides');set('cancelFare',boat?'End call':'End trip');
     const fareTotal=$('ridesTotal');
     uiText(fareTotal.querySelector('span'),log.fares+' completed '+(log.fares===1?'trip':'trips'));
     uiText(fareTotal.querySelector('b'),'$'+log.tips.toLocaleString('en-US'));
     list.replaceChildren();$('activeTrip').hidden=!r;
-    if(r){
+    if(boat){
+      uiText(fareTotal.querySelector('span'),log.rescues+' completed '+(log.rescues===1?'rescue':'rescues'));
+      uiText(fareTotal.querySelector('b'),'$'+log.rescuePay.toLocaleString('en-US'));
+      if(r){
+        set('ridesHint',r.rider+'  ·  '+r.caller.name+' to '+r.to.name);
+        set('ratingsTip','Follow the route. Come to a stop and use the enter button to help. This call pays $'+r.fare+
+          ', with up to $'+r.bonus+' extra for a smooth, quick rescue. Ending the call restores your previous route.');
+        return;
+      }
+      if(!choices.length){
+        set('ridesHint',s.heat?'Lose the patrol to take a call.':'Move to open water for another call.');
+        set('ratingsTip','');return;
+      }
+      set('ridesHint','Choose a call. Look for orange smoke and stop by the swimmer.');
+    }else if(r){
       set('ridesHint',r.rider+'  ·  '+r.from.name+' to '+r.to.name);
       set('ratingsTip','Stop inside the green ring and wait for the passenger. Finishing pays $'+r.fare+
         ', plus up to $'+r.bonus+' for a smooth ride. Ending early restores your previous route.');
@@ -325,27 +341,27 @@ function start(){
       set('ratingsTip','');return;
     }
     const pick=choices[0].from;
-    set('ridesHint','Pickup at '+pick.name+'  ·  '+distance(range2D(sim.player(),pick))+' away');
+    if(!boat)set('ridesHint','Pickup at '+pick.name+'  ·  '+distance(range2D(sim.player(),pick))+' away');
     for(let fare of choices){
       const btn=document.createElement('button'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
       const symbol=document.createElementNS(svg.namespaceURI,'use');symbol.setAttribute('href','#arrow');svg.append(symbol);
       const desc=document.createElement('span'),name=document.createElement('b'),details=document.createElement('small');
-      name.textContent=fare.to.name;
-      details.textContent=fare.rider+'  ·  '+distance(fare.length)+'  ·  '+Math.ceil(fare.targetTime)+' s';
+      name.textContent=boat?fare.caller.name:fare.to.name;
+      details.textContent=(boat?fare.to.name:fare.rider)+'  ·  '+distance(fare.length)+'  ·  '+Math.ceil(fare.targetTime)+' s';
       desc.append(name,details);
       const pay=document.createElement('strong');pay.textContent='$'+fare.fare;
       btn.append(desc,pay,svg);list.append(btn);
-      btn.onclick=()=>{if(sim.dispatch.accept(fare.to.id))show()};
+      btn.onclick=()=>{if(job.accept(fare.to.id))show()};
     }
-    set('ratingsTip','Choose a destination. Stop in the green ring to collect your rider. Smooth, timely trips earn tips. There is no time limit.');
+    set('ratingsTip',boat?'Stop at each marker and use the enter button. Bring the swimmer to the green buoys. The clock sets the bonus. You can finish at any time.':'Choose a destination. Stop in the green ring to collect your rider. Smooth, timely trips earn tips. There is no time limit.');
   }
-  $('cancelFare').onclick=()=>{show();sim.dispatch.cancel()};
+  $('cancelFare').onclick=()=>{show();if(s.rescue)sim.rescue.cancel();else sim.dispatch.cancel()};
   function showHistory(){
     const p=driver.profile,list=$('totals'),precise=m=>precisionDistance(m,options.metric);
     const format=m=>options.metric?(m/1000).toFixed(2)+' km':(m/1609.344).toFixed(2)+' mi';
     const values=[['Best chain',p.bestChain.toLocaleString('en-US')+' pts'],['Longest jump',precise(p.bestJump)],
       ['Longest drift',precise(p.bestDrift)],['Behind the wheel',format(p.drive)],['On foot and swimming',format(p.walk)],
-      ['At sea',format(p.sail)],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Trials completed',records.size+' / '+runCatalog.length]];
+      ['At sea',format(p.sail)],['Coast Watch',p.rescues+' saved  ·  $'+p.rescuePay],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Trials completed',records.size+' / '+runCatalog.length]];
     list.replaceChildren();
     for(const [title,value] of values){
       const row=document.createElement('div'),b=document.createElement('b');
@@ -435,6 +451,7 @@ function start(){
     if(k===1&&!d.fares)return 'Complete a trip';
     if(k===2&&!d.bestChain)return 'Bank a stunt';
     if(k===3&&!records.size)return 'Finish a trial';
+    if(k===4&&!d.rescues)return 'Complete a rescue';
     return '';
   }
   function choosePaint(index){
@@ -452,7 +469,7 @@ function start(){
   }
   paints.forEach((paint,j)=>{
     const button=document.createElement('button');button.setAttribute('aria-label',paintNames[j]);
-    const flip=[null,'#233cba','#fdd43c','#c32f8c'][paintFinish(paint)];
+    const flip=[null,'#233cba','#fdd43c','#c32f8c','#ffc545'][paintFinish(paint)];
     button.title=paintNames[j];
     button.style.setProperty('--paint',flip?'linear-gradient(115deg,'+paint+' 26%,'+flip+' 110%)':paint);
     button.onclick=()=>choosePaint(j);$('swatches').append(button);
@@ -566,6 +583,7 @@ function start(){
       if(hidden){$('gridLines').hidden=true;canvas.focus({preventScroll:true});notify('Tap the scene or press U to bring the tools back')}
       photoLabels();return;
     }
+    if(code==='KeyX'&&!layer&&s.vehicle?.kind==='boat'){show('rides');return}
     if(code==='KeyB'){muted();return}
     if((code==='KeyP'||code==='Escape')){layer?back():show('pause');return}
     const section=({KeyY:'rides',KeyI:'history',KeyM:'map',KeyO:'photo',KeyJ:'runs',KeyK:'garage',Slash:'controls'})[code];

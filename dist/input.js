@@ -6,12 +6,12 @@ const controlGuide={
     ['Dive and recover','Z'],['Slow motion','N'],['Stunt practice','U'],
     ['Turn signals',',  /  .'],['Hazard lights','X'],['Look behind','V'],['Look left or right','Q / E'],['Horn','H'],['Radio','R'],
     ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City map','M'],
-    ['Time trials','J'],['Bay Rides','Y'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
+    ['Time trials','J'],['Bay Rides','Y'],['Coast Watch at sea','X or Y'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
     ['Menu or resume','Esc / P'],['Controls','?']
   ],
   gamepad:[
     ['Steer or move','Left stick'],['Look around','Right stick'],['Accelerate','RT'],['Brake or reverse','LT'],
-    ['Handbrake or jump','A'],['Crouch or hazard lights','B'],['Cruise, sprint or swim fast','LB'],['Enter, exit or ride','Y'],['Horn','X'],
+    ['Handbrake or jump','A'],['Crouch, hazards or Coast Watch','B'],['Cruise, sprint or swim fast','LB'],['Enter, exit or ride','Y'],['Horn','X'],
     ['Change camera','RB'],['Look behind','Right stick click'],['Radio','D-pad left'],['Weather','D-pad right'],
     ['Time of day','D-pad up'],['Time trials','D-pad down'],['City map','View'],['Pause','Menu'],
     ['Bay Rides and garage','Menu'],['Navigate menus','D-pad'],['Select or back','A / B']
@@ -20,7 +20,7 @@ const controlGuide={
     ['Steer or move','Left thumb stick'],['Accelerate','Up pedal'],['Brake or reverse','Down pedal'],
     ['Look around','Drag the scene'],['Handbrake','Slide'],['Enter, exit or ride','Tap the prompt'],
     ['Cruise, sprint or swim fast','Cruise / Run / Fast'],['Change camera','Camera'],['Hazard lights','Hazards'],['Jump on foot','Jump'],['Dive on foot','Dive'],['Crouch or stand','Crouch / Stand'],
-    ['Route to a place','Map, then tap street'],['Clock and weather','Menu · Settings'],['Trials, rides and garage','Menu']
+    ['Route to a place','Map, then tap street'],['Clock and weather','Menu · Settings'],['Coast Watch at sea','Rescue'],['Trials, rides and garage','Menu']
   ]
 };
 const padKeys={0:'Space',1:'KeyX',2:'KeyH',3:'KeyF',4:'ShiftLeft',5:'KeyC',8:'KeyM',9:'Escape',

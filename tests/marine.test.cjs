@@ -101,3 +101,23 @@ test('Storm swell exceeds sheltered chop and impacts stay bounded at the shore a
     assert(rough.y> -1.72&&rough.y<1.8);
   }
 });
+
+test('Crewed boats finish a circuit, give way to a swimmer and resume',()=>{
+  const {localShipping,coastLoop}=load('localShipping,coastLoop'),list=city.boats.map(launchCraft);
+  let calls=0;
+  const fleet=localShipping(list,{hail:()=>calls++}),b=fleet.traffic[0],sim={rain:0,elapsed:0};
+  const swimmer={x:b.x,z:b.z+37,yaw:0,swim:true};
+  let least=1000;
+  for(let i=0;i<800;i++){
+    sim.elapsed+=dt;fleet.step(dt,sim,swimmer);
+    least=Math.min(least,Math.hypot(swimmer.x-b.x,swimmer.z-b.z));
+  }
+  assert(least>b.spec.length+2);assert(b.speed<.15);assert.equal(calls,1);
+  let distance=0;
+  for(let i=0;i<190*90;i++){
+    sim.elapsed+=dt;fleet.step(dt,sim,{x:0,z:0});
+    distance+=b.speed*dt;
+    if(i%16===0)for(const launch of fleet.traffic)assert(!hullContact(launch,list));
+  }
+  assert(distance>coastLoop);assert(b.speed>11);
+});
