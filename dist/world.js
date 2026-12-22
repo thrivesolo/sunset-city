@@ -30,10 +30,12 @@ const poi=[
 ];
 // Destinations on the visitor map can have their own walk-up entrances.
 const sights=poi.concat([
+ {x:gannet.door,z:gannet.z,name:gannet.title,symbol:'light',color:'#ffae71'},
  {x:100.58,z:-79.09,name:'Fishing rail',symbol:'fish',color:'#68e6d0'},
  {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'}
 ]);
 function zone(x,z){
+ if(headland(x,z))return gannet.title;
  if(!land(x,z))return x>-400?'Coral Sea':'Azure Bay';
  if(abs(x+48)<39&&abs(z-240)<39)return 'Drift Plaza';
  if(x<-541)return z>60?'Azure Airfield':'Port Azure';
@@ -48,6 +50,7 @@ function zone(x,z){
 }
 function street(x,z){
  if(abs(x+48)<39&&abs(z-240)<39)return 'South Palms';
+ if(headland(x,z))return 'Light Station';
  if(!land(x,z))return x>10?'East Coast':'Open Water';
  const i=roadsX.reduce((a,b)=>abs(b-x)<abs(a-x)?b:a);
  if(pierDeck(x,z))return 'Sundial Pier';
@@ -243,6 +246,7 @@ function worldData(){
  },wheel.a,5.88,1.51));
  const {furniture,guests}=dressCity(objects,place,geo,bounds);
  oceanDrive(objects,place,geo,furniture,guests);
+ lightStation(objects,place,geo,furniture,guests);
  return {objects,bounds,ramps,mapFootprints,boats,furniture,guests}
 }
 function pierDeck(x,z,r=0){
@@ -253,10 +257,11 @@ function land(x,z,r=0){
  if(x>=-407+r&&x<=49-r&&abs(z)<419-r)return true;
  if(x>=-801+r&&x<=-543-r&&abs(z)<321-r)return true;
  if(x>=-546&&x<=-403&&bridges.some(k=>abs(z-k)<=9.1-r))return true;
- return pierDeck(x,z,r)
+ return pierDeck(x,z,r)||headland(x,z,r)
 }
 function ground(x,z){
  if(onSpan(x,z))return deckLift(x+480)-.031;
+ if(headland(x,z))return gannetHeight(x);
  if(pierDeck(x,z))return abs(z+76)<7.5?.14:.116;
  if(x>23.5)return -.06;if(x>9)return .08;
  let onRoad=roadsX.some(X=>abs(X-x)<=9)||abs(z-round(z/96)*96)<=9||x<-398&&x>-550;

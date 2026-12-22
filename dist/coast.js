@@ -122,13 +122,14 @@ function coastalVisitors(p,time,guests,boats,human,rain){
       if(abs(z-p.z)>76)continue;
       const x=46.65+(up?-.582:.582),at={x,z};
       if(range2D(p,at)>76)continue;
-      human(at,5+i%4,up?0:PI,t*2.94%TAU,2,-.06);
+      human(at,5+i%4,up?0:PI,t*2.94%TAU,2,ground(x,z));
     }
   }
   for(let i=-6;i<=6;i++){
     const t=time*.056+i*2.39;
     const z=i*63+16+sin(t)*21.4;
     if(abs(z-p.z)>69||abs(z+76)<24||abs(z-58)<6)continue;
+    if(abs(z-gannet.z)<6)continue;
     const at={x:54.44+cos(t)*1.25,z};
     if(boats.some(b=>range2D(at,b)<6.8)||range2D(at,p)>69)continue;
     human(at,6+abs(i)%3,atan2(-1.25*sin(t),-21.4*cos(t)),(time*4.61+abs(i))%TAU,1,

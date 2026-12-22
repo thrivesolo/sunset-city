@@ -309,6 +309,7 @@ function fairway(path,p,boats,clear){
 // Only the central fairway clears a Marlin. The two lower bridges still
 // divide the outer basins. Keep the fender piles out of the GPS corridor.
 const waterBarriers=[
+  ...gannetQuay,[bell.x-1.143,bell.x+1.143,bell.z-1.143,bell.z+1.143],
   [-407,49,-419,419],[-801,-543,-321,321],[22,103,-84,-68],[61,99,-96,-56],
   ...bridges.filter(Boolean).map(z=>[-546,-403,z-10,z+10]),
   [-546,-496,-12,12],[-464,-403,-12,12],[-501,-496,-21,21],[-464,-459,-21,21]

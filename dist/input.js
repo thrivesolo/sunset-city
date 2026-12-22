@@ -2,7 +2,7 @@
 const controlGuide={
   keys:[
     ['Drive or move','W A S D'],['Move or steer','Arrow keys'],['Brake, then reverse','S'],['Handbrake or jump','Space'],
-    ['Hold to cruise in traffic','Shift'],['Crouch or stand','X'],['Sprint or swim fast','Shift'],['Dive beneath water, release to surface','Hold Space'],['Collect sun disc','F'],['Fish at Sundial Pier','F'],['Hold to cast or reel','Space'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
+    ['Hold to cruise in traffic','Shift'],['Crouch or stand','X'],['Sprint or swim fast','Shift'],['Dive beneath water, release to surface','Hold Space'],['Collect sun disc','F'],['Fish at Sundial Pier','F'],['Climb lighthouse','F then W'],['Skip to gallery','Space'],['Binoculars, aim','C, WASD'],['Hold to cast or reel','Space'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
     ['Dive and recover','Z'],['Seaplane climb or descend','W / S'],['Bank left or right','A / D'],['Hold to land on water','Space'],['Seaplane boost','Shift'],['Sky Trail in a seaplane','X or Y'],['Slow motion','N'],['Stunt practice','U'],
     ['Turn signals',',  /  .'],['Hazard lights','X'],['Look behind','V'],['Look left or right','Q / E'],['Horn','H'],['Radio','R'],
     ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City map','M'],
@@ -124,7 +124,9 @@ function bindInput(canvas,sim,handlers){
       a.yaw-=dx;a.tilt=clamp(a.tilt+dy,-1.206,.348);handlers.changed();return;
     }
     if(panel())return;
-    s.offset-=dx;s.tilt=clamp(s.tilt+dy,-.666,.282);s.looking=1.19;
+    const tower=s.visit?.kind==='light',factor=tower&&s.visit.scope?.272:1;
+    s.offset-=dx*factor;
+    s.tilt=clamp(s.tilt+dy*factor,tower?-.811:-.666,tower?.961:.282);s.looking=1.19;
   }
   canvas.onpointerdown=e=>{
     if(drag||e.button!==0)return;

@@ -85,6 +85,7 @@ vec3 cloudLayer(vec3 sky,vec3 d){
   sky=mix(sky,mix(vec3(.102,.13,.203),silver,day),.171*smoothstep(.56,.83,wisps)*smoothstep(.11,.41,h));
   return mix(sky,rgb,density*smoothstep(.018,.129,h)*.93);
 }
+ ${gannetGL}
 vec3 aerial(vec3 rgb,vec3 dir,float dist){
   float mist=1.-exp(-dist*mix(.00307,.00204,day)*(1.+rain*1.44));
   vec3 haze=horizon(dir);
@@ -92,7 +93,7 @@ vec3 aerial(vec3 rgb,vec3 dir,float dist){
   haze+=l*vec3(.195,.086,.016);
   vec3 c=mix(rgb,haze,mist)+vec3(.112,.046,.009)*l*smoothstep(4.,79.,dist);
   if(dist>363.)c=mix(c,skyTint(dir),smoothstep(363.,511.,dist)*.93);
-  return c;
+  return c+beacon(dir,dist);
 }
 `;
 
@@ -117,7 +118,7 @@ void main(){
   vec3 moon=vec3(.9,.963,1.071)*(.839+.28*crater);
   rgb=mix(rgb,mix(moon,vec3(1.65,1.52,1.18),day),disc*smoothstep(0.,.024,sun.y));
   rgb+=(hash(gl_FragCoord.xy)-.5)*.006;
-  frag=vec4(rgb*.69,disc);
+  frag=vec4((rgb+beacon(d,820.))*.69,disc);
 }`;
 
 const meshVertex=`#version 300 es
@@ -314,6 +315,12 @@ void main(){
       normalHint=vec3(waves.x,1.,waves.z);
       wear=vec4(waves,seaDistance(world.xz));
     }
+  }
+  if(color.a==-32.){
+    float cloth=clamp((pos.x-.046)/2.718,0.,1.);
+    float fold=sin(time*(3.68+rain*2.046)-pos.x*4.965+pos.y*.467);
+    world.z+=cloth*(.41*fold+.259*sin(time*2.491+pose.y-pos.x*2.757));
+    world.y-=cloth*(.21+.13*fold+.051*sin(time*4.861+pos.x*8.68));
   }
   if(color.a==-28.){
     world.x+=max(0.,pos.y)*.183*sin(1.823*time+1.379*world.z+.532*world.x);
@@ -637,6 +644,14 @@ vec3 sea(vec3 dir,float dist,float shade){
     foam*=1.-smoothstep(411.,419.,abs(q.y));
     col+=beach*vec3(.006,.151,.113)*day*sat(lip);
   }
+  vec2 shoreDelta=max(abs(q-vec2(75.75,-320.5))-vec2(15.75,13.84),vec2(0.));
+  if(dot(shoreDelta,shoreDelta)<39.){
+    float bank=length(shoreDelta);
+    float edge=bank-.513*lip-.441*salt;
+    float roll=.7+.3*sin(time*1.79+q.x*.51+q.y*.7);
+    foam+=(1.-smoothstep(.6,3.91,edge))*smoothstep(.21,.67,t.g*roll+.37*b.g)*1.216;
+    col*=.74+.26*smoothstep(.62,4.,bank);
+  }
   vec3 spray=vec3(.84,.955,.966)*(.25+day*.78)*(.75+.25*shade)*(1.-rain*.21);
   return mix(col,spray,sat(foam*.95+wake));
 }
@@ -800,7 +815,7 @@ vec3 localLighting(vec3 n,vec3 dir,float dist,vec3 baseColor,float mode,vec4 lig
   diffuse+=vec3(.065,.083,.118)*pool*cutoff*smoothstep(.4,2.7,range)*(1.-smoothstep(4.,16.,range));
   diffuse+=lightMap.rgb*(1.-smoothstep(4.,10.,world.y))*(.58+.55*max(n.y,0.));
   vec3 moving=vec3(0.);
-  if(dist<82.&&world.y<5.)for(int i=0;i<6;i++){
+  if(dist<82.&&(world.y<5.||distance(world.xz,lensOrigin.xz)<7.5))for(int i=0;i<6;i++){
     vec3 delta=pointLight[i].xyz-world;
     float d2=dot(delta,delta);
     float f=sat(1.-d2*pointLight[i].w);
@@ -1025,7 +1040,7 @@ void main(){
     // grazing angles. Keep the darker tint on the lower body panels.
     if(enamel&&trim.x>.5){
       float u=smoothstep(.07,.873,1.-sat(-dot(n,dir))+.124*dot(n,light));
-      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):trim.x<4.5?vec3(1.,.786,.189):trim.x<5.5?vec3(.078,.872,.693):trim.x<6.5?vec3(1.,.201,.097):vec3(.169,.89,.896);
+      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):trim.x<4.5?vec3(1.,.786,.189):trim.x<5.5?vec3(.078,.872,.693):trim.x<6.5?vec3(1.,.201,.097):trim.x<7.5?vec3(.169,.89,.896):vec3(1.,.934,.413);
       float v=clamp(max(albedo.r,max(albedo.g,albedo.b))*1.628,.13,1.);
       albedo=mix(albedo*1.13,side*v,u);
       float flake=texture(surface,world.xz*1.82+world.y*vec2(.97,1.17)).b;
@@ -1105,6 +1120,21 @@ void main(){
       vec3 transmittance=vec3(.28,.242,.039)*edge*shadow*day;
       rgb=albedo*(ambient+.63*sunlight*edge*shadow)+transmittance*(.38+.35*fresnel);
       if(mode==-6.)rgb*=.78+texture(surface,world.xz*.58).g*.42;
+    }else if(mode==-31.){
+      vec2 local=world.xz-lensOrigin.xz;
+      float r=length(local);
+      float around=atan(local.y,local.x)*10.822;
+      vec2 p=r<4.89?vec2(around,world.y*5.883):vec2((world.x+world.z)*2.647,world.y*5.883);
+      p.x+=mod(floor(p.y),2.)*.5;
+      vec2 edge=abs(fract(p)-.5);
+      vec2 dust=texture(surface,vec2(world.x+world.z,world.y)*vec2(.259,.191)).rg;
+      float grain=texture(surface,p*.271).b;
+      float weather=texture(surface,p*vec2(.071,.013)).g;
+      float joint=max(smoothstep(.46,.498,edge.x),smoothstep(.421,.496,edge.y));
+      float grout=joint*(1.-smoothstep(8.,37.,dist));
+      rgb*=.94+.189*(dust.r-.5)+.157*weather+.181*(grain-.5)+.193*(hash(floor(p))-.5);
+      rgb=mix(rgb,vec3(.649,.544,.447),.412*grout);
+      rgb*=lit*(.871+.129*smoothstep(.11,2.441,world.y));
     }else if(mode==-18.){
       vec2 d=world.xz-pose.xy;
       vec2 uv=vec2(dot(d,pose.wz),dot(d,vec2(pose.z,-pose.w)));

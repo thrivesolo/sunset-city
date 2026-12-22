@@ -205,7 +205,7 @@ function start(){
     show();
   }
   function pauseDetails(){
-    const p=sim.player(),name=s.fishing?'Pier fishing':s.ride?'Sundial Wheel':vesselName(p)|| (p.swim?'Swimming':'On foot');
+    const p=sim.player(),name=s.visit?.name|| (s.fishing?'Pier fishing':s.ride?'Sundial Wheel':vesselName(p)|| (p.swim?'Swimming':'On foot'));
     uiText($('where').querySelector('b'),s.race?.course.name||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
     set('dispatchName',p.flight?'Sky Trail':p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
@@ -385,6 +385,7 @@ function start(){
       ['Longest drift',precise(p.bestDrift)],['Behind the wheel',format(p.drive)],['On foot and swimming',format(p.walk)],
       ['At sea',format(p.sail)],['Airborne',format(p.flight)+'  ·  '+precise(p.peakHeight)+' high'],
       ['Smooth landings',p.softLandings+' / '+p.landings],['Sky Trail',p.flyby?elapsedText(p.flyby):'—'],
+      ['Keeper’s log',lookoutCount(p)+' / 3 sightings'],['Gallery visits',p.visits],
       ['Pier fishing',fishCount(p)+' / '+pierFish.length+' species  ·  '+p.catches+' released'],['Longest fish',fishLength(p.bestFish,options.metric)],
       ['Diving',discCount(p)+' / '+sunDiscs.length+' discs  ·  '+precise(p.deepest)],['Coast Watch',p.rescues+' saved  ·  $'+p.rescuePay],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Trials completed',records.size+' / '+runCatalog.length]];
     list.replaceChildren();
@@ -480,6 +481,7 @@ function start(){
     if(k===5&&discCount(d)<3)return 'Collect three sun discs';
     if(k===6&&!d.flyby)return 'Finish Sky Trail';
     if(k===7&&fishCount(d)<2)return 'Catch two species at Sundial Pier';
+    if(k===8&&lookoutCount(d)<3)return 'Finish the keeper’s log at Gannet Point';
     return '';
   }
   function choosePaint(index){
@@ -497,7 +499,7 @@ function start(){
   }
   paints.forEach((paint,j)=>{
     const button=document.createElement('button');button.setAttribute('aria-label',paintNames[j]);
-    const flip=[null,'#233cba','#fdd43c','#c32f8c','#ffc545','#44e9c4','#ff501c','#4de4ea'][paintFinish(paint)];
+    const flip=[null,'#233cba','#fdd43c','#c32f8c','#ffc545','#44e9c4','#ff501c','#4de4ea','#fff36b'][paintFinish(paint)];
     button.title=paintNames[j];
     button.style.setProperty('--paint',flip?'linear-gradient(115deg,'+paint+' 26%,'+flip+' 110%)':paint);
     button.onclick=()=>choosePaint(j);$('swatches').append(button);

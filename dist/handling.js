@@ -45,6 +45,7 @@ function drivetrain(c,dt){
 }
 function roadSurface(x,z){
   if(onSpan(x,z))return 'asphalt';
+  if(headland(x,z))return 'paving';
   if(x>23.6)return pierDeck(x,z)?'timber':'sand';
   if(x>9)return 'paving';
   if(abs(x+48)<36.5&&abs(z-240)<36.5||x< -588&&x> -758&&z>107&&z<277)return 'asphalt';

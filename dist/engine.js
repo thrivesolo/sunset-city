@@ -29,6 +29,8 @@ const materialCodes=Object.freeze({
   'f':-19,'g':-20,'y':-21, // foliage, red and yellow blossom
   'j':-22, // fountain jets
   'h':-23, // transparent safety glass
+  'm':-31, // painted masonry
+  'v':-32, // signal cloth
   'l':-27, // sea floor
   'a':-28, // eelgrass
   'c':-29, // live coral

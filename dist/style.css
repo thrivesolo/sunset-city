@@ -550,3 +550,39 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
 @media(max-height:460px) and (min-width:510px){
   #hud.touch.fishing #feet {bottom:var(--bottom)}
 }
+
+#hud.visiting :is(#location,#hints,#dive,#quick [data-action="KeyC"]) {display:none}
+#hud.visiting #feet {bottom:var(--bottom)}
+#hud.visiting #top {z-index:2}
+#station {
+  position:absolute;left:var(--left);bottom:var(--bottom);padding:12px 14px;width:244px;
+  background:#0d1c29e6;border-left:3px solid var(--hot);border-radius:5px;font-size:13px;
+  color:white;pointer-events:none;z-index:3
+}
+#station div {display:flex;justify-content:space-between;font-size:12px;letter-spacing:.012em}
+#station div span {color:#ffd78f;font-variant-numeric:tabular-nums}
+#station i {display:block;background:#ffffff2a;height:3px;margin:8px 0 9px}
+#station em {display:block;background:var(--hot);height:100%;transform-origin:left}
+#station strong {font-size:14px}
+#station small {display:block;margin-top:4px;color:#c8ebee;font-size:12px}
+#scope {position:absolute;inset:0;pointer-events:none;color:#fff;--focus:#ffe7a6;
+ background:radial-gradient(circle at center,transparent 0 38vmin,#06101bbd 49vmin,#09121bf7 64vmin)}
+#scope i,#scope b,#scope span {position:absolute;inset:0;margin:auto;width:50px;height:50px}
+#scope i {border:1px solid #ffffffb0;border-radius:50%;box-shadow:0 0 0 1px #0003,inset 0 0 0 1px #0003}
+#scope i:before,#scope i:after {content:"";position:absolute;inset:0;margin:auto;background:#ffffffa3;box-shadow:0 1px 2px #0004}
+#scope i:before {width:82px;height:1px}
+#scope i:after {height:82px;width:1px}
+#scope.onMark i {border-color:#78ffde;box-shadow:0 0 1px 2px #55e6c5aa}
+#scope b:after {content:"";position:absolute;top:17px;left:77px;border:8px solid transparent;border-left:12px solid var(--focus);filter:drop-shadow(0 1px 2px #082833)}
+#scope span {transform:translateY(74px);font-weight:700;font-size:11px;text-align:center;text-shadow:0 1px 3px #000}
+#hud.touch.visiting #station {top:calc(var(--top) + 57px);bottom:auto}
+@media(max-width:730px),(max-height:430px){
+  #hud.visiting #station,#hud.touch.visiting #station {top:calc(var(--top) + 42px);bottom:auto;padding:7px 10px;width:195px}
+  #station div,#station small {font-size:10px}
+  #station strong {font-size:12px}
+  #station i {margin:6px 0}
+}
+@media(max-width:509px){
+  #hud.touch.visiting #feet {bottom:calc(var(--bottom) + 108px);padding:7px 11px}
+  #hud.touch.visiting #quick {max-width:136px}
+}

@@ -331,8 +331,16 @@ function renderer(canvas){
      const brightness=night*frontLevel;
      if(brightness>.01&&car.route)sources.push([o.x-sn*6.,o.y+.96,o.z-cs*6.,7.7,.61*brightness,.68*brightness,.783*brightness]);
    }
+   if((eye[0]-gannet.x)**2+(eye[2]-gannet.z)**2<55**2){
+     sources.push([gannet.x,gannet.y+gannet.lamp,gannet.z,8.114,.771,.492,.215]);
+     for(let j=0;j<4;j++){
+       const y=gannet.y+2.81+6.84*j,z=3.439-.314*j;
+       if(abs(eye[1]-y)<8)for(const s of [-1,1])sources.push([gannet.x,y,gannet.z+s*(z-.196),5.961,.913,.562,.238]);
+     }
+     sources.push([gannet.x-5.241,gannet.y+2.17,gannet.z,4.367,.391,.249,.106]);
+   }
    for(const s of cam.sparks||[])dot(...s);
-   const distance=p=>(p[0]-eye[0])**2+(p[2]-eye[2])**2;
+   const distance=p=>(p[0]-eye[0])**2+(p[1]-eye[1])**2+(p[2]-eye[2])**2;
    sources.sort((a,b)=>distance(a)-distance(b));
    lampColor.fill(0);lampPos.fill(0);
    for(let i=0;i<min(6,sources.length);i++){

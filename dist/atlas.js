@@ -17,6 +17,10 @@ function cityChart(city,network){
   rect(18,-419,3,838,'#ba9472');
   rect(22,-83,80,14,'#b5997c');
   rect(61,-96,39,39,'#95795c');
+  const q=gannet;
+  rect(q.start,q.z-q.path,q.west-q.start,2*q.path,'#a78c74');
+  rect(q.west,q.z-q.half,q.east-q.west,2*q.half,'#c2a587');
+  c.beginPath();c.arc(q.x,q.z,5,0,TAU);c.fillStyle='#634c40';c.fill();
   for(let [x,z] of [[-144,144],[-240,-48],[-720,-48]]){
     rect(x-34,z-34,68,68,'#2d6553');rect(x-2,z-34,4,68,'#739384');rect(x-34,z-2,68,4,'#739384');
     c.beginPath();c.arc(x,z,11,0,TAU);c.fillStyle='#438d99';c.fill();
@@ -49,6 +53,7 @@ function cityChart(city,network){
 function createAtlas(city,sim,onPin){
   const s=sim.state,bg=cityChart(city,sim.network);
  const iconPaths={
+  light:'M-5 9L-3 -4H3L5 9ZM-6 9H6M-5 -4H5M-3 -4V-9L0 -11L3 -9V-4M-10 -8L-6 -7M10 -8L6 -7M-4 3L3 -1',
   fish:'M-10 -5L-10 5L-5 2Q3 9 10 0Q3 -9 -5 -2ZM-5 -2L-5 2M5 0L5.2 0',
   wheel:'M0 -10A9 9 0 1 1 -.01 -10 M0 -9V7 M-9 0H9 M-6 -7L6 6 M-6 6L6 -7 M-6 10L0 -1L6 10',
   palm:'M-4 10Q2 4 0 -4 Q-7 -1 -9 4Q-11 -4 0 -4 Q-6 -9 -11 -6Q-5 -12 0 -4 Q2 -12 9 -9Q4 -8 0 -4 Q10 -6 10 2Q6 -3 0 -4 Q6 -1 4 5Q3 1 0 -4',

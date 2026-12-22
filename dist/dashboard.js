@@ -111,12 +111,13 @@ function createDashboard(sim,atlas,options){
   const distance=m=>distanceLabel(m,options.metric);
   function instrument(now,device){
     const p=sim.player(),car=s.vehicle,boat=car?.kind==='boat',r=s.race;
-    const mode=s.fishing?'fishing':s.ride?'ride':p.flight?'plane':boat?'boat':car?'car':p.swim?'swim':'walk',pad=device==='gamepad';
+    const mode=s.visit?.kind||(s.fishing?'fishing':s.ride?'ride':p.flight?'plane':boat?'boat':car?'car':p.swim?'swim':'walk'),pad=device==='gamepad';
     const touch=options.touch===1||options.touch===0&&device==='touch';
     const reduced=options.lite;
     const intro=hintTime===Infinity;
     if(prevVehicle!==car||mode!==priorMode||device!==previousDevice){
       root.classList.toggle('walk',!car);root.classList.toggle('riding',!!s.ride);root.classList.toggle('fishing',!!s.fishing);
+      root.classList.toggle('visiting',!!s.visit);
       const noun=p.flight?'Fly':boat?'Sail':car?'Drive':p.swim?'Swim':'Walk';
       uiText($('move'),noun);uiText($('moveKey'),pad?(car?'RT':'L'):'WASD');
       uiText($('brakeKey'),pad?(p.swim?'LB':'A'):p.swim?'Shift':'Space');
@@ -297,7 +298,12 @@ function createDashboard(sim,atlas,options){
       uiText($('warning'),s.pinned>.4?'Move to evade  ·  '+Math.ceil(4.5-s.pinned):s.seen?'Police pursuit':'Searching  ·  '+Math.ceil(s.heatTime/1.55)+' s');
       bars.style.transform='scaleX('+clamp(s.pinned>.4?s.pinned/4.5:s.heatTime/(16+3*s.heat))+')';
     }
-    const ride=s.ride||sim.rideAvailable();
+    const ride=s.ride||sim.rideAvailable(),destination=sim.visits.near();
+    $('station').hidden=mode!=='light';$('scope').hidden=!s.visit?.scope;
+    if(mode==='light'){
+      exit.hidden=true;
+      watchDisplay(s.visit,options.metric,touch,pad,slide,crouch,sprint);
+    }
     const fishing=s.fishing||sim.fishing.available(s.ped);
     const angling=$('fishing');angling.hidden=!s.fishing;
     if(s.fishing){
@@ -322,14 +328,14 @@ function createDashboard(sim,atlas,options){
     if(p.swim)uiText(exit,disc?.ready?'Take':'Board');
     if(p.swim)exit.hidden=!disc?.ready&&!sim.closest();
     if(mode==='walk'||mode==='fishing'){
-      uiText(exit,s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
+      uiText(exit,destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
       exit.hidden=!!s.fishing;
     }
-    const ready=disc?.ready||rescue?.ready||valve||fishing||ride||sim.closest();
+    const ready=s.visit||destination||disc?.ready||rescue?.ready||valve||fishing||ride||sim.closest();
     $('feet').hidden=!ready;
     if(ready){
       uiText($('feet').querySelector('kbd'),pad?'Y':touch?'Tap':'F');
-      uiText($('feet').querySelector('span'),disc?.ready?'Collect sun disc':rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':fishing?s.fishing?'Leave rail':'Fish from pier':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
+      uiText($('feet').querySelector('span'),s.visit?s.visit.leaveLabel||'Leave tower':destination?destination.label:disc?.ready?'Collect sun disc':rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':fishing?s.fishing?'Leave rail':'Fish from pier':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
         (ready.kind==='boat'?'Board ':'Enter ')+vesselName(ready));
     }
     hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7&&!p.flight);
@@ -380,4 +386,56 @@ function fishingDisplay(f,box,metric,touch,pad,button){
   box.classList.toggle('playing',fighting);
   box.querySelector('em').style.transform='scaleX('+fill+')';
   box.querySelector('u').style.left=(fill*100)+'%';
+}
+
+function watchDisplay(v,metric,touch,pad,slide,crouch,sprint){
+  const gallery=v.phase==='gallery',zoom=v.scope;
+  const skip=touch?'Top':pad?'A':'Space',focus=touch?'View':pad?'A':'C';
+  const move=touch?'Stick':pad?'Left stick':'W / S',around=touch||pad?move:'A / D';
+  let name='Gannet Point',count='',cue='',help='',ratio=0;
+  if(!gallery){
+    count=v.step+' / '+gannet.steps;
+    cue=v.returning?'Returning to the entrance':v.phase==='entry'?'Entering the light station':move+' to climb or descend';
+    const height=metric?round(v.height)+' m':round(v.height*3.28084)+' ft';
+    help=height+' up  ·  '+skip+' to skip the climb';
+    ratio=v.step/gannet.steps;
+  }else{
+    name='Keeper’s log';count=v.scanned+' / '+lookouts.length;
+    const target=v.target;
+    if(v.returning){cue='Walking to the stairs';help='Leave to return at once'}
+    else if(target){
+      const horizontal=abs(v.delta)>.061,vertical=abs(v.pitchDelta)>.047;
+      const x=v.delta<0?'left':'right',y=v.pitchDelta>0?'up':'down';
+      const aim=(horizontal?x:'')+(horizontal&&vertical?' and ':'')+(vertical?y:'');
+      const travel=v.turn<0?'left':'right';
+      cue=target.name;
+      if(zoom){
+        if(abs(v.turn)>1.346)help=focus+' to close  ·  Walk '+travel;
+        else if(v.aim<.066)help='Hold steady to log';
+        else help=(touch?'Drag':pad?'Stick':'WASD')+' to aim '+(aim||'at the mark');
+        ratio=clamp(v.focus);
+      }else{
+        help=abs(v.turn)>.239?around+'  ·  Walk '+travel+' around the rail':focus+' for binoculars';
+        ratio=v.scanned/lookouts.length;
+      }
+    }else{
+      cue='All sightings logged';
+      help=zoom?focus+' to close binoculars':around+' to walk around the gallery';ratio=1;
+    }
+  }
+  uiText($('watchName'),name);uiText($('watchCount'),count);
+  uiText($('watchCue'),cue);uiText($('watchHelp'),help);
+  $('station').querySelector('em').style.transform='scaleX('+ratio+')';
+  const scope=$('scope');
+  if(zoom){
+    scope.classList.toggle('onMark',!!v.target&&v.aim<.066);
+    const angle=atan2(-v.pitchDelta,v.delta);
+    const pointer=scope.querySelector('b');
+    pointer.hidden=!v.target||v.aim<.066;
+    pointer.style.transform='rotate('+angle+'rad)';
+    uiText(scope.querySelector('span'),v.target?round(hypot(v.delta,v.pitchDelta)*180/PI)+'°':'5×');
+  }
+  slide.hidden=false;uiText(slide,gallery?zoom?'Close':'View':'Top');
+  crouch.hidden=!gallery&&!v.returning;uiText(crouch,v.returning?'Stop':'Stairs');
+  sprint.hidden=gallery;uiText(sprint,'Fast');
 }
