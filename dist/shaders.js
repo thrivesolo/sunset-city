@@ -235,6 +235,33 @@ void main(){
         curved=true;
       }
     }
+    if(extra.w>=40.&&extra.w<=46.){
+      if(extra.w<=42.){
+        if(extra.w<42.){
+          int wheel=extra.w==40.?0:2;
+          v.yz=rotate(wheelAngles[wheel])*(v.yz-extra.yz)+extra.yz;
+          v.y+=travel[wheel];
+        }
+        if(extra.w!=41.){
+          // Steer about the raked head, shared by front tyre and fork.
+          float hinge=-.509+.422*(v.y-.864);
+          v.xz=rotate(motion.y)*(v.xz-vec2(0.,hinge))+vec2(0.,hinge);
+        }
+      }else if(extra.w==45.){
+        v+=extra.xyz*vehicle.w;
+      }else{
+        float hand=extra.w==44.?smoothstep(.10,.348,-v.z):0.;
+        if(extra.w==46.){
+          v.yz=rotate(-clamp(motion.z,-.31,.84)*.756)*(v.yz-extra.yz)+extra.yz;
+          v.xy=rotate(-motion.w*.43)*(v.xy-extra.xy)+extra.xy;
+        }
+        float reach=smoothstep(.94,1.5,v.y)*(1.-hand);
+        v.z-=vehicle.z*reach*.126;
+        v.y-=vehicle.z*reach*.088;
+        float hinge=-.509+.422*(v.y-.864);
+        v.xz=rotate(motion.y*hand)*(v.xz-vec2(0.,hinge))+vec2(0.,hinge);
+      }
+    }
     if(extra.w==24.){
       if(vehicle.w>.5)v=extra.xyz;
       else v.xy=rotate(motion.x)*(v.xy-extra.xy)+extra.xy;
@@ -296,6 +323,12 @@ void main(){
   if(uv.x>8.&&uv.x<=11.01&&abs(uv.y)>=1.99&&color.a<10.){
     vec2 n=vec2(uv.x-10.,uv.y-3.*sign(uv.y));
     vec3 h=vec3(n,sqrt(max(0.,1.-dot(n,n)))*sign(uv.y));
+    if(extra.w==40.||extra.w==41.)h.yz=rotate(extra.w==40.?wheelAngles.x:wheelAngles.z)*h.yz;
+    if(extra.w==40.||extra.w==42.)h.xz=rotate(motion.y)*h.xz;
+    if(extra.w==46.){
+      h.yz=rotate(-clamp(motion.z,-.31,.84)*.756)*h.yz;
+      h.xy=rotate(-motion.w*.43)*h.xy;
+    }
     if(extra.w==24.)h.xy=rotate(motion.x)*h.xy;
     if(extra.w==25.||extra.w==26.||extra.w==28.)h.yz=rotate(extra.w==25.?sign(pos.x)*vehicle.z:extra.w==26.?-vehicle.x:vehicle.y)*h.yz;
     if(extra.w==27.)h.xz=rotate(motion.y*.389)*h.xz;

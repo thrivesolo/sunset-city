@@ -18,8 +18,14 @@ const chassis={
   police:{top:53,thrust:10.18,braking:13.7,grip:1.03,mass:1.69,width:.957,axle:2.82,tyre:.337,response:11.2,spring:16,lean:.97,
     front:.532,driven:.39,cg:.517,lock:.625,inertia:2.04,corner:10.8,gears:[0,14.1,21.6,30.7,39.2,48,57.7]}
 };
+// Road users share collisions and engine gearing. Keep the four-wheel
+// suspension specifications separate from the single-track controller.
+const bikeSpec={top:53,thrust:13.56,braking:11.35,grip:.936,mass:.279,width:.393,
+  half:1.074,axle:1.484,tyre:.326,front:.498,driven:0,cg:.643,lock:.564,
+  response:13.2,spring:21,lean:1,gears:[0,15.8,23.9,31.9,40.1,48.8,57]};
+const roadVehicles={...chassis,bike:bikeSpec};
 function drivetrain(c,dt){
-  const v=abs(c.speed),{tyre,gears}=chassis[c.kind];
+  const v=abs(c.speed),{tyre,gears}=roadVehicles[c.kind];
   c.spin=((c.spin||0)-dt*c.speed/tyre)%TAU;
   if(c.wheelPhase&&(c.airborne||c.overturned)){
     const free=c.freeRoll??=new Float32Array(4).fill(c.speed);
@@ -72,7 +78,7 @@ function roadGrip(cfg,surface,wet){
   return 12.87*cfg.grip*mix(k.dry,k.rain,wet);
 }
 function approachDistance(c,wet,target=0){
-  const cfg=chassis[c.kind];
+  const cfg=roadVehicles[c.kind];
   if(!cfg)return 0;
   const decel=min(cfg.braking,roadGrip(cfg,c.surface||'asphalt',wet))*.91;
   return max(0,c.speed*c.speed-target*target)/(2*decel)+abs(c.speed)*.39;
@@ -82,7 +88,7 @@ function approachDistance(c,wet,target=0){
 function crestSpeed(c,wet,reaction=0){
   const local=c.x+480,heading=sin(c.yaw);
   if(abs(c.z)>9.08||abs(heading)<.94||abs(local)>225||local*heading>25)return Infinity;
-  const cfg=chassis[c.kind],distance=max(0,-local*heading-spanCrown-abs(c.speed)*reaction);
+  const cfg=roadVehicles[c.kind],distance=max(0,-local*heading-spanCrown-abs(c.speed)*reaction);
   const crest=42.4-4.36*wet;
   return sqrt(crest*crest+2*distance*min(roadGrip(cfg,'asphalt',wet),cfg.braking)*.808);
 }
@@ -133,15 +139,15 @@ function createCollisionWorld(city){
     }
     return true;
   }
-  function footprints(x,z,yaw,r,y){
-    const u=sin(yaw)*1.294,v=cos(yaw)*1.294;
+  function footprints(x,z,yaw,r,y,axle=1.294){
+    const u=sin(yaw)*axle,v=cos(yaw)*axle;
     return clear(x,z,r,y)&&clear(x+u,z-v,r,y)&&clear(x-u,z+v,r,y);
   }
   function translate(p,dx,dz,r,yaw=p.yaw,vehicle=false,contact=null){
-    const axle=vehicle?1.294:0;
+    const axle=vehicle?(p.kind==='bike'?.707:1.294):0;
     const rx=r+axle*abs(sin(yaw)),rz=r+axle*abs(cos(yaw));
     const test=(x,z)=>{
-      if(vehicle?!footprints(x,z,yaw,r,p.y):!clear(x,z,r,p.y))return false;
+      if(vehicle?!footprints(x,z,yaw,r,p.y,axle):!clear(x,z,r,p.y))return false;
       // Test only the high faces. Approaching from the low end, the wheels
       // can ride the deck. A side impact must never snap up to the lip.
       if(!p.swim&&p.y<2.14)for(const q of city.ramps){
@@ -194,9 +200,10 @@ function createCollisionWorld(city){
   // A long jump can clear a shelter then descend onto it. Use the same
   // discs as the side tests so the car cannot land inside a solid box.
   function landingHeight(c,level){
-    const radius=chassis[c.kind].width*.962;
+    const radius=roadVehicles[c.kind].width*.962;
     const sn=sin(c.yaw),cs=cos(c.yaw);
-    for(const d of [-1.294,0,1.294]){
+    const extent=c.kind==='bike'?.707:1.294;
+    for(const d of [-extent,0,extent]){
       const x=c.x+d*sn,z=c.z-d*cs;
       for(const b of near(x,z)){
         if(b.h<=level||b.h>c.y||!active(b))continue;
@@ -230,6 +237,10 @@ function resetDynamics(c){
   c.surge=c.sway=c.rideRate=c.heave=c.airTime=c.grade=c.gradeZ=c.lastStrike=0;
   c.travel=new Float32Array(4);c.support=null;c.loadPulse=null;c.normal=1;
   c.ax=c.ay=c.rack=c.throttle=c.brakePressure=c.reverseDelay=c.driftHold=0;
+  if(c.kind==='bike'){
+    c.lean=c.leanRate=c.wheelie=c.liftRate=c.tuck=c.wheelRun=c.riderForward=0;
+    c.tip=null;c.bail=null;c.setDown=1;
+  }
   c.burnout=c.wheelspin=c.frontSlip=c.rearSlip=c.gripUse=c.absPulse=0;
   c.patch=null;c.wheelPhase=null;c.freeRoll=null;c.cruise='';c.cruiseHold=false;c.cruiseTarget=0;
 }
@@ -253,18 +264,19 @@ function contactSpeed(hit,a,b){
 // faces along the tangent. At an angle one face reduces to a single corner,
 // so a clipped bumper produces a very different spin from a centred shunt.
 const halfLength=2.302;
+const halfBody=c=>c.kind==='bike'?bikeSpec.half:halfLength;
 function carContact(a,b){
   const x=a.x-b.x,z=a.z-b.z;
   if(abs(x)>5.36||abs(z)>5.36||abs(a.y-b.y)>1.45)return null;
   const fa=[sin(a.yaw),-cos(a.yaw)],ra=[-fa[1],fa[0]];
   const fb=[sin(b.yaw),-cos(b.yaw)],rb=[-fb[1],fb[0]];
-  const wa=chassis[a.kind].width,wb=chassis[b.kind].width;
-  const support=(axis,f,r,w)=>halfLength*abs(f[0]*axis[0]+f[1]*axis[1])+w*abs(r[0]*axis[0]+r[1]*axis[1]);
+  const wa=roadVehicles[a.kind].width,wb=roadVehicles[b.kind].width;
+  const support=(axis,f,r,w,length)=>length*abs(f[0]*axis[0]+f[1]*axis[1])+w*abs(r[0]*axis[0]+r[1]*axis[1]);
   let depth=Infinity,nx,nz,normal;
   for(let axis of [fa,ra,fb,rb]){
     const d=x*axis[0]+z*axis[1];
-    const reach=support(axis,fa,ra,wa);
-    const overlap=reach+support(axis,fb,rb,wb)-abs(d);
+    const reach=support(axis,fa,ra,wa,halfBody(a));
+    const overlap=reach+support(axis,fb,rb,wb,halfBody(b))-abs(d);
     if(overlap<=0)return null;
     if(overlap<depth){
       depth=overlap;nx=axis[0]*(d<0?-1:1);nz=axis[1]*(d<0?-1:1);
@@ -279,7 +291,7 @@ function carContact(a,b){
       if(abs(alignment)<.035)span+=abs(extent);
       else mid+=extent*Math.sign(alignment)*sign;
     }
-    project(f,halfLength);project(r,w);
+    project(f,halfBody(c));project(r,w);
     return {lo:mid-span,hi:mid+span};
   }
   const u=face(a,fa,ra,wa,-1),v=face(b,fb,rb,wb,1);
@@ -296,8 +308,8 @@ function collisionImpulse(a,b,hit){
   const bodies=b?[a,b]:[a];
   let kn=0,kt=0,crossTerm=0;
   const contacts=bodies.map(c=>{
-    const cfg=chassis[c.kind],inv=1/cfg.mass;
-    const inertia=3*inv/(halfLength*halfLength+cfg.width*cfg.width);
+    const cfg=roadVehicles[c.kind],inv=1/cfg.mass;
+    const inertia=3*inv/(halfBody(c)**2+cfg.width*cfg.width);
     const rx=x-c.x,rz=z-c.z;
     const rn=rx*nz-rz*nx,rt=rx*nx+rz*nz;
     kn+=inv+rn*rn*inertia;
@@ -321,7 +333,7 @@ function collisionImpulse(a,b,hit){
     c.spinRate=clamp((c.spinRate||0)+sign*inertia*(rn*jn+rt*jt),-5.8,5.8);
     c.pitchRate=clamp((c.pitchRate||0)+dv*.122,-3.15,3.15);
     c.rollRate=clamp((c.rollRate||0)+du*.16,-3.9,3.9);
-    if(!c.tumble&&!c.overturned&&!c.bar&&abs(du)>(c.kind==='suv'?14:18)){
+    if(c.kind!=='bike'&&!c.tumble&&!c.overturned&&!c.bar&&abs(du)>(c.kind==='suv'?14:18)){
       startTumble(c,clamp(du*.286,-7.3,7.3),min(4.58,abs(du)*.175));
     }
     hit[c===a?'deltaA':'deltaB']=hypot(dv,du);
@@ -342,12 +354,12 @@ function resolveCarContact(a,b,hit,collision,player=a){
   collisionImpulse(a,b,hit);
   // Share penetration correction by inverse mass. If the second vehicle
   // is against a building, give the remaining displacement to the first.
-  const ia=1/chassis[a.kind].mass,ib=1/chassis[b.kind].mass;
+  const ia=1/roadVehicles[a.kind].mass,ib=1/roadVehicles[b.kind].mass;
   function separate(c,d){
     // Check ramp faces too. Only accept the whole displacement along the
     // normal, so a blocked car cannot slide through its neighbour.
-    const p={x:c.x,y:c.y,z:c.z};
-    if(collision.translate(p,nx*d,nz*d,chassis[c.kind].width*.962,c.yaw,true)<1)return 0;
+    const p={kind:c.kind,x:c.x,y:c.y,z:c.z};
+    if(collision.translate(p,nx*d,nz*d,roadVehicles[c.kind].width*.962,c.yaw,true)<1)return 0;
     c.x=p.x;c.z=p.z;return d;
   }
   const push=depth+.005;
@@ -359,7 +371,7 @@ function resolveCarContact(a,b,hit,collision,player=a){
 // Two damped rotational springs return to load-dependent ride angles.
 // An impact changes their velocities, leaving a short compression/rebound.
 function suspension(c,dt,slope,bank,acceleration,lateral){
-  const cfg=chassis[c.kind],k=cfg.spring;
+  const cfg=roadVehicles[c.kind],k=cfg.spring;
   const pitch=slope+cfg.lean*clamp(acceleration*.00317,-.066,.047);
   const roll=bank+cfg.lean*clamp(lateral*.00474,-.104,.104);
   c.pitchRate=((c.pitchRate||0)+dt*k*k*(pitch-c.pitch))/(1+1.27*k*dt);
@@ -440,7 +452,7 @@ function rideHeight(c,collision,here,dt,speed,impact,contact){
     c.support=null;c.loadPulse=null;c.heave=c.rideRate=0;
     return [.195*cs,-.195*sn];
   }
-  const cfg=chassis[c.kind],a=cfg.axle*.5,t=cfg.width-.145;
+  const cfg=roadVehicles[c.kind],a=cfg.axle*.5,t=cfg.width-.145;
   const first=!c.support;
   const h=c.support??=new Float32Array(4);
   const pulse=c.loadPulse??=new Float32Array(4);
@@ -449,7 +461,7 @@ function rideHeight(c,collision,here,dt,speed,impact,contact){
   const approach=span||abs(local)<76&&abs(abs(c.z)-192)<8.91;
   let rise=0,strike=0,side=0,joint=0;
   for(let i=0;i<4;i++){
-    const fore=i<2?a:-a,right=i%2?t:-t;
+    const fore=i<2?a:-a,right=c.kind==='bike'?0:i%2?t:-t;
     const x=c.x+sn*fore+cs*right,z=c.z-cs*fore+sn*right;
     let y=ground(x,z);
     if(approach)for(const pos of spanJoints){
@@ -502,7 +514,7 @@ function aerialPose(c,dt,control){
   c.slip=approach(c.slip||0,0,12,dt);
   c.absPulse=0;c.braking=control.brake>.1;
   if(c.freeRoll){
-    const cfg=chassis[c.kind];
+    const cfg=roadVehicles[c.kind];
     for(let i=0;i<4;i++){
       const driven=i<2?cfg.driven:1-cfg.driven;
       const target=control.gas*cfg.top*1.13;
@@ -520,7 +532,7 @@ function startTumble(c,omega,lift){
   c.tumble={time:0,stable:0,last:-1};c.yawRate=0;
 }
 function rollChassis(c,dt,{collision,impact,wet}){
-  const cfg=chassis[c.kind],t=c.tumble,invI=3/(cfg.width**2+.67**2);
+  const cfg=roadVehicles[c.kind],t=c.tumble,invI=3/(cfg.width**2+.67**2);
   const roof=c.kind==='suv'?1.84:c.kind==='sport'||c.kind==='classic'?1.31:1.49;
   const h=dt*.5;
   c.slip=0;c.braking=false;
@@ -597,14 +609,14 @@ function slideRoof(c,dt,{collision,wet}){
   c.speed*=k;c.lateral*=k;c.spinRate*=max(0,1-dt*8);
   const sn=sin(c.yaw),cs=cos(c.yaw);
   if(collision.translate(c,(sn*c.speed+cs*c.lateral)*dt,(-cs*c.speed+sn*c.lateral)*dt,
-     chassis[c.kind].width*.962,c.yaw,true)<1)c.speed=c.lateral=0;
+     roadVehicles[c.kind].width*.962,c.yaw,true)<1)c.speed=c.lateral=0;
 }
 
 // Work in the body frame, forward is -Z at zero yaw. Each tyre sees a
 // different velocity, load and material. Longitudinal and cornering forces
 // compete for that tyre's grip, then contribute force and torque at its hub.
 function drivePatches(c,control,dt,wet,assist=1,wetAt=null){
-  const {gas,brake,handbrake}=control,cfg=chassis[c.kind];
+  const {gas,brake,handbrake}=control,cfg=roadVehicles[c.kind];
   const v=c.speed,u=c.lateral||0,speed=abs(v),spin=c.spinRate||0;
   const turn=c.yawRate||0,omega=turn+spin,dir=Math.sign(v);
   const sn=sin(c.yaw),cs=cos(c.yaw),half=cfg.width-.145,base=cfg.axle;
@@ -785,9 +797,10 @@ function driveVehicle(c,control,dt,context){
   if(c.tumble)return rollChassis(c,dt,context);
   if(c.overturned)return slideRoof(c,dt,context);
   const {collision,wet,impact}=context;
-  const cfg=chassis[c.kind],speed=abs(c.speed),v0=c.speed;
+  const cfg=roadVehicles[c.kind],speed=abs(c.speed),v0=c.speed;
   const here=max(c.y,collision.elevation(c.x,c.z)),off=c.airborne;
   c.surface=roadSurface(c.x,c.z);
+  const bike=c.kind==='bike';
   const input=control.steer;
   const centre=input===0||input*c.steer<0;
   const rate=centre?16:cfg.response*(control.digital?.735:1);
@@ -798,7 +811,7 @@ function driveVehicle(c,control,dt,context){
   const lock=steeringLimit(cfg,speed);
   const catchSlide=clamp((c.drift||0)*.95,-.53,.53);
   c.rack=clamp(c.steer*(.797+.203*gain)*lock-(c.slide||0)*catchSlide,-cfg.lock,cfg.lock);
-  const accel=off?0:drivePatches(c,control,dt,wet,context.assist,context.wetAt);
+  const accel=off?0:bike?rideCycle(c,control,dt,wet,context):drivePatches(c,control,dt,wet,context.assist,context.wetAt);
   // Rotating the chassis must never rotate its velocity in the air.
   const angle=((c.yawRate||0)+(c.spinRate||0))*dt;
   const yaw=c.yaw+angle,side=c.lateral||0;
@@ -820,7 +833,7 @@ function driveVehicle(c,control,dt,context){
       moved=collision.translate(c,originX+dx-c.x,originZ+dz-c.z,radius,yaw,true,hit);
     }
   }
-  if(moved===1||collision.footprints(c.x,c.z,yaw,radius,c.y))c.yaw=yaw;
+  if(moved===1||collision.footprints(c.x,c.z,yaw,radius,c.y,bike?.707:1.294))c.yaw=yaw;
   else {
     // A wall can prevent rotation, but must not rotate the velocity too.
     const v=c.speed,u=c.lateral;
@@ -834,6 +847,7 @@ function driveVehicle(c,control,dt,context){
   }
   if(c.tumble)return;
   const [slope,bank]=rideHeight(c,collision,here,dt,speed,impact,context.contact);
+  if(bike)return balanceCycle(c,slope,bank,dt,control,off);
   if(c.airborne)aerialPose(c,dt,control);
   else suspension(c,dt,slope,bank,off?0:(c.speed-v0)/dt,accel);
   // Seat belts restrain the hips. Filter longitudinal and lateral load
@@ -900,7 +914,7 @@ function recoverVehicle(c,dt,collision,wet,unlock,roster){
       };
       next.y=ground(next.x,next.z);
       next.yaw=t>=1?goal.yaw:headingTo(c,next);
-      if(collision.footprints(next.x,next.z,next.yaw,chassis[c.kind].width*.962,c.y)&&
+      if(collision.footprints(next.x,next.z,next.yaw,roadVehicles[c.kind].width*.962,c.y)&&
           !roster?.some(o=>o!==c&&carContact(next,o))){
         c.steer=approach(c.steer,clamp(nearAngle(c.yaw,next.yaw)/dt,-1,1),9,dt);
         c.speed=step/dt;c.braking=false;

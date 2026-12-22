@@ -16,15 +16,15 @@ function resetWalker(p){
 function bodyContact(p,c,r=.312){
   const x=p.x-c.x,z=p.z-c.z;
   if(abs(x)>3.1||abs(z)>3.1)return null;
-  const sn=sin(c.yaw),cs=cos(c.yaw),width=chassis[c.kind].width;
+  const sn=sin(c.yaw),cs=cos(c.yaw),width=roadVehicles[c.kind].width,length=halfBody(c);
   const u=x*cs+z*sn,v=x*sn-z*cs;
-  let a=u-clamp(u,-width,width),b=v-clamp(v,-2.302,2.302);
+  let a=u-clamp(u,-width,width),b=v-clamp(v,-length,length);
   const d=hypot(a,b);
   if(d>=r)return null;
   let depth=r-d;
   if(d>.00001){a/=d;b/=d}
-  else if(width-abs(u)<2.302-abs(v)){a=Math.sign(u)||1;depth+=width-abs(u)}
-  else{b=Math.sign(v)||1;depth+=2.302-abs(v)}
+  else if(width-abs(u)<length-abs(v)){a=Math.sign(u)||1;depth+=width-abs(u)}
+  else{b=Math.sign(v)||1;depth+=length-abs(v)}
   const nx=a*cs+b*sn,nz=a*sn-b*cs;
   const turn=(c.yawRate||0)+(c.spinRate||0);
   const closing=a*((c.lateral||0)+turn*v)+b*(c.speed-turn*u);
@@ -32,7 +32,7 @@ function bodyContact(p,c,r=.312){
 }
 
 function hoodHeight(c){
-  return c.kind==='suv'?1.09:c.kind==='sport'?.72:c.kind==='classic'?.78:.88;
+  return c.kind==='bike'?.821:c.kind==='suv'?1.09:c.kind==='sport'?.72:c.kind==='classic'?.78:.88;
 }
 function stepWalker(p,dt,control,view,world){
   const {physics,roster,pursuit,boats,underPier,overlapsHull,sound,notify,time}=world;

@@ -8,7 +8,7 @@ function crossesWalk(route,column,junction,side){
 // A damaged car waiting at a light is still traffic. Only a settled wreck
 // outside the traffic stream, or one resting on its roof, is safe to pass.
 function stationaryWreck(c){
-  return (c.overturned||c.damage&&(!c.route||c.recovering))&&!c.airborne&&
+  return (c.overturned||c.tip||c.damage&&(!c.route||c.recovering))&&!c.airborne&&
     abs(c.speed||0)+abs(c.lateral||0)+abs(c.spinRate||0)<.18;
 }
 // The lamp, dash arrows and flasher relay share one clock. A manual turn
@@ -53,7 +53,7 @@ function cruiseControl(car,input,s,network,physics){
   car.cruise='';car.cruiseHold=false;car.cruiseTarget=0;
   if(!input.fast||input.brake>.01||input.handbrake||s.practice||s.race||
      car.airborne||car.overturned||car.tumble||car.speed<-.18||s.heat)return;
-  const speed=max(0,car.speed),sn=sin(car.yaw),cs=cos(car.yaw),cfg=chassis[car.kind];
+  const speed=max(0,car.speed),sn=sin(car.yaw),cs=cos(car.yaw),cfg=roadVehicles[car.kind];
   const road=roadSurface(car.x,car.z),limit=road==='asphalt'?15.65:road==='sand'?6.2:7.8;
   let target=limit-abs(input.steer)*max(0,limit-8.55),message='Cruise';
   const bend=!input.steer&&onParkway(car.x,car.z);
@@ -88,7 +88,7 @@ function cruiseControl(car,input,s,network,physics){
     if(d<.08||d>horizon)continue;
     const side=dx*cs+dz*sn;
     const delta=other.yaw-car.yaw,alignment=cos(delta),across=sin(delta);
-    const extent=cfg.width+chassis[other.kind].width*abs(alignment)+halfLength*abs(across)+.215;
+    const extent=cfg.width+roadVehicles[other.kind].width*abs(alignment)+halfLength*abs(across)+.215;
     const lead=other.speed*alignment;
     const look=clamp((d-3)/max(1,speed-lead),0,1.72);
     const future=side+other.speed*across*look;
@@ -221,11 +221,11 @@ function trafficSystem(network,roster,crowd,random){
     if(distance<=0||distance>27||r.along>=a.l-corner)return null;
     const lateral=across(wreck);
     const width=halfLength*abs(a.dx*cos(wreck.yaw)+a.dz*sin(wreck.yaw))+
-      chassis[wreck.kind].width*abs(a.dx*sin(wreck.yaw)-a.dz*cos(wreck.yaw));
-    if(abs(lateral)>width+chassis[c.kind].width+.16)return null;
+      roadVehicles[wreck.kind].width*abs(a.dx*sin(wreck.yaw)-a.dz*cos(wreck.yaw));
+    if(abs(lateral)>width+roadVehicles[c.kind].width+.16)return null;
     const stop=max(0,distance-6.04);
     if(distance<12.6||distance>22||r.along<14.8||at+18>a.l-16.2)return stop;
-    const offset=max(2.76,lateral+width+chassis[c.kind].width+.41);
+    const offset=max(2.76,lateral+width+roadVehicles[c.kind].width+.41);
     const bend=min(12.5,distance-5.5);
     if(offset>4.12||bend<offset*2.63)return stop;
     const start=at-5.5-bend,end=at+18;
@@ -236,7 +236,7 @@ function trafficSystem(network,roster,crowd,random){
       return t>start-2.65-margin&&t<end+2.65+margin&&side> -1.99-reach&&side<offset+1.99+reach;
     };
     const car=o=>o!==c&&o!==wreck&&occupied(o,2.56,
-      halfLength*abs(a.dx*cos(o.yaw)+a.dz*sin(o.yaw))+chassis[o.kind].width);
+      halfLength*abs(a.dx*cos(o.yaw)+a.dz*sin(o.yaw))+roadVehicles[o.kind].width);
     // Keep enough run-up for a safe turn if the adjacent lane clears.
     if(roster.some(car)||police.some(car)||ped&&occupied(ped,.66)||crowd.some(w=>occupied(w,.66)))return max(0,distance-16.65);
     r.pass={wreck,at,bend,offset,end};
@@ -321,7 +321,7 @@ function trafficSystem(network,roster,crowd,random){
     other.add(c);c.committed=r.b;return true;
   }
   function update(c,dt,t,ped,police,wet=0){
-    const route=c.route,cfg=chassis[c.kind];
+    const route=c.route,cfg=roadVehicles[c.kind];
     const style=route.style??.5;
     const brake=(5.48+1.09*style)*(1-.18*wet);
     const accel=min(.586*cfg.thrust,2.91+1.15*style)*(1-.09*wet);

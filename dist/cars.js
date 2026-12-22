@@ -1,5 +1,6 @@
 // All dimensions in metres. The car's nose points down the negative Z axis.
 function makeCar(g, kind, paint) {
+  if(kind==='bike')return bikeBody(g,paint);
   g.proxy=distantCar(kind,paint);
   if(kind==='classic')return cielo(g,paint);
   const gt = kind === 'sport', suv = kind === 'suv', cop = kind === 'police', taxi = kind === 'taxi';

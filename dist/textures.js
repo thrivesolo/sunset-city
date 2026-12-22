@@ -121,7 +121,13 @@ function motionData(g){
           pivotY=1+round(2047*(1+oct(u,v)))+4096*round(2047*(1+oct(v,u)));
         }
       }
-      extra[i]=x;extra[i+1]=pivotY;extra[i+2]=z;extra[i+3]=kind;
+      if(kind===45){
+        const j=(i/4-g.boot.start)*3;
+        extra[i]=g.boot.delta[j];extra[i+1]=g.boot.delta[j+1];extra[i+2]=g.boot.delta[j+2];
+      }else{
+        extra[i]=x;extra[i+1]=pivotY;extra[i+2]=z;
+      }
+      extra[i+3]=kind;
     }
   }
   return extra

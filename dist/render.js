@@ -204,7 +204,7 @@ function renderer(canvas){
    if(travel!==lastTravel){gl.uniform4fv(u.travel,travel);lastTravel=travel}
    let motion=o.motion||still;
    if(motion!==lastMotion){gl.uniform4fv(u.motion,motion);lastMotion=motion}
-   if(o.g.car){
+   if(o.g.car||o.g.kite){
      if(o.wheels)gl.uniform4fv(u.wheelAngles,o.wheels);
      else gl.uniform4f(u.wheelAngles,motion[0],motion[0],motion[0],motion[0]);
      if(o.toe)gl.uniform2fv(u.steerAngles,o.toe);
@@ -299,6 +299,16 @@ function renderer(canvas){
          sources.push([o.x-5.57*sn,o.y+3.271,o.z-5.57*cs,4.166,.953*night,.67*night,.314*night]);
          sources.push([o.x-7.417*sn,o.y+1.33,o.z-7.417*cs,2.71,.14*night,.56*night,.871*night]);
        }
+     }
+     if(o.g.kite){
+       const sn=sin(o.a),cs=cos(o.a),rear=(eye[0]-o.x)*sn+(eye[2]-o.z)*cs>0;
+       const z=rear?.818:-.813,light=rear?.146+.71*o.vehicle[0]+night*.37:o.vehicle[1]*night*.82;
+       if(light>.04){
+         const pitch=o.motion[2],roll=o.motion[3],dy=(rear?.417:.323)*cos(pitch)-z*sin(pitch);
+         const h=.48+dy*cos(roll),x=-dy*sin(roll),t=z*cos(pitch)+(rear?.417:.323)*sin(pitch);
+         dot(o.x+cs*x+sn*t,o.y+h,o.z+cs*t-sn*x,rear?1.23:1.82,rear?1:.77,rear?.043:.883,rear?.014:1,light);
+       }
+       continue;
      }
      if(!o.g.car||o.car?.tumble||o.car?.overturned)continue;
      const cs=cos(o.a),sn=sin(o.a),car=o.car,brake=o.vehicle?.[0]||0;
@@ -446,7 +456,7 @@ function renderer(canvas){
        if(ds<(r+267)**2&&(!o.display||ds<29*29))casters.push(o);
        if(!o.display&&ds<(r+108)**2&&!o.self&&(!o.g.car||abs(o.x-focus[0])+abs(o.z-focus[2])>1.8))surroundings.push(o);
      }
-     if(cam.cockpit&&o.flat&&!o.decal&&ds<(r+110)**2)surroundings.push(o);
+     if((cam.cockpit||cam.helmet)&&o.flat&&!o.decal&&ds<(r+110)**2)surroundings.push(o);
      if(clipped(frustum,o,dx,o.y-eye[1],dz))continue;
      if(o.decal)decals.push(o);else{
        visible.push(o);
@@ -501,8 +511,8 @@ function renderer(canvas){
      mirrorVP=reflected(origin,axes.map(v=>[v[0],-v[1],v[2]]),lens,planar,.09);
      bind(0,plane.tex);gl.generateMipmap(T);
    }
-   if(cam.cockpit){
-     const config=cam.cockpit;
+   if(cam.cockpit||cam.helmet){
+     const config=cam.cockpit||cam.helmet;
      if(dash.draw(config,settings,time)){
        bind(0,displayTexture);
        gl.texSubImage2D(T,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,dash.canvas);

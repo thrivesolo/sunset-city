@@ -3,6 +3,7 @@
 // nose to tail. Keep the original mesh shared between all cars of a colour.
 // Replace the small record at impact so a saved garage/race pose stays intact.
 function damageBody(c,x,z,nx,nz,delta,scrape){
+  if(c.kind==='bike')return;
   const amount=clamp((delta-2.3)/21)+.105*clamp(scrape/15);
   if(amount<.025)return;
   const cs=cos(c.yaw),sn=sin(c.yaw);
@@ -54,12 +55,13 @@ function tyreTracks(){
     if(!p?.patch||p.airborne||p.overturned||p.tumble||p.y-ground(p.x,p.z)>.28){
       tails.fill(null);return;
     }
-    const cfg=chassis[p.kind],sn=sin(p.yaw),cs=cos(p.yaw);
+    const cfg=roadVehicles[p.kind],sn=sin(p.yaw),cs=cos(p.yaw);
     for(let i=0;i<4;i++){
+      if(p.kind==='bike'&&(i%2||i===0&&p.wheelie>.065)){tails[i]=null;continue}
       const wheel=p.patch[i],sand=wheel.surface==='sand',lawn=wheel.surface==='grass';
       const loose=sand||lawn,amount=loose?.54:clamp((wheel.scrub-.091)*1.7);
       if(amount<.042){tails[i]=null;continue}
-      const u=(i%2?1:-1)*(cfg.width-.145),f=(i<2?1:-1)*cfg.axle*.5;
+      const u=p.kind==='bike'?0:(i%2?1:-1)*(cfg.width-.145),f=(i<2?1:-1)*cfg.axle*.5;
       const x=p.x+cs*u+sn*f,z=p.z+sn*u-cs*f,y=ground(x,z)+.048;
       const prev=tails[i],d=prev?hypot(x-prev.x,z-prev.z):0;
       if(prev&&d<.233)continue;
@@ -117,7 +119,7 @@ function roadEffects(){
     if(landed){
       // A landing kicks up grit at the contact patches, not bonnet sparks.
       for(let sign of [-1,1])for(let end of [-1,1]){
-        const t=chassis[c.kind].axle*.5*end,w=sign*.86;
+        const t=roadVehicles[c.kind].axle*.5*end,w=sign*(c.kind==='bike'?.073:.86);
         const x=c.x+sn*t+cs*w,z=c.z-cs*t+sn*w;
         for(let j=0;j<3;j++){
           const v=sign*(random()*1.83+.77);
@@ -277,8 +279,8 @@ function roadEffects(){
       const front=p.patch&&p.patch[left].scrub>p.patch[left+2].scrub+.093;
       const tyre=p.patch?.[left+(front?0:2)];
       if(tyre&&slide&&!spray&&tyre.scrub<.095&&tyre.surface!=='sand')continue;
-      const shift=sign*(walk?.302:water?1.88:chassis[p.kind].width-.145);
-      const t=walk?.27:water?5.96:chassis[p.kind].axle*(front?-.5:.5);
+      const shift=p.kind==='bike'?0:sign*(walk?.302:water?1.88:roadVehicles[p.kind].width-.145);
+      const t=walk?.27:water?5.96:roadVehicles[p.kind].axle*(front?-.5:.5);
       const x=p.x-sn*t+cs*shift,z=p.z+cs*t+sn*shift;
       const v=sign*(.41+random()*(water?3.4:1.44));
       if(spray){

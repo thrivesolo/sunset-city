@@ -85,7 +85,7 @@ function streetLife(city,world,s,fx,sound,notify,impact){
     const {box,nx,nz,approach:v}=hit;
     const spec=fixtureSpec[box.fixture];
     if(!spec||active.has(box)||v<spec.release||c.y>box.h||active.size>=48)return false;
-    const o=city.objects[box.index],cfg=chassis[c.kind];
+    const o=city.objects[box.index],cfg=roadVehicles[c.kind];
     const arm=(hit.x-c.x)*nz-(hit.z-c.z)*nx;
     const invI=3/(cfg.mass*(halfLength*halfLength+cfg.width*cfg.width));
     const response=1/cfg.mass+invI*arm*arm;

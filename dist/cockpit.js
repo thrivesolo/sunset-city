@@ -307,7 +307,15 @@ function instrumentDisplay(){
       arc(x,111,6,0,TAU,7,white);write(label,x,175,13,ice);
     }
     const transmission=gear<0?'R':gear===0?'N':gear;
-    if(gt){
+    if(kind==='bike'){
+      rect(0,0,512,224,'#071624');
+      for(let j=0;j<22;j++)
+        rect(9+j*22.63,8,18,24,j<rpm/340?(j>18?red:j>15?amber:ice):'#263441');
+      write(value,194,122,157,white);
+      write(units,196,201,29,ice);
+      rect(369,55,115,138,gear?amber:ice);
+      write(transmission,427,129,101,'#0f2631');
+    }else if(gt){
       // The first 20 rows are reserved for the separate shift-light array.
       const ratio=clamp(rpm/7200);
       const glow=ratio>.915?red:ratio>.76?amber:ice;

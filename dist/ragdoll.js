@@ -9,9 +9,15 @@ function captureFigure(seed,phase=0,pace=0,action='walk'){
   return g;
 }
 const fallRigs=new Map();
-function fallRig(seed){
-  if(fallRigs.has(seed))return fallRigs.get(seed);
+function fallRig(seed,helmet=false){
+  const id=helmet?'Kite':seed;
+  if(fallRigs.has(id))return fallRigs.get(id);
   const g=captureFigure(seed),{points,ranges}=g.rig;
+  if(helmet){
+    const region=ranges.find(r=>r[2]==='head');
+    g.n=region[0];g.pose(...points.head);
+    sculpture(g,kiteModel.helmet);g.pose();region[1]=g.n;
+  }
   const lengths=[];
   function link(a,b,lo=1,hi=lo,stiffness=1){
     const l=hypot(...sub(points[a],points[b]));
@@ -46,6 +52,17 @@ function fallRig(seed){
     for(let i=start;i<end;i+=9){
       const j=i/9;
       primary[j]=index;secondary[j]=limb?index+1:index;
+      if(helmet){
+        // Keep the riding gloves and jacket on the articulated bind pose.
+        let paint;
+        if(region.startsWith('arm')){
+          const elbow=b[1],h=g.raw[i+1];
+          paint=h<elbow-.18?'#15958e':h<elbow?'#152331':h<elbow+.118?'#117573':
+            h<elbow+.149?'#ffbc58':'#152331';
+        }else if(region.startsWith('hand'))paint='#0d141e';
+        else if(region.startsWith('foot')&&g.raw[i+1]>.04)paint='#172131';
+        if(paint)g.raw.set(colorInfo(paint),i+3);
+      }
       if(limb){
         const d=(g.raw[i]-b[0])*axis[0]+(g.raw[i+1]-b[1])*axis[1]+(g.raw[i+2]-b[2])*axis[2];
         weights[j]=ease01(.5-d/(index===side?.168:.116));
@@ -54,7 +71,7 @@ function fallRig(seed){
   }
   const rig={g,points,lengths,weights,primary,secondary,segments,
     rest:bodyAxes(points),crouch:captureFigure(seed,0,0,'crouch').rig.points};
-  fallRigs.set(seed,rig);
+  fallRigs.set(id,rig);
   return rig;
 }
 function bodyAxes(q){
@@ -62,14 +79,14 @@ function bodyAxes(q){
   return [cross(up,back),up,back];
 }
 function newFall(p,hit,c){
-  const seed=p.seed||0,rig=fallRig(seed);
+  const seed=p.seed||0,rig=fallRig(seed,hit.bikeRider);
   const action=p.airborne?'jump':p.crouch?'crouch':p.dodge>0?'dodge':'walk';
   const phase=p.airborne?clamp(.5-p.vy/11.66)*TAU:p.dodge>0?(1-p.dodge/.55)*TAU:(p.motion??p.phase??0);
   const pace=seed?(p.moving?1:0):p.gait*(1+p.run);
   const q=captureFigure(seed,phase,pace,action).rig.points;
   const sn=sin(p.yaw),cs=cos(p.yaw),floorY=seed?ground(p.x,p.z):p.y;
   const speed=hit.closing,side=Math.sign(hit.u)||(seed%2?1:-1);
-  const scoop=c&&hit.front&&speed>8.2&&abs(hit.u)<chassis[c.kind].width*.94;
+  const scoop=c&&hit.front&&speed>8.2&&abs(hit.u)<roadVehicles[c.kind].width*.94;
   const nodes=Object.values(q);
   for(const [name,n] of Object.entries(q)){
     const [x,y,z]=n;
@@ -122,9 +139,9 @@ function fallContacts(n,physics,vehicles){
   for(const body of vehicles){
     const {c,sn,cs,width,roof,hood}=body;
     const x=n[0]-c.x,z=n[2]-c.z,u=x*cs+z*sn,v=x*sn-z*cs;
-    const edge=width+r-abs(u),end=2.3+r-abs(v);
+    const edge=width+r-abs(u),end=halfBody(c)+r-abs(v);
     if(min(edge,end)<=0||n[1]<c.y-.14)continue;
-    const top=c.y+mix(hood,roof,ease01((1.51-abs(v+.08))/.91))+v*c.pitch+u*c.roll;
+    const top=c.tip?c.y+.491:c.y+mix(hood,roof,ease01((1.51-abs(v+.08))/.91))+v*c.pitch+u*c.roll;
     if(n[1]>=top+r)continue;
     if(top+r-n[1]<min(edge+.046,end+.039)||n[1]>top-.055){
       n[1]=top+r;n.onCar=c;
@@ -171,8 +188,8 @@ function stepFall(p,dt,physics,cars,sound){
   const r=p.reaction,d=r.doll,{q,nodes,links}=d;
   const vehicles=[];
   for(const c of cars)if(abs(c.x-p.x)<5.7&&abs(c.z-p.z)<5.7){
-    vehicles.push({c,sn:sin(c.yaw),cs:cos(c.yaw),width:chassis[c.kind].width,
-      roof:c.kind==='suv'?1.86:c.kind==='sport'?1.31:1.49,hood:hoodHeight(c)});
+    vehicles.push({c,sn:sin(c.yaw),cs:cos(c.yaw),width:roadVehicles[c.kind].width,
+      roof:c.kind==='bike'?1.024:c.kind==='suv'?1.86:c.kind==='sport'?1.31:1.49,hood:hoodHeight(c)});
   }
   if(!p.seed&&!land(p.x,p.z)&&p.y<.18){
     // Crossing the water line hands the actor back to the swim controller.

@@ -426,7 +426,7 @@ function createSound() {
     const power=bound(Number(state.throttle)||0,0,1),wanted=bound(state.police||0,0,5);
     const boat=vehicle==='boat',cabin=state.cabin,wet=state.wet||0;
     const rev=boat?bound(((state.rpm||795)-795)/(state.plane?2045:state.runabout?5475:3955),0,1):bound(((state.rpm||876)-876)/6494,0,1);
-    const factor=boat?(state.plane?1.133:state.runabout?1.241:.772):vehicle==='classic'?.872:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
+    const factor=boat?(state.plane?1.133:state.runabout?1.241:.772):vehicle==='bike'?1.468:vehicle==='classic'?.872:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
     const pitch=factor*(27.1+rev*87.3+power*1.41+.43*Math.sin(now*21.6)+.23*Math.sin(now*13.8));
     const shore=bound(1-(state.distanceToSea??300)/138,0,1)*(state.indoor?.16:1);
     edgeSounds(now,state,shore,rev);

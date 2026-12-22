@@ -49,7 +49,7 @@ function createCluster(canvas){
     const gear=car.flight&&car.airborne?'F':car.speed<-.13?'R':abs(car.speed)<.13?'N':boat?'D':String(max(1,car.gear||1));
     const rpm=boat?clamp(car.rpm/car.spec.redline):clamp((car.rpm||876)/7600);
     const damaged=!!car.damage?.engine;
-    const status=car.flight&&car.airborne?(car.flight.stalled?'Stall':car.flight.flaps>.41?'Flaps':'Air'):damaged?'Low power':car.cruise||(car.burnout>.21?'Burnout':
+    const status=car.kind==='bike'&&car.wheelRun>1?'Wheelie '+(metric?round(car.wheelRun)+'m':round(car.wheelRun*3.28084)+'ft'):car.flight&&car.airborne?(car.flight.stalled?'Stall':car.flight.flaps>.41?'Flaps':'Air'):damaged?'Low power':car.cruise||(car.burnout>.21?'Burnout':
       car.absPulse>.5?'ABS':car.slip>.31?'Sliding':car.surface==='sand'?'Sand':car.surface==='grass'?'Grass':'');
     const key=[car.kind,speed,gear,round(rpm*64),metric,status,car.blink].join('-');
     if(previous===key)return;
@@ -107,7 +107,7 @@ function createDashboard(sim,atlas,options){
   const sprint=document.querySelector('#quick [data-key="ShiftLeft"]');
   const crouch=document.querySelector('#quick [data-action="KeyX"]');
   const globalHide=()=>root.classList.contains('lite');
-  let prevVehicle=null,priorMode='',previousDevice='',lastMap=-1000,hintTime=Infinity,lastClock=-1;
+  let prevVehicle=null,priorRide=null,priorMode='',previousDevice='',lastMap=-1000,hintTime=Infinity,lastClock=-1;
   const distance=m=>distanceLabel(m,options.metric);
   function instrument(now,device){
     const p=sim.player(),car=s.vehicle,boat=car?.kind==='boat',r=s.race;
@@ -115,7 +115,7 @@ function createDashboard(sim,atlas,options){
     const touch=options.touch===1||options.touch===0&&device==='touch';
     const reduced=options.lite;
     const intro=hintTime===Infinity;
-    if(prevVehicle!==car||mode!==priorMode||device!==previousDevice){
+    if(prevVehicle!==car||priorRide!==p.kind||mode!==priorMode||device!==previousDevice){
       root.classList.toggle('walk',!car);root.classList.toggle('riding',!!s.ride);root.classList.toggle('fishing',!!s.fishing);
       root.classList.toggle('visiting',!!s.visit);
       root.classList.toggle('pinning',mode==='arcade');
@@ -128,7 +128,8 @@ function createDashboard(sim,atlas,options){
       uiText($('runKey'),pad?'D-Pad ↓':'J');
       uiText(exit,car?'Exit':'Enter');uiText(slide,p.flight?'Land':boat?'Slow':car?'Slide':p.swim?'Dive':'Jump');
       uiText(sprint,p.flight?'Boost':car?'Cruise':p.swim?'Fast':'Run');
-      sprint.hidden=boat;slide.hidden=false;
+      sprint.hidden=boat;slide.hidden=false;priorRide=p.kind;
+      if(p.kind==='bike'){uiText($('brake'),'Rear brake');uiText(slide,'Lift')}
       $('runKey').parentElement.hidden=!car||boat;
       $('rescueHint').hidden=!boat;uiText($('rescueHint').querySelector('kbd'),pad?'B':'X');
       $('duckHint').hidden=mode!=='walk';
@@ -151,7 +152,7 @@ function createDashboard(sim,atlas,options){
     sprint.hidden=boat&&!p.flight||!!car&&(!!r||!!s.practice||!!s.heat);
     $('diveHint').hidden=mode!=='walk'||pad;
     $('dive').hidden=mode!=='walk';
-    $('stuntHint').hidden=mode!=='car'||pad||!!s.practice||!!s.heat||!!s.trip;
+    $('stuntHint').hidden=mode!=='car'||pad||!!s.practice||!!s.heat||!!s.trip||p.kind==='bike';
     $('paceLabel').hidden=!s.practice&&!s.slow&&!p.overturned;
     uiText($('paceLabel'),[s.slow?'¼ SPEED':'',s.practice?(touch?'STUNT PRACTICE  ·  MENU TO RETURN':'STUNT PRACTICE  ·  T RETRY  ·  U EXIT'):
       p.overturned?'T  ·  RECOVER':''].filter(Boolean).join('  /  '));
@@ -351,7 +352,7 @@ function createDashboard(sim,atlas,options){
     if(ready){
       uiText($('feet').querySelector('kbd'),pad?'Y':touch?'Tap':'F');
       uiText($('feet').querySelector('span'),s.visit?s.visit.leaveLabel||'Leave tower':destination?destination.label:disc?.ready?'Collect sun disc':rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':fishing?s.fishing?'Leave rail':'Fish from pier':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
-        (ready.kind==='boat'?'Board ':'Enter ')+vesselName(ready));
+        (ready.kind==='boat'?'Board ':ready.kind==='bike'?(ready.tip?'Lift ':'Ride '):'Enter ')+vesselName(ready));
     }
     hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7&&!p.flight);
   }

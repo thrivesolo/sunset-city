@@ -37,7 +37,8 @@ function softwareRenderer(canvas,mirrorPass=false){
      const motion=o.motion,steer=motion?.[1]||0;
      const hub=kind===1||kind===13;
      const hubIndex=(z<0?0:2)+(x<0?0:1);
-     const angle=kind===1?(o.wheels?.[hubIndex]??motion?.[0]??0):kind===2||kind===3?time*.081:
+     const angle=kind===40||kind===41?o.wheels?.[kind===40?0:2]??motion?.[0]??0:
+       kind===1?(o.wheels?.[hubIndex]??motion?.[0]??0):kind===2||kind===3?time*.081:
        kind===7?.016+(motion?.[0]||0)*.693*(1-cos(time*5.09)):
        kind===12?(x*o.vehicle?.[3]>0?-Math.sign(x)*o.vehicle[2]*1.041:0):
        kind===13?0:kind===14||kind===15?steer:kind===16||kind===20?steer*1.14:
@@ -49,7 +50,24 @@ function softwareRenderer(canvas,mirrorPass=false){
      const lock=hub&&z<0?(o.toe?.[hubIndex]??steer):0,cl=cos(lock),sl=sin(lock);
      for(let i=start*9;i<end*9;i+=9){
        const u=src[i]-x,v=src[i+1]-y,t=src[i+2]-z;
-       if(kind===24){
+       if(kind>=40&&kind<=46){
+         if(kind===45){
+           const b=o.g.boot,j=i/3-3*b.start;
+           for(let d=0;d<3;d++)w[i+d]+=b.delta[j+d]*o.vehicle[3];
+         }else if(kind<=42){
+           if(kind<42){w[i+1]=y+v*ca-t*sa+(o.car?.travel?.[kind===40?0:2]||0);w[i+2]=z+v*sa+t*ca}
+           if(kind!==41){
+             const hinge=-.509+.422*(w[i+1]-.864),a=w[i],b=w[i+2]-hinge;
+             w[i]=a*cos(steer)-b*sin(steer);w[i+2]=hinge+a*sin(steer)+b*cos(steer);
+           }
+         }else{
+           const grip=kind===44?soft(.1,.348,-src[i+2]):0,tuck=o.vehicle[2]*soft(.94,1.5,src[i+1])*(1-grip);
+           w[i+1]-=tuck*.088;w[i+2]-=tuck*.126;
+           const hinge=-.509+.422*(w[i+1]-.864),a=w[i],b=w[i+2]-hinge;
+           w[i]=a*cos(steer*grip)-b*sin(steer*grip);
+           w[i+2]=hinge+a*sin(steer*grip)+b*cos(steer*grip);
+         }
+       }else if(kind===24){
          w[i]=x+u*ca-v*sa;w[i+1]=y+u*sa+v*ca;
        }else if(kind>=25&&kind<=28){
          const a=kind===25?Math.sign(u)*o.vehicle[2]:kind===26?-o.vehicle[0]:kind===27?steer*.389:o.vehicle[1];
