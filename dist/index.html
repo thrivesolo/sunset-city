@@ -12,6 +12,7 @@
 <div id="edge"></div>
 <div id="loading"><strong>Sunset Circuit</strong><span>Coral Bay</span></div>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M16.8 7.2l-3 6.6-6.6 3 3-6.6Z"/><path fill="currentColor" d="m16.8 7.2-3 6.6-3.6-3.6Z"/></symbol>
 <symbol id="dispatch" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3.25"/><path d="M2 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5.5"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3Zm13-1a4.3 4.3 0 0 1 0 6m2.7-9a8.3 8.3 0 0 1 0 12"/></symbol>
 <symbol id="mute" viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3Zm13-1 6 6m-6 0 6-6"/></symbol>
@@ -60,6 +61,7 @@
 <main id="hud" hidden>
  <div id="wordmark" class="identity"><svg><use href="#mark"/></svg><div>Sunset<small>Circuit</small></div></div>
  <div id="top">
+  <button id="explore" data-open="book" aria-label="Explore the city guide" title="City guide (Tab)"><svg><use href="#compass"/></svg><span>Explore</span><kbd>Tab</kbd></button>
   <button id="time" aria-label="Change time of day" title="Time of day (L)"><svg><use href="#sun"/></svg><span>5:36 PM</span></button>
   <button id="audio" aria-label="Toggle sound" title="Sound (B)"><svg><use href="#sound"/></svg></button>
   <button id="atlas" aria-label="City map" title="City map (M)"><svg><use href="#fold"/></svg></button>
@@ -145,6 +147,7 @@
    <div id="where"><svg><use href="#mark"/></svg><div><b></b><span></span></div></div>
    <nav class="rows">
     <button id="resume" class="primary"><svg><use href="#play"/></svg>Resume<kbd>Esc</kbd></button>
+    <button data-open="book"><svg><use href="#compass"/></svg>City guide<kbd>Tab</kbd></button>
     <button data-open="map"><svg><use href="#fold"/></svg>City map<kbd>M</kbd></button>
     <button data-open="runs"><svg><use href="#flag"/></svg>Races &amp; trials<kbd>J</kbd></button>
     <button data-open="rides"><svg><use href="#dispatch"/></svg><span id="dispatchName">Bay Rides</span><kbd>Y</kbd></button>
@@ -159,6 +162,24 @@
     <button id="abandon" hidden><svg><use href="#exit"/></svg>Leave time trial</button>
    </nav>
    <div class="stamp"><span>Coral Bay</span><span>V7 · HIGH TIDE</span></div>
+  </section>
+  <section data-screen="book" hidden>
+    <nav id="categories" aria-label="Filter destinations"></nav>
+    <button id="backToCar" class="soft" hidden><svg><use href="#undo"/></svg><span></span></button>
+    <div id="destList" aria-label="Things to do"></div>
+    <article id="feature">
+      <figure>
+        <img id="still" alt="">
+        <figcaption><span id="area"></span><h2 id="destination"></h2></figcaption>
+        <b id="progress"></b>
+      </figure>
+      <p id="activity"></p>
+      <div id="bookHint"></div>
+      <div id="booking">
+        <button class="primary" id="goNow"></button>
+        <button class="soft" id="directions"><svg><use href="#pin"/></svg><span>Get route</span></button>
+      </div>
+    </article>
   </section>
   <section data-screen="map" hidden>
    <div class="mapPane">
@@ -339,6 +360,8 @@
 <script src="angling.js"></script>
 <script src="pier.js"></script>
 <script src="fishing.js"></script>
+<script src="postcards.js"></script>
+<script src="guide.js"></script>
 <script src="game.js"></script>
 <script src="raster.js"></script>
 <script src="atlas.js"></script>

@@ -5,7 +5,7 @@ const controlGuide={
     ['Cruise, follow parkway bends','Shift'],['Kite 9 wheelie','W + Space'],['Motorcycle rear brake','Space'],['Crouch or stand','X'],['Sprint or swim fast','Shift'],['Dive beneath water, release to surface','Hold Space'],['Rent a surfboard','F'],['Paddle or pump','Hold or tap Space'],['Carve, retry','A / D, X'],['Collect sun disc','F'],['Fish at Sundial Pier','F'],['Sit or stand','F'],['Starling jukebox or play Riptide','F'],['Pinball flippers','A / D'],['Launch or replay','Hold Space'],['Nudge table','X'],['Pass time while seated','Hold Space'],['Sip at a café','X'],['Mirage rooftop pool','F then X'],['Swim a length or time a stroke','Hold or tap Space'],['Climb lighthouse','F then W'],['Skip to gallery','Space'],['Binoculars, aim','C, WASD'],['Hold to cast or reel','Space'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
     ['Dive and recover','Z'],['Seaplane climb or descend','W / S'],['Bank left or right','A / D'],['Hold to land on water','Space'],['Seaplane boost','Shift'],['Sky Trail in a seaplane','X or Y'],['Slow motion','N'],['Stunt practice','U'],
     ['Turn signals',',  /  .'],['Hazard lights','X'],['Look behind','V'],['Look left or right','Q / E'],['Horn','H'],['Radio','R'],
-    ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City map','M'],
+    ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City guide','Tab'],['City map','M'],
     ['Races and trials','J'],['Bay Rides','Y'],['Coast Watch at sea','X or Y'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
     ['Menu or resume','Esc / P'],['Controls','?']
   ],
@@ -20,14 +20,14 @@ const controlGuide={
     ['Steer or move','Left thumb stick'],['Accelerate','Up pedal'],['Brake or reverse','Down pedal'],
     ['Look around','Drag the scene'],['Handbrake','Slide'],['Enter, exit or ride','Tap the prompt'],['Fish at Sundial Pier','Cast / Reel'],
     ['Kite 9 wheelie','Drive + Lift'],['Surf or carve','Paddle / Stick'],['Riptide at The Arcade','Play'],['While seated','Wait / Sip'],['Mirage 50 m and stroke','50 m / Pull'],['Cruise, sprint or swim fast','Cruise / Run / Fast'],['Change camera','Camera'],['Hazard lights','Hazards'],['Jump on foot','Jump'],['Dive on foot','Dive'],['Dive beneath water','Hold Dive'],['Crouch or stand','Crouch / Stand'],
-    ['Seaplane climb or descend','Up / down pedal'],['Bank','Left stick'],['Land on water','Hold Land'],['Sky Trail','Trail'],['Route to a place','Map, then tap street'],['Clock and weather','Menu · Settings'],['Coast Watch at sea','Rescue'],['Trials, rides and garage','Menu']
+    ['Seaplane climb or descend','Up / down pedal'],['Bank','Left stick'],['Land on water','Hold Land'],['Sky Trail','Trail'],['City guide','Explore'],['Route to a place','Map, then tap street'],['Clock and weather','Menu · Settings'],['Coast Watch at sea','Rescue'],['Trials, rides and garage','Menu']
   ]
 };
 const padKeys={0:'Space',1:'KeyX',2:'KeyH',3:'KeyF',4:'ShiftLeft',5:'KeyC',8:'KeyM',9:'Escape',
   10:'KeyH',11:'KeyV',12:'KeyL',13:'KeyJ',14:'KeyR',15:'KeyG'};
 const continuousKeys=new Set(['Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowRight','ArrowLeft',
   'ArrowDown','KeyQ','KeyE','KeyV','ShiftLeft','ShiftRight']);
-const shortcutKeys=new Set(['Escape','KeyP','Slash','Comma','Period',...'FCHRTLGMBJKOIYXZNU'.split('').map(k=>'Key'+k)]);
+const shortcutKeys=new Set(['Tab','Escape','KeyP','Slash','Comma','Period',...'FCHRTLGMBJKOIYXZNU'.split('').map(k=>'Key'+k)]);
 function analogAxes(rawX,rawY,dead=.15){
   const d=hypot(rawX,rawY);
   const scale=d>dead?clamp((d-dead)/(1-dead))/d:0;
@@ -88,7 +88,7 @@ function bindInput(canvas,sim,handlers){
        layer==='runs'&&code==='KeyJ'||layer==='controls'&&code==='Slash'){
       action(code);return true;
     }
-    if(layer==='pause'&&['KeyY','KeyI','KeyM','KeyJ','KeyK','KeyO','Slash','KeyT','KeyN','KeyU'].includes(code)){
+    if(layer==='pause'&&['Tab','KeyY','KeyI','KeyM','KeyJ','KeyK','KeyO','Slash','KeyT','KeyN','KeyU'].includes(code)){
       action(code);return true;
     }
     if(document.activeElement.tagName==='INPUT')return false;

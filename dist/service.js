@@ -194,5 +194,5 @@ function serviceBay(state,sound,notify,fx,physics){
       fov:1.119,subject:[p.x,1,p.z],speed:0,hideSubject:false,sparks:fx.sprites(),
       pools:null,submerged:0,indoor:true};
   }
-  return {offer,start,update,finish,draw,camera};
+  return {offer,start,update,finish,draw,camera,canBring:p=>serviced!==p};
 }

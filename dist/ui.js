@@ -70,6 +70,7 @@ function start(){
   const input=bindInput(canvas,sim,{panel:()=>layer,action,unlock,photo:()=>orbit,
     zoom:amount=>{if(orbit){setDistance(orbit.distance+amount);dirty=true}},
     changed:()=>{lastLook=performance.now();dirty=true},back});
+  const book=cityBook(sim,driver,input,show,notify);
   const clockLabel=()=>timeNames[periodOf(s.hour)];
   const distance=m=>distanceLabel(m,options.metric);
   const setIcon=(id,name)=>uiIcon($(id),name);
@@ -158,7 +159,7 @@ function start(){
   document.addEventListener('visibilitychange',()=>document.hidden?sleepInput():returnInput());
 
   const headings={
-    pause:'Paused',rides:'Bay Rides',history:'Driver log',map:'Coral Bay',runs:'Races & trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
+    book:'City guide',pause:'Paused',rides:'Bay Rides',history:'Driver log',map:'Coral Bay',runs:'Races & trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
   };
   function show(name=''){
     if(s.service&&['garage','runs','rides'].includes(name)){notify('Finish the wash first');return}
@@ -185,6 +186,7 @@ function start(){
       $('backBtn').hidden=name==='pause'||name==='results';
       $('closeBtn').hidden=name==='results';
       if(name==='pause'){driver.storeLog();pauseDetails()}
+      if(name==='book'){set('eyebrow','Coral Bay  /  High Tide');book.open()}
       if(name==='history')showHistory();
       if(name==='rides')showRides();
       if(name==='map'){atlas.overview();mapDetails()}
@@ -193,7 +195,7 @@ function start(){
       if(name==='controls')controls(input.device());
       if(name==='settings')settings();
       if(name==='results')results();
-      const first=panel.querySelector('[data-screen]:not([hidden]) button:enabled:not([hidden])');
+      const first=name==='book'?book.selection():panel.querySelector('[data-screen]:not([hidden]) button:enabled:not([hidden])');
       (first||$('closeBtn')).focus({preventScroll:true});
     }else{
       if(name==='photo')beginPhoto();
@@ -665,7 +667,7 @@ function start(){
     if(code==='KeyX'&&!layer&&s.vehicle?.kind==='boat'){show('rides');return}
     if(code==='KeyB'){muted();return}
     if((code==='KeyP'||code==='Escape')){layer?back():show('pause');return}
-    const section=({KeyY:'rides',KeyI:'history',KeyM:'map',KeyO:'photo',KeyJ:'runs',KeyK:'garage',Slash:'controls'})[code];
+    const section=({Tab:'book',KeyY:'rides',KeyI:'history',KeyM:'map',KeyO:'photo',KeyJ:'runs',KeyK:'garage',Slash:'controls'})[code];
     if(section){show(layer===section?'':section);return}
     if(layer==='photo'){
       if(code==='KeyG')sim.changeWeather((s.weather+1)%3);

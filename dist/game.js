@@ -474,9 +474,12 @@ function game(city,sound,notify,profile=driverHistory()){
     car=closest();
     if(!car&&state.inside){notify(state.inside.hint);return}
     if(!car){notify(state.ped.swim?'Swim closer to a boat':'Move closer to a stopped car');return}
+    boardVehicle(car);
+  }
+  function boardVehicle(car,direct=false){
     if(car.route){heat(1);traffic.unlock(car)}
     changeSeat=null;
-    if(car.kind!=='boat'&&car.kind!=='bike'&&!state.reduceMotion){
+    if(!direct&&car.kind!=='boat'&&car.kind!=='bike'&&!state.reduceMotion){
       const {x,z}=state.ped;
       const side=Math.sign((x-car.x)*cos(car.yaw)+(z-car.z)*sin(car.yaw))||-1;
       changeSeat={car,x,z,side,t:0,entering:true,from:state.camera};
@@ -488,6 +491,7 @@ function game(city,sound,notify,profile=driverHistory()){
       state.parked=null;
     }
     align(car.yaw);
+    if(direct){changeSeat=cameraTarget=null;return}
     if(car.kind==='bike'){sound.cue?.('arrive');notify('Kite 9  ·  Accelerate + rear brake for a wheelie');return}
     if(car.kind!=='boat')sound.door?.();
     if(car.rotor){notify('Tern 4  ·  Lift or choose a scenic flight');return}
@@ -1526,6 +1530,14 @@ function game(city,sound,notify,profile=driverHistory()){
     }
     if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
   }
-  return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,
+  const guide=travelGuide({s:state,physics,player,board:boardVehicle,startRun,practiceArrival,wash,navigate,
+    enter(){seatCooldown=0;enter()},
+    arrive(p){
+      changeSeat=cameraTarget=null;state.receipt=state.departure=null;
+      settle(p);align(p.yaw);seatCooldown=0;fx.clear();setWaypoint(null);
+      state.inside=state.ped&&roomAt(city,p.x,p.y,p.z);
+      state.started=true;state.slow=false;
+    }});
+  return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,guide,
     physics,wash,dispatch,rescue,dive,fishing,visits,trail,taxi,practiceArrival,fixtures,navigate,setWaypoint,parkedTarget,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
 }
