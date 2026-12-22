@@ -103,8 +103,10 @@ function worldData(){
  openSea(floorG);
  floorG.plane(-197,0,420,838,-.034,'@#48494e'); // mainland
  floorG.plane(-672,0,258,642,-.034,'@#48494e');
- floorG.plane(31.5,0,37,838,-.068,'^#f7d69d');
- floorG.quad([49,-.06,-419],[54,-.96,-419],[54,-.96,419],[49,-.06,419],'^#ebce9e');
+ // Share the seam with the sloping beach. A one metre overlap here
+ // left a straight, floating lip above the receding tide.
+ floorG.plane(31,0,36,838,-.068,'^#f7d69d');
+ floorG.quad([49,-.068,-419],[54,-.96,-419],[54,-.96,419],[49,-.068,419],'^#f7d69d');
  floorG.plane(14.8,0,11.6,838,.07,'&#e9c5ab');
  floorG.plane(21.8,0,3,838,.074,'#e59881');
  floorG.plane(23.5,0,.17,838,.078,'#fff2c3');

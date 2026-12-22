@@ -380,10 +380,11 @@ function pelicanIsland(objects,place,geo,props,guests){
     const x=cx+rx*r*sin(t),z=cz+rz*r*cos(t),h=keyCoast(r);
     const road=keyway.nearest(x,z,12.29);
     const low=road?ease01((12.29-abs(road.v))/3.51):0;
-    const y=r<1?h-.017:r===1?.028:-2.74;
+    const shore=max(0,keyShore(x,z));
+    const y=r<1?h-.017:.028-.236*shore-.27*max(0,shore-2.33);
     return [x-cx,y-low*.22,z-cz];
   };
-  const rings=[0,.18,.36,.485,.61,.71,.8,.846,.898,.952,1,1.078];
+  const rings=[0,.18,.36,.485,.61,.71,.8,.846,.898,.952,1,1.033,1.064,1.124,1.183];
   for(let i=1;i<rings.length;i++){
     const r=rings[i-1],R=rings[i];
     for(let j=0;j<108;j++){
@@ -411,7 +412,7 @@ function pelicanIsland(objects,place,geo,props,guests){
   floor.plane(0,5.263,65.027,2.449,.869,'&#dccfae');
   floor.plane(0,17.036,2.959,21.789,.865,'&#e5d1ad');
   for(let j=0;j<10;j++)floor.plane(0,14.419+j*1.466,3.487,.787,.878,'w#bc885b');
-  place(floor,cx,cz,0,0,80,395).sub=true;
+  place(floor,cx,cz,0,0,88,446).sub=true;
   const obstruct=(x,z,w,d,h)=>props.push({x,z,w:w/2,d:d/2,h});
   const veg=[geo(canopy,21,.884),geo(canopy,61,.691),geo(canopy,54,.816),geo(canopy,38,.692)];
   const palms=Array.from({length:6},(_,i)=>geo(palm,127+i,7.3+i*.956));

@@ -555,11 +555,26 @@ vec3 mirror(vec3 ref,vec2 warp,float level){
   return mix(rgb,fallback,smoothstep(.46,.5,edge));
 }
 
+${shoreGL}
 // Signed distance to the froth band. The same wave crosses the wet
 // sand and the shallows, keeping their shared edge free of a painted seam.
 float tide(vec2 q){
-  float edge=49.46+1.142*sin(time*1.17+q.y*.097)+.621*sin(q.y*.387+time*.931);
-  return q.x-edge+.217*sin(q.y*2.14+time*.797)+.144*sin(q.y*1.226-time*1.937);
+  if(q.x<0.)return keyShore(q)-.912+.731*sin(dot(q,vec2(.394,.16))+time*1.86)
+    +.462*sin(.14*q.x+.681*q.y-time*1.35)+.119*sin(2.214*q.x+3.16*q.y+time);
+  float bend=1.187*sin(q.y*.0457)+.521*sin(q.y*.127)+.315*sin(q.y*.277);
+  float edge=48.513+bend+1.173*sin(time*1.89+q.y*.097+sin(q.y*.137-time*.462))
+    +.491*sin(q.y*.387+time*.931);
+  return q.x-min(edge,50.424)+.211*sin(q.y*2.14+time*.797)+.144*sin(q.y*1.226-time*1.937);
+}
+// A short impulse followed by two concentric ripples. Each square has
+// a separate launch time, centre and lifetime. Fade before pixel aliasing.
+vec2 dropRing(vec2 q,float speed){
+  vec2 cell=floor(q);
+  float salt=hash(cell),u=fract(time*speed+salt);
+  vec2 d=fract(q)-.5-vec2(fract(salt*7.674)-.5,fract(salt*17.31)-.5)*.36;
+  float l=length(d),r=l-u*.39;
+  float peak=sin(r*101.)*(1.-smoothstep(.007,.077,abs(r)));
+  return d/max(.029,l)*(1.-u)*peak;
 }
 float turbulence(vec2 q,vec2 grain,inout vec2 slope){
   float best=1e6,along=0.,lengthSoFar=0.,speed=0.,age=1.;
@@ -649,12 +664,18 @@ vec3 sea(vec3 dir,float dist,float shade){
     wake+=turbulence(q,vec2(t.g,b.r),slope);
   bool pond=world.y>.2&&normalHint.y<.5;
   float beach=smoothstep(49.,55.,q.x)*(1.-smoothstep(61.,103.,q.x))*(1.-smoothstep(407.,433.,abs(q.y)));
-  float swell=q.x*.538+time*1.89+.936*sin(q.y*.087+time*.326)+.394*sin(q.y*.212-time*.163);
+  bool isKey=q.y>425.&&q.x< -122.&&q.x> -346.&&q.y<538.;
+  float margin=isKey?keyShore(q):q.x-49.;
+  bool beachZone=isKey||q.x>43.&&abs(q.y)<421.;
   // Long waves come from the same four-corner samples as the boats. Short
   // capillary waves scatter the sun and break up reflected windows and piles.
   vec2 chop=slope*(.223+.123*nearWater+.097*rain);
   vec2 curl=texture(surface,q*vec2(.134,.073)+vec2(.026,-.021)*time).rg-.5;
   chop+=curl*(.067+.118*rain)*nearWater;
+  if(rain>.05&&dist<21.){
+    vec2 pulse=dropRing(q*1.94,1.83)+dropRing(q.yx*2.71+.117,2.24).yx;
+    chop+=rain*.273*pulse*(1.-smoothstep(5.,21.,dist));
+  }
   vec3 n=normalize(vec3(chop.x,pond?2.:1.,chop.y)+vec3(normalHint.x,0.,normalHint.z));
   vec3 ref=reflect(dir,n);
   float glint=max(0.,dot(ref,sun));
@@ -663,14 +684,29 @@ vec3 sea(vec3 dir,float dist,float shade){
   float bed=wear.w;
   if(pond)bed=4.;
   else if(tex.x< -1.)bed=160.;
+  else if(beachZone)bed=max(.0,margin);
   // Shallow sand, turquoise grass beds and the dark blue outer channel.
-  float channel=smoothstep(6.,146.,bed+8.*(salt-.5));
+  vec3 bank=texture(surface,q*vec2(.00323,.00264)).rgb;
+  float bottom=bed+11.6*(salt-.5)+26.*(bank.g-.5);
+  if(isKey)bottom-=8.4;
+  float channel=smoothstep(6.,146.,bottom);
   float reef=texture(surface,q*.004671).g;
-  float shoal=smoothstep(.467,.817,reef+.063*sin(q.y*.39+q.x*.17))*(1.-smoothstep(45.,89.,bed));
+  float shoal=smoothstep(.447,.765,reef+.061*sin(q.y*.39+q.x*.17))*
+    (1.-smoothstep(45.,89.,bed))*smoothstep(2.,12.,bed);
   float dune=smoothstep(0.,14.,bed+3.7*salt-1.85);
   vec3 pool=mix(vec3(.109,.643,.618),vec3(.034,.541,.584),dune);
   pool+=vec3(.194,.128,.059)*(1.-dune)*max(.0,1.-smoothstep(0.,6.9,bed));
   pool=mix(pool,vec3(.011,.368,.348),shoal*.821);
+  if(beachZone&&margin<8.){
+    // Refracted rippled bottom shows through a thin green film, then
+    // gives way to turquoise as the sand drops below the lip of the bar.
+    vec2 floorUV=q+(.076+.31*sat(margin/3.))*slope;
+    float grain=texture(surface,floorUV*.298).b;
+    float ripple=.046*sin(dot(floorUV,vec2(12.47,3.84))+b.r*6.1+8.7*grain);
+    float reach=margin+.881*(b.g-.5)+.423*(t.r-.5);
+    vec3 sandy=mix(vec3(.815,.663,.41),vec3(.374,.736,.607),smoothstep(-1.1,2.3,reach));
+    pool=mix(sandy*(.78+.392*grain+ripple),pool,smoothstep(-.1,6.1,reach));
+  }
   vec3 col=mix(pool,vec3(.013,.173,.262),channel)*(.878+.238*t.r+.177*b.g);
   col*=mix(vec3(.111,.226,.311),vec3(.794,.954,.937),day);
   col*=mix(vec3(1.),vec3(.67,.74,.783),rain)*(.58+.42*shade);
@@ -692,20 +728,37 @@ vec3 sea(vec3 dir,float dist,float shade){
     return col;
   }
   // The tops of storm waves and boat wash fall away into feathered bubbles.
-  float shore=tide(q)+(t.g-.5)*1.031;
-  float foam=smoothstep(.323,.6,wear.y)*smoothstep(.42,.739,salt)*(.266+.65*rain);
-  float lip=sin(swell)-.247*cos(2.*swell)+.22*sin(q.x*.876+q.y*.179+time*2.36);
-  if(shore>-2.&&shore<41.&&abs(q.y)<421.){
-    vec2 beachUV=vec2(q.x+time*.716,q.y+.166*sin(time+q.x));
-    vec3 lace=texture(surface,beachUV*vec2(.49,.286)).rgb;
-    float crest=(1.-smoothstep(.085,.617,abs(shore+(lace.r-.5)*.83)));
-    float bore=beach*(1.-smoothstep(1.,27.,shore))*smoothstep(.52,1.193,lip+salt*.771-.23);
-    foam+=crest*(.45+lace.g)+smoothstep(.461,.685,lace.g*.65+salt*.35)*
-      (1.-smoothstep(.11,2.53,abs(shore-.64)));
-    foam+=bore*smoothstep(.263,.646,.31*salt+.54*lace.b+.19*t.g)*1.197;
-    foam+=.235*beach*smoothstep(.27,.72,lip+t.g*.361)*smoothstep(.471,.691,lace.g);
-    foam*=1.-smoothstep(411.,419.,abs(q.y));
-    col+=beach*vec3(.006,.151,.113)*day*sat(lip);
+  float foam=smoothstep(.314,.611,wear.y)*smoothstep(.418,.677,salt)*(.246+.704*rain);
+  float lip=0.;
+  if(beachZone&&margin> -4.31&&margin<51.){
+    float shore=tide(q)+(t.g-.5)*.873;
+    vec2 uv=q+time*(isKey?vec2(.173,.48):vec2(.79,.0));
+    vec3 lace=texture(surface,(uv+.31*slope)*vec2(.47,.337)).rgb;
+    float net=texture(surface,q*.231-.016*time+.116*curl).g;
+    float frost=.482*lace.g+.235*b.r+.283*net;
+    float inlet=shore+.61*(lace.r-.5)+.416*(net-.5);
+    float lipLine=1.-smoothstep(.077,.393,abs(inlet));
+    float fan=smoothstep(-.436,.216,inlet)*(1.-smoothstep(.313,2.71,inlet+.783*(b.g-.5)));
+    foam+=lipLine*(.37+.63*lace.g)+fan*smoothstep(.393,.642,frost);
+    if(isKey){
+      float run=.707*margin+1.86*time+.671*sin(dot(q,vec2(.24,.31))+time*.492);
+      float crest=smoothstep(.641,1.24,sin(run)+.671*(t.b-.47));
+      float power=smoothstep(.343,.714,bank.g+.47*net-.216);
+      foam+=.81*crest*power*smoothstep(.214,.714,frost)*(1.-smoothstep(3.,11.,margin));
+    }else{
+      vec2 w=waveTrain(q);
+      lip=sin(w.x)-.247*cos(2.*w.x)+.218*sin(q.x*.876+q.y*.179+time*2.36);
+      float bar=7.62+2.11*sin(.131*q.y)+2.97*sin(.0537*q.y)+4.11*(bank.b-.5);
+      float trough=1.-smoothstep(2.4,10.24,abs(margin-bar)+.86*(b.b-.5));
+      float collapse=smoothstep(.32,.913,w.y+(net-.54)*.791+.183*rain);
+      float bore=beach*trough*collapse*smoothstep(.457,1.135,lip+.7*(frost-.419));
+      float crest=beach*smoothstep(.69,1.08,w.y+.117*rain+.469*(b.g-.5))*
+        smoothstep(.871,1.532,lip+.436*(lace.b-.4));
+      foam+=bore*smoothstep(.24,.653,frost)*1.15+.532*crest;
+      foam+=.385*beach*trough*smoothstep(.49,.641,frost)*smoothstep(.179,.91,lip)*collapse;
+      foam*=1.-smoothstep(411.,419.,abs(q.y));
+      col+=beach*vec3(.006,.117,.081)*day*sat(lip)*(.21+.79*collapse);
+    }
   }
   vec2 shoreDelta=max(abs(q-vec2(75.75,-320.5))-vec2(15.75,13.84),vec2(0.));
   if(dot(shoreDelta,shoreDelta)<39.){
@@ -1371,16 +1424,18 @@ void main(){
       }else{
         float dune=texture(surface,s*.041).g-.5;
         float ripple=sin(s.x*16.16+dune*17.8+detail.r*4.45+s.y*1.5)*.034;
-        float swash=smoothstep(44.2,48.62,world.x+detail.g*.85+1.484*dune+.32*sin(.8*time+.81*s.y));
+        bool atKey=s.y>425.&&s.x< -122.&&s.x> -346.;
+        float width=atKey?keyShore(s):s.x-49.;
+        float swash=smoothstep(-4.84,-.53,width+detail.g*.85+1.484*dune+.32*sin(.8*time+.81*s.y));
         vec3 speckle=texture(surface,s*vec2(1.18,1.04)).rgb;
         rgb*=(.929+ripple+detail.g*.18+grain*.37+dune*.211-swash*.251)*lit;
         rgb*=1.-.21*smoothstep(.86,1.,speckle.b)*(1.-smoothstep(3.,24.,dist));
         rgb=mix(rgb,mirror(ref,detail.rg*.062,2.38),swash*(.115+.311*fresnel)*shadow);
         rgb+=pow(facing,26.)*vec3(.43,.32,.211)*swash*shadow;
-        if(world.x>45.71){
+        if(width> -4.6){
           float edge=tide(world.xz)+detail.g*.47;
           vec3 coast=sea(dir,dist,shadow);
-          rgb=mix(rgb,coast,max(smoothstep(-.63,.05,edge),smoothstep(49.9,50.81,world.x)));
+          rgb=mix(rgb,coast,max(smoothstep(-.50,.024,edge),smoothstep(.84,1.641,width)));
         }
       }
     }else if(foliage(mode)){

@@ -3,7 +3,9 @@
 // sampler is used for the triangulated bed, player clearance and reef life.
 function reefBottom(x,z){
   const d=seaDistance(x,z),shelf=ease01((d-2)/6),far=ease01((d-11)/48);
-  const bank=x>48.6&&abs(z)<420?1.76*ease01(d/3.6):1.86*ease01(d/1.66);
+  const beach=x>48.6&&abs(z)<420;
+  const key=z>431&&x> -328&&x< -141&&keyShore(x,z)<11;
+  const bank=key?1.86*ease01((d-1.72)/3.381):beach?1.76*ease01(d/3.6):1.86*ease01(d/1.66);
   const ripple=.28*sin(.134*x+.071*z)+.29*sin(.162*z-.15*x)+.091*sin(.59*x+.273*z);
   return -.512-bank-1.56*shelf-2.483*ease01((d-6)/21)-far*3.771+ripple*shelf;
 }
