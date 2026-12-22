@@ -8,6 +8,7 @@ from mathutils import Vector
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from scene_data import read_scene, position, verify
+from portable import prepare_scene
 
 DEST = HERE.parent / 'Play' / 'High Tide' / 'Sunset Circuit v7.blend'
 if not bpy.app.background or bpy.data.filepath:
@@ -27,7 +28,6 @@ scene.render.resolution_x = 1920
 scene.render.resolution_y = 1080
 scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = 'PNG'
-scene.render.filepath = '//sunset.png'
 scene.render.engine = 'CYCLES'
 scene.cycles.device = 'CPU'
 scene.cycles.samples = 12
@@ -235,5 +235,7 @@ for screen in bpy.data.screens:
             space.shading.cavity_type = 'WORLD'
             space.shading.background_type = 'WORLD'
             space.overlay.show_overlays = False
+prepare_scene()
+scene.render.filepath = '//sunset.png'
 bpy.ops.wm.save_as_mainfile(filepath=str(DEST), compress=True)
 print('Saved', DEST)

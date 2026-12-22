@@ -10,6 +10,7 @@ from math import cos, sin, pi, floor, log2
 from pathlib import Path
 
 import bpy
+from portable import prepare_scene
 import bmesh
 from mathutils import Vector, Matrix
 
@@ -264,6 +265,7 @@ class Studio:
         self.scene.render.film_transparent = False
 
     def save(self, name):
+        prepare_scene()
         PLAY.mkdir(exist_ok=True, parents=True)
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=str(PLAY / (name + '.blend')), compress=True)
