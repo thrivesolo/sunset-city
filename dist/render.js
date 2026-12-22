@@ -274,7 +274,7 @@ function renderer(canvas){
        sources.push([o.x-2*sn,o.y+2.19,o.z-2*cs,2.529,.944*night,.592*night,.277*night]);
        sources.push([o.x-3.77*sn,o.y+.42,o.z-3.77*cs,2.226,.12*night,.56*night,.874*night]);
      }
-     if(o.g.yacht&&!o.g.kestrel&&night>.01){
+     if(o.g.yacht&&!o.g.petrel&&!o.g.kestrel&&night>.01){
        const sn=sin(o.a),cs=cos(o.a);
        const at=(x,y,z,r,R,G,B,a)=>dot(o.x+cs*x+sn*z,o.y+y,o.z+cs*z-sn*x,r,R,G,B,a*night);
        at(0,5.41,-1.94,1.92,1.,.862,.61,.91);
@@ -360,7 +360,7 @@ function renderer(canvas){
  function render(objects,cam,hour,time,settings={}){
    clock=time;
    const w=canvas.width,h=canvas.height,aspect=w/h,fov=Math.tan(cam.fov/2);
-   const axes=lightBasis(cam.yaw,cam.pitch),eye=cam.pos,lens=[aspect*fov,fov],forward=axes[2];
+   const axes=lightBasis(cam.yaw,cam.pitch,cam.roll),eye=cam.pos,lens=[aspect*fov,fov],forward=axes[2];
    const view=projection(eye,axes,lens);
    const quality=settings.quality??1,rain=settings.rain??0,wet=settings.wet??rain;
    const instant=previousHour===undefined||abs(hour-previousHour)>.1||previousQuality!==quality||
@@ -515,7 +515,7 @@ function renderer(canvas){
    gl.uniform4fv(u.wash,cam.pools||emptyWash);
    let berth=0;
    for(const o of objects){
-     if(!o.g.yacht||o.self||(o.x-eye[0])**2+(o.z-eye[2])**2>186**2)continue;
+     if(!o.g.yacht||o.g.petrel||o.self||(o.x-eye[0])**2+(o.z-eye[2])**2>186**2)continue;
      const k=o.g.kestrel;
      shipping.set([o.x,o.z,sin(o.a),cos(o.a),k?1.258:2.27,k?4.09:7.63,o.motion?.[0]||0,o.motion?.[1]||0],berth*8);
      if(++berth>=8)break;

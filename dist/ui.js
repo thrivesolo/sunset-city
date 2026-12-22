@@ -116,7 +116,7 @@ function start(){
   }
   function mixAudio(){
     const p=sim.player(),c=sim.controls();
-    const shore=p.kind==='boat'||p.swim?0:min(abs(p.x-50),abs(p.x+410),abs(p.x+543),abs(p.x+801),abs(abs(p.z)-(p.x< -500?321:419)));
+    const shore=p.flight&&p.airborne?4*p.y:p.kind==='boat'||p.swim?0:min(abs(p.x-50),abs(p.x+410),abs(p.x+543),abs(p.x+801),abs(abs(p.z)-(p.x< -500?321:419)));
     let nearest=Infinity,pan=0,relative=0,closing=0,patrolDistance=Infinity,patrolPan=0;
     const yaw=s.camera.yaw??p.yaw;
     const side=(car,d)=>clamp(((car.x-p.x)*cos(yaw)+(car.z-p.z)*sin(yaw))/max(d,1),-1,1);
@@ -136,9 +136,9 @@ function start(){
     }
     audio.update({speed:roadSpeed(p),throttle:p.kind==='boat'||p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
       submerged:s.camera.submerged,distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
-      spray:sim.fixtures.soundLevel,runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
+      spray:sim.fixtures.soundLevel,plane:!!p.flight,aloft:!!(p.flight&&p.airborne),runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
-      time:s.elapsed,day:s.hour>6.25&&s.hour<18.75,cabin:!!s.camera.cockpit,reduceMotion:s.reduceMotion,
+      time:s.elapsed,day:s.hour>6.25&&s.hour<18.75,cabin:!!s.camera.cockpit||!!p.flight&&s.mode===2,reduceMotion:s.reduceMotion,
       hidden:document.hidden||blurred});
   }
   function muted(){
@@ -208,7 +208,7 @@ function start(){
     const p=sim.player(),name=s.ride?'Sundial Wheel':vesselName(p)|| (p.swim?'Swimming':'On foot');
     uiText($('where').querySelector('b'),s.race?.course.name||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
-    set('dispatchName',p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
+    set('dispatchName',p.flight?'Sky Trail':p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
     $('abandon').hidden=!s.race;
     $('practiceBtn').hidden=!!s.race||!!s.trip||!!s.heat||!s.vehicle||p.kind==='boat';
     $('slowBtn').hidden=!!s.race;
@@ -270,33 +270,34 @@ function start(){
   const dot=document.createElement('i');dot.style.setProperty('--dot','#a7efdc');
   parkedButton.append(dot,carTitle,parkedDistance);$('places').append(parkedButton);
   parkedButton.onclick=()=>{if(s.parked)selectPin(s.parked.x,s.parked.z,s.parked)};
-  for(let item of poi){
+  for(let item of sights){
     const b=document.createElement('button'),dot=document.createElement('i'),label=document.createElement('b');
     dot.style.setProperty('--dot',item.color);b.append(dot,item.name,label);
     b.onclick=()=>selectPin(item.x,item.z,item);$('places').append(b);
   }
   function mapDetails(){
     const w=s.waypoint,r=s.race;
-    $('clearBtn').disabled=!w||!!r||!!s.trip||!!s.rescue;
+    $('clearBtn').disabled=!w||!!r||!!s.trip||!!s.rescue||!!s.tour;
     $('mapHint').replaceChildren();
     if(w||r){
       const b=document.createElement('b');
       b.textContent=r?r.course.name:w.name;
       const route=s.route,walk=route?.walk;
-      const note=s.rescue?'Coast Watch  /  Route locked':s.trip?'Bay Rides  /  Route locked':r?'Remaining  /  Route locked':
+      const note=s.tour?'Sky Trail  /  Ring '+(1+s.tour.index)+' of '+skyTrail.length:s.rescue?'Coast Watch  /  Route locked':s.trip?'Bay Rides  /  Route locked':r?'Remaining  /  Route locked':
         w?.diveSite?'Dive below the red flag':w?.landGoal?'Go ashore and walk to your car':route?.turn==='park'?'Park here and walk':walk?'Walk the last '+distance(walk):'Follow the amber line';
       $('mapHint').append(b,distance(route?.meters||0)+'  ·  '+note);
     }else set('mapHint','Tap a street or a red dive flag. Drag to pan and scroll or pinch to zoom.');
     const parked=sim.parkedTarget();
     parkedButton.hidden=!parked;
     if(parked){
+      parkedButton.disabled=!!s.tour;
       uiText(carTitle,'My '+parked.name);
       parkedButton.classList.toggle('selected',w===s.parked||w?.landGoal===s.parked);
       const route=sim.navigation.describe(sim.player(),parked);
       uiText(parkedDistance,route?distance(route.meters):'—');
     }
     Array.from($('places').children).slice(1).forEach((el,i)=>{
-      const item=poi[i];el.disabled=!!r||!!s.trip||!!s.rescue;
+      const item=sights[i];el.disabled=!!r||!!s.trip||!!s.rescue||!!s.tour;
       el.classList.toggle('selected',item.name===w?.name);
       const dest=sim.navigation.destination(item.x,item.z,item,sim.player());
       const info=sim.navigation.describe(sim.player(),dest);
@@ -315,6 +316,27 @@ function start(){
     uiText(fareTotal.querySelector('span'),log.fares+' completed '+(log.fares===1?'trip':'trips'));
     uiText(fareTotal.querySelector('b'),'$'+log.tips.toLocaleString('en-US'));
     list.replaceChildren();$('activeTrip').hidden=!r;
+    if(s.vehicle?.flight){
+      const tour=s.tour;
+      set('panelTitle','Sky Trail');set('cancelFare','End flight trial');
+      uiText(fareTotal.querySelector('span'),log.landings+' water landings');
+      uiText(fareTotal.querySelector('b'),log.flyby?'Best  '+elapsedText(log.flyby):skyTrail.length+' rings');
+      $('activeTrip').hidden=!tour;
+      set('ridesHint',tour?'Ring '+(tour.index+1)+' of '+skyTrail.length+'  ·  '+s.waypoint.name:
+        'Follow the amber rings over both islands. The first ring starts the clock.');
+      const touch=options.touch===1||input.device()==='touch';
+      const [up,down,fast,land]=touch?['Up pedal','down pedal','Boost','Land']:
+        input.device()==='gamepad'?['RT','LT','LB','A']:['W','S','Shift','Space'];
+      set('ratingsTip',up+' to climb, '+down+' to descend. Release to fly level. Hold '+fast+' to go faster. Hold '+land+' over open water for landing.');
+      if(!tour){
+        const btn=document.createElement('button'),desc=document.createElement('span');
+        const name=document.createElement('b'),info=document.createElement('small'),arrow=document.createElement('strong');
+        name.textContent='Start Sky Trail';info.textContent=log.flyby?'Beat your best time':'Unlock Sunburst paint';
+        desc.append(name,info);arrow.textContent='→';btn.append(desc,arrow);
+        btn.onclick=()=>{show();if(!sim.trail.start())notify('Trail unavailable')};list.append(btn);
+      }
+      return;
+    }
     if(boat){
       uiText(fareTotal.querySelector('span'),log.rescues+' completed '+(log.rescues===1?'rescue':'rescues'));
       uiText(fareTotal.querySelector('b'),'$'+log.rescuePay.toLocaleString('en-US'));
@@ -355,13 +377,15 @@ function start(){
     }
     set('ratingsTip',boat?'Stop at each marker and use the enter button. Bring the swimmer to the green buoys. The clock sets the bonus. You can finish at any time.':'Choose a destination. Stop in the green ring to collect your rider. Smooth, timely trips earn tips. There is no time limit.');
   }
-  $('cancelFare').onclick=()=>{show();if(s.rescue)sim.rescue.cancel();else sim.dispatch.cancel()};
+  $('cancelFare').onclick=()=>{show();if(s.tour)sim.trail.cancel();else if(s.rescue)sim.rescue.cancel();else sim.dispatch.cancel()};
   function showHistory(){
     const p=driver.profile,list=$('totals'),precise=m=>precisionDistance(m,options.metric);
     const format=m=>options.metric?(m/1000).toFixed(2)+' km':(m/1609.344).toFixed(2)+' mi';
     const values=[['Best chain',p.bestChain.toLocaleString('en-US')+' pts'],['Longest jump',precise(p.bestJump)],
       ['Longest drift',precise(p.bestDrift)],['Behind the wheel',format(p.drive)],['On foot and swimming',format(p.walk)],
-      ['At sea',format(p.sail)],['Diving',discCount(p)+' / '+sunDiscs.length+' discs  ·  '+precise(p.deepest)],['Coast Watch',p.rescues+' saved  ·  $'+p.rescuePay],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Trials completed',records.size+' / '+runCatalog.length]];
+      ['At sea',format(p.sail)],['Airborne',format(p.flight)+'  ·  '+precise(p.peakHeight)+' high'],
+      ['Smooth landings',p.softLandings+' / '+p.landings],['Sky Trail',p.flyby?elapsedText(p.flyby):'—'],
+      ['Diving',discCount(p)+' / '+sunDiscs.length+' discs  ·  '+precise(p.deepest)],['Coast Watch',p.rescues+' saved  ·  $'+p.rescuePay],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Trials completed',records.size+' / '+runCatalog.length]];
     list.replaceChildren();
     for(const [title,value] of values){
       const row=document.createElement('div'),b=document.createElement('b');
@@ -453,6 +477,7 @@ function start(){
     if(k===3&&!records.size)return 'Finish a trial';
     if(k===4&&!d.rescues)return 'Complete a rescue';
     if(k===5&&discCount(d)<3)return 'Collect three sun discs';
+    if(k===6&&!d.flyby)return 'Finish Sky Trail';
     return '';
   }
   function choosePaint(index){

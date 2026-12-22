@@ -46,10 +46,10 @@ function createCluster(canvas){
   }
   return function draw(car,metric){
     const speed=round(roadSpeed(car)*(metric?3.6:2.23694)),boat=car.kind==='boat';
-    const gear=car.speed<-.13?'R':abs(car.speed)<.13?'N':boat?'D':String(max(1,car.gear||1));
+    const gear=car.flight&&car.airborne?'F':car.speed<-.13?'R':abs(car.speed)<.13?'N':boat?'D':String(max(1,car.gear||1));
     const rpm=boat?clamp(car.rpm/car.spec.redline):clamp((car.rpm||876)/7600);
     const damaged=!!car.damage?.engine;
-    const status=damaged?'Low power':car.cruise||(car.burnout>.21?'Burnout':
+    const status=car.flight&&car.airborne?(car.flight.stalled?'Stall':car.flight.flaps>.41?'Flaps':'Air'):damaged?'Low power':car.cruise||(car.burnout>.21?'Burnout':
       car.absPulse>.5?'ABS':car.slip>.31?'Sliding':car.surface==='sand'?'Sand':car.surface==='grass'?'Grass':'');
     const key=[car.kind,speed,gear,round(rpm*64),metric,status,car.blink].join('-');
     if(previous===key)return;
@@ -111,34 +111,42 @@ function createDashboard(sim,atlas,options){
   const distance=m=>distanceLabel(m,options.metric);
   function instrument(now,device){
     const p=sim.player(),car=s.vehicle,boat=car?.kind==='boat',r=s.race;
-    const mode=s.ride?'ride':boat?'boat':car?'car':p.swim?'swim':'walk',pad=device==='gamepad';
+    const mode=s.ride?'ride':p.flight?'plane':boat?'boat':car?'car':p.swim?'swim':'walk',pad=device==='gamepad';
     const touch=options.touch===1||options.touch===0&&device==='touch';
     const reduced=options.lite;
     const intro=hintTime===Infinity;
     if(prevVehicle!==car||mode!==priorMode||device!==previousDevice){
       root.classList.toggle('walk',!car);root.classList.toggle('riding',!!s.ride);
-      const noun=boat?'Sail':car?'Drive':p.swim?'Swim':'Walk';
+      const noun=p.flight?'Fly':boat?'Sail':car?'Drive':p.swim?'Swim':'Walk';
       uiText($('move'),noun);uiText($('moveKey'),pad?(car?'RT':'L'):'WASD');
       uiText($('brakeKey'),pad?(p.swim?'LB':'A'):p.swim?'Shift':'Space');
-      uiText($('brake'),boat?'Slow':car?'Handbrake':p.swim?'Swim fast':'Jump');
+      uiText($('brake'),p.flight?'Land':boat?'Slow':car?'Handbrake':p.swim?'Swim fast':'Jump');
       uiText($('enterKey'),p.swim?pad?'A':'Space':pad?'Y':'F');
       uiText($('enter'),p.swim?'Dive':car?'Exit':'Enter');
       uiText($('runKey'),pad?'D-Pad ↓':'J');
-      uiText(exit,car?'Exit':'Enter');uiText(slide,boat?'Slow':car?'Slide':p.swim?'Dive':'Jump');
-      uiText(sprint,car?'Cruise':p.swim?'Fast':'Run');
+      uiText(exit,car?'Exit':'Enter');uiText(slide,p.flight?'Land':boat?'Slow':car?'Slide':p.swim?'Dive':'Jump');
+      uiText(sprint,p.flight?'Boost':car?'Cruise':p.swim?'Fast':'Run');
       sprint.hidden=boat;slide.hidden=false;
       $('runKey').parentElement.hidden=!car||boat;
       $('rescueHint').hidden=!boat;uiText($('rescueHint').querySelector('kbd'),pad?'B':'X');
       $('duckHint').hidden=mode!=='walk';
       crouch.hidden=mode!=='walk'&&mode!=='car'&&!boat;
-      if(boat)uiText(crouch,'Rescue');
+      if(boat){
+        uiText(crouch,p.flight?'Trail':'Rescue');
+        uiText($('rescueHint').querySelector('span'),p.flight?'Sky Trail':'Coast Watch');
+        $('pedals').children[0].setAttribute('aria-label',p.flight?'Descend or reverse':'Brake or reverse');
+        $('pedals').children[1].setAttribute('aria-label',p.flight?'Climb or take off':'Accelerate');
+      }else{
+        $('pedals').children[0].setAttribute('aria-label','Brake or reverse');
+        $('pedals').children[1].setAttribute('aria-label','Accelerate');
+      }
       if(mode==='car')uiText(crouch,'Hazards');
       uiText($('duckHint').querySelector('kbd'),pad?'B':'X');
       $('speed').hidden=!car;prevVehicle=car;priorMode=mode;previousDevice=device;
       if(!intro||s.started)hintTime=now+3700;
       lastMap=-1000;
     }
-    sprint.hidden=boat||!!car&&(!!r||!!s.practice||!!s.heat);
+    sprint.hidden=boat&&!p.flight||!!car&&(!!r||!!s.practice||!!s.heat);
     $('diveHint').hidden=mode!=='walk'||pad;
     $('dive').hidden=mode!=='walk';
     $('stuntHint').hidden=mode!=='car'||pad||!!s.practice||!!s.heat||!!s.trip;
@@ -176,10 +184,24 @@ function createDashboard(sim,atlas,options){
     stage.hidden=!r;exit.hidden=!!r;
     const ticket=s.trip,receipt=s.receipt,rescue=s.rescue;
     if(boat)uiText(exit,rescue?rescue.stage==='locate'?'Help':'Land':'Exit');
-    tripCard.hidden=!!r||!!s.heat||!ticket&&!receipt&&!rescue;
+    tripCard.hidden=!!r||!!s.heat||!ticket&&!receipt&&!rescue&&!p.flight;
+    if(p.flight&&p.airborne)exit.hidden=true;
     root.classList.toggle('onTrip',!tripCard.hidden);
     if(!tripCard.hidden){
-      if(rescue){
+      if(p.flight){
+        const f=p.flight,run=s.tour;
+        const altitude=h=>round(max(0,h)*(options.metric?1:3.28084))+(options.metric?' m':' ft');
+        const rate=p.vy*(options.metric?1:3.28084);
+        const key=touch?'Land':pad?'A':'Space';
+        const note=run?(run.approach?'Circle back':s.waypoint.name+'  ·  '+altitude(s.waypoint.y+.42)):
+          p.airborne?key+' to land on water':(touch?'Up pedal':pad?'RT':'W')+' to take off';
+        const glyph=rate<-.7?'↓ ':rate>.7?'↑ ':'→ ';
+        uiText($('tripPhase'),run?'Sky Trail  /  '+(run.index+1)+' of '+skyTrail.length:'Petrel 6');
+        uiText($('tripPay'),run?elapsedText(run.time):p.airborne?glyph+abs(rate).toFixed(1)+(options.metric?' m/s':' ft/s'):'On water');
+        uiText($('tripName'),p.airborne?altitude(p.y+.42)+(run?'  '+glyph:''):'Seaplane');
+        uiText($('tripHint'),f.caution||note);
+        comfort.style.transform='scaleX('+clamp(run?run.index/skyTrail.length:(p.y+.42)/136)+')';
+      }else if(rescue){
         const pickup=rescue.stage==='locate',k=rescue.transfer;
         const key=pad?'Y':touch?'Tap':'F';
         const help=pickup?'Help swimmer':'Bring ashore';
@@ -300,7 +322,7 @@ function createDashboard(sim,atlas,options){
       uiText($('feet').querySelector('span'),disc?.ready?'Collect sun disc':rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
         (ready.kind==='boat'?'Board ':'Enter ')+vesselName(ready));
     }
-    hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7);
+    hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7&&!p.flight);
   }
   return {instrument,refresh(){lastMap=-1000}};
 }

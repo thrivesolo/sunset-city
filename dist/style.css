@@ -504,3 +504,14 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
   #breath {top:calc(var(--top) + 43px);width:180px;padding:7px 10px;font-size:11px}
   #breath small {font-size:10px}
 }
+
+/* Leave both thumb zones free and give the dive gauge its own side. */
+@media (orientation:portrait) and (max-width:700px){
+  #hud.touch #breath {left:auto;right:var(--right);width:clamp(151px,49vw,194px);top:calc(var(--top) + 44px)}
+  #hud.touch #breath small {white-space:normal}
+  #hud.touch ~ #toast:not(.inPhoto) {top:auto;bottom:calc(var(--bottom) + clamp(180px,25vh,244px));padding:9px 14px;width:max-content;max-width:82%}
+}
+@media (max-height:420px) and (orientation:landscape) and (max-width:620px){
+  #hud.touch ~ #toast:not(.inPhoto) {top:var(--top);max-width:34vw;font-size:10px;padding:8px 10px}
+  #hud.touch #time {display:none}
+}

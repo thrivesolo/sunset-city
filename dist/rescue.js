@@ -19,7 +19,7 @@ function coastWatch(state,navigation,setWaypoint,sound,notify,fx){
   const water=navigation.sea;
   function offers(){
     const b=state.vehicle;
-    if(!b||b.kind!=='boat'||state.trip||state.heat||state.race||state.rescue)return [];
+    if(!b||b.kind!=='boat'||b.flight||state.trip||state.heat||state.race||state.rescue)return [];
     const list=[];
     coastCalls.forEach(([name,rider,seed,x,z,landing,tx,tz],id)=>{
       const caller={x,z,name,marine:true,swim:true},to={id,x:tx,z:tz,name:landing,marine:true};

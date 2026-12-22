@@ -355,13 +355,13 @@ function createSound() {
     const speed=bound(state.speed||0,0,60);
     const power=bound(Number(state.throttle)||0,0,1),wanted=bound(state.police||0,0,5);
     const boat=vehicle==='boat',cabin=state.cabin,wet=state.wet||0;
-    const rev=boat?bound(((state.rpm||795)-795)/(state.runabout?5475:3955),0,1):bound(((state.rpm||876)-876)/6494,0,1);
-    const factor=boat?(state.runabout?1.241:.772):vehicle==='classic'?.872:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
+    const rev=boat?bound(((state.rpm||795)-795)/(state.plane?2045:state.runabout?5475:3955),0,1):bound(((state.rpm||876)-876)/6494,0,1);
+    const factor=boat?(state.plane?1.133:state.runabout?1.241:.772):vehicle==='classic'?.872:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
     const pitch=factor*(27.1+rev*87.3+power*1.41+.43*Math.sin(now*21.6)+.23*Math.sin(now*13.8));
     const shore=bound(1-(state.distanceToSea??300)/138,0,1);
     edgeSounds(now,state,shore,rev);
     const shifting=state.shift>0||now-shiftAt<.09;
-    const ratios=[1,1.004,2.002,3.01,8.003];
+    const ratios=state.plane?[.526,1,1.501,2.991,4.52]:[1,1.004,2.002,3.01,8.003];
     rumble.forEach((node,i)=>glide(node.frequency,pitch*ratios[i],shifting?.033:.047));
     glide(rumble.filterNode.frequency,(239+rev*459+power*657)*(cabin?.72:1));
     glide(motor.gain,vehicle?(.118+rev*.083+power*.112)*(shifting?.51:1)*(cabin?.775:1):0,.031);
@@ -370,8 +370,8 @@ function createSound() {
     const rough=state.surface==='sand'||state.surface==='grass';
     const slip=boat?0:bound(state.slip||0,0,1);
     glide(contact.frequency,rough?459:boat?1459+speed*34+state.slam*549:855+speed*15+wet*884,.17);
-    glide(tires.gain,vehicle?Math.min(1,speed/35)*(boat?.24+state.slam*.161:rough?.198:.084+wet*.075)*(cabin?.56:1):0);
-    glide(wind.gain,Math.pow(speed/60,1.75)*(cabin?.071:.133),.143);
+    glide(tires.gain,vehicle&&!state.aloft?Math.min(1,speed/35)*(boat?.24+state.slam*.161:rough?.198:.084+wet*.075)*(cabin?.56:1):0);
+    glide(wind.gain,Math.pow(speed/60,1.75)*(state.aloft?cabin?.168:.327:cabin?.071:.133),.143);
     glide(squeal.gain,vehicle&&!rough?slip*.174*bound(speed/8+(state.burnout||0),0,1):0,.036);
     glide(skidBand.frequency,1560+Math.sin(now*22)*118-slip*328,.041);
     glide(skidTone.frequency,691+speed*6.34+Math.sin(now*12.2)*22+Math.sin(now*29.4)*26,.025);

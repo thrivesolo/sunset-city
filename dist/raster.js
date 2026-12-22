@@ -42,13 +42,20 @@ function softwareRenderer(canvas,mirrorPass=false){
        kind===12?(x*o.vehicle?.[3]>0?-Math.sign(x)*o.vehicle[2]*1.041:0):
        kind===13?0:kind===14||kind===15?steer:kind===16||kind===20?steer*1.14:
        kind===17?motion[0]*4.49:kind===18?min(1,.115+.899*motion[0])*4.49:kind===19?(.38-pitch*2.3)*4.49:
-       kind===10?time*38:kind===11?time*1.93:-steer;
+       kind>=29&&kind<=34?4.38*((kind<33?o.vehicle[kind-29]:kind===33?.5+roll*.374:.5-pitch*.61)-.5):
+       kind===24?motion[0]:kind===10?time*38:kind===11?time*1.93:-steer;
      const ca=cos(angle),sa=sin(angle);
      const spring=hub?o.car?.travel?.[(z<0?0:2)+(x<0?0:1)]||0:0;
      const lock=hub&&z<0?(o.toe?.[hubIndex]??steer):0,cl=cos(lock),sl=sin(lock);
      for(let i=start*9;i<end*9;i+=9){
        const u=src[i]-x,v=src[i+1]-y,t=src[i+2]-z;
-       if(hub){
+       if(kind===24){
+         w[i]=x+u*ca-v*sa;w[i+1]=y+u*sa+v*ca;
+       }else if(kind>=25&&kind<=28){
+         const a=kind===25?Math.sign(u)*o.vehicle[2]:kind===26?-o.vehicle[0]:kind===27?steer*.389:o.vehicle[1];
+         if(kind===27){w[i]=x+u*cos(a)-t*sin(a);w[i+2]=z+t*cos(a)+u*sin(a)}
+         else{w[i+1]=y+v*cos(a)-t*sin(a);w[i+2]=z+t*cos(a)+v*sin(a)}
+       }else if(hub){
          const q=v*sa+t*ca;
          w[i]=x+u*cl-q*sl;w[i+1]=y+v*ca-t*sa+spring;w[i+2]=z+u*sl+q*cl;
        }else if(kind===3){
@@ -179,7 +186,7 @@ function softwareRenderer(canvas,mirrorPass=false){
  function draw(objects,cam,hour,time,settings={}){
    cockpit(objects,cam,hour,time,settings);
    resize();depth.fill(0);lens=H*.5/tan(cam.fov*.5);
-   const [r,u,f]=lightBasis(cam.yaw,cam.pitch),eye=cam.pos,alt=sin((hour-6.25)*PI/12);
+   const [r,u,f]=lightBasis(cam.yaw,cam.pitch,cam.roll),eye=cam.pos,alt=sin((hour-6.25)*PI/12);
    const day=clamp((alt+.14)*6),dusk=1-clamp((alt-.115)*2.65);
    const light=norm([.68,max(.55,alt*1.45),-.87]),sun=norm([.315,max(.095,abs(alt)),-.96]);
    const tint=(night,noon,late)=>mix(night,mix(noon,late,dusk),day);

@@ -185,6 +185,7 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
   // point on the facing street when the pin falls inside a building.
   function destination(x,z,site,player){
     let target=site?{x:site.x,z:site.z}:{x,z};
+    if(player.flight&&player.airborne)return {...target,name:site?.name||zone(target.x,target.z),marine:true};
     const marine=player.swim||player.kind==='boat';
     if(marine){
       const closest=sea.point(target);
@@ -218,6 +219,7 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
   }
   function describe(player,target,customPath=null){
     if(!target)return null;
+    if(player.flight&&(player.airborne||target.gate!==undefined))return airRoute(player,target);
     const direct=target.marine||player.kind==='boat'||player.swim;
     const stop=!direct&&!customPath&&player.kind&&target.driveEnd?target.driveEnd:target;
     const path=customPath?customPath.slice():direct?sea.path(player,target):network.path(player,stop);

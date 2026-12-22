@@ -2,7 +2,7 @@
 // The local front is -Z. A full gait cycle begins at the left heel strike.
 // One-shot actions use the same phase range but sample the endpoint as well.
 function person(g,seed,phase=0,pace=0,action='walk',detail=false){
-  const helm=action==='helm',hero=seed===0,near=hero||detail,officer=seed>=80&&seed<=83;
+  const aviator=action==='aviator',helm=action==='helm'||aviator,hero=seed===0,near=hero||detail,officer=seed>=80&&seed<=83;
   const idle=action==='idle',wave=action==='wave'||action==='help',crouch=action==='crouch';
   const coupeSeat=action==='coupeSeat',coupe=action==='pilot'||action==='rider';
   const jump=action==='jump',land=action==='land',swim=action==='swim'||action==='help',seat=action==='seat'||coupeSeat;
@@ -528,7 +528,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
       wrist=s<0?spine(-.138,1.328,-.216):spine(.247,1.337+.041*sin(phase),-.516);
       elbow=joint(shoulder,wrist,[.371*s,-1,.128],.309,.267);
     }else if(helm){
-      wrist=[s*.186,1.146,-.356];elbow=joint(shoulder,wrist,[s*.25,-1,.116],.309,.267);
+      wrist=aviator?[s*.143,1.112,-.456]:[s*.186,1.146,-.356];elbow=joint(shoulder,wrist,[s*.25,-1,.116],.309,.267);
     }else if(coupe||coupeSeat){
       // The wrist is behind the rim by one palm length. Keep both hands
       // on the wheel until the driver reaches for the door with the outer arm.
@@ -629,7 +629,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
     }else strap(wrist,hand(.147,0,.032*curl),.038,.026,skin,5);
     if(rig)region('hand',s);
   }
-  if(helm)(g.parts??=[]).push([armsBegin,g.n/9,20,-.536,1.171,-.13]);
+  if(helm&&!aviator)(g.parts??=[]).push([armsBegin,g.n/9,20,-.536,1.171,-.13]);
   else if(seated&&!passenger)(g.parts??=[]).push([armsBegin,g.n/9,9,-.401,coupe?.824:.827,-.22]);
 
   const headStart=g.n;
@@ -831,7 +831,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
     raw[i]=x;raw[i+1]=y;
     if(helm){
       // Boat coordinates use +Z as the bow, with a higher driving position.
-      raw[i]=-.536-x;raw[i+1]=y+.062;raw[i+2]=-.559-z;
+      raw[i]=(aviator?.368:-.536)-x;raw[i+1]=y+(aviator?.651:.062);raw[i+2]=(aviator?-.119:-.559)-z;
       if(raw[i+7]>8){raw[i+7]=20-raw[i+7];raw[i+8]-=6*Math.sign(raw[i+8])}
     }else if(dine){
       raw[i+1]=.55+(y-.941*sy);raw[i+2]-=.017;

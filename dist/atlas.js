@@ -86,7 +86,7 @@ function createAtlas(city,sim,onPin){
     let yaw=0,origin=map,k=min(W/1020,H/976)*map.zoom;
     if(small){
       origin=p;yaw=s.camera.yaw??p.yaw;
-      const target=W/(p.kind==='boat'?370:p.kind?245+abs(p.speed)*2.73:162);
+      const target=W/(p.flight&&p.airborne?581:p.kind==='boat'?370:p.kind?245+abs(p.speed)*2.73:162);
       miniScale=approach(miniScale,target,8,.05);k=miniScale;
     }else if(course){
       const xs=course.nodes.map(n=>n.x),zs=course.nodes.map(n=>n.z);
@@ -147,7 +147,8 @@ function createAtlas(city,sim,onPin){
         c.fillStyle=car.route?'#435969':'#ffcf7e';c.fillRect(-1.49,-2.6,2.98,5.2);c.restore();
       }
       for(let b of s.boats)if(b!==p)mark(b,()=>{
-        c.rotate(b.yaw-yaw);c.fillStyle=b.crew?'#639aaa':'#90ede9';c.beginPath();
+        c.rotate(b.yaw-yaw);
+        if(b.flight){c.fillStyle='#f49f64';c.scale(.79,.79);c.fill(marks.plane);return}c.fillStyle=b.crew?'#639aaa':'#90ede9';c.beginPath();
         if(b.body.g.kestrel)c.scale(.83,.83);
         c.moveTo(0,-4.6);c.lineTo(2.59,.16);c.lineTo(2.22,3.5);c.lineTo(-2.22,3.5);c.lineTo(-2.59,.16);
         c.closePath();c.fill();c.strokeStyle='#20444c';c.lineWidth=1;c.stroke();
@@ -161,6 +162,13 @@ function createAtlas(city,sim,onPin){
       }
     }
     const path=course?course.nodes:s.route?.path;
+    if(s.tour&&!course){
+      const gates=skyTrail.slice(s.tour.index);
+      c.save();c.setLineDash([5,5]);line(gates,2,'#92e3f6a3');c.restore();
+      for(const gate of gates.slice(1))mark(gate,()=>{
+        fillCircle(3.7,'#102536');fillCircle(2.6,'#89dfef');
+      });
+    }
     if(path){
       const color=course||run||s.trip||s.rescue?'#7df3d9':'#ffb649';
       line(path,small?6:7,'#0a1726e0');line(path,small?3.34:4.46,color);
@@ -172,7 +180,7 @@ function createAtlas(city,sim,onPin){
       line(s.route.leg,5.2,'#0a1726de');line(s.route.leg,2.93,'#ffce7a');
       c.restore();
     }
-    if(!run&&!course)for(let item of poi){
+    if(!run&&!course)for(let item of sights){
       if(s.waypoint?.name===item.name||small&&range2D(item,p)*k<20)continue;
       mark(item,()=>{
         const r=small?9:clamp(k*19,10,15);
@@ -258,8 +266,9 @@ function createAtlas(city,sim,onPin){
     if(!course)mark(p,()=>{
       c.rotate((p.kind?p.yaw:s.camera.yaw??p.yaw)-yaw);
       if(small)c.scale(.846,.846);
-      c.strokeStyle='#0a1826';c.lineWidth=4.59;c.stroke(arrow);
-      c.fillStyle='#fff';c.fill(arrow);
+      const icon=p.flight?marks.plane:arrow;
+      c.strokeStyle='#0a1826';c.lineWidth=4.59;c.stroke(icon);
+      c.fillStyle='#fff';c.fill(icon);
     });
     c.restore();
     if(small){
@@ -312,11 +321,11 @@ function createAtlas(city,sim,onPin){
   large.onpointerup=large.onpointercancel=large.onlostpointercapture=e=>{
     if(!pointers.has(e.pointerId))return;
     pointers.delete(e.pointerId);previous=centroid();
-    if(e.type!=='pointerup'||pan||s.race||s.trip||s.rescue)return;
+    if(e.type!=='pointerup'||pan||s.race||s.trip||s.rescue||s.tour)return;
     const q=local(e),x=map.x+q.x/scale,z=map.z+q.z/scale;
     const site=s.parked&&hypot(x-s.parked.x,z-s.parked.z)*scale<13?s.parked:
       sunDiscs.find(v=>!(s.profile.discs&v.mask)&&hypot(x-v.x,z-v.z)*scale<10)||
-      poi.find(v=>hypot(x-v.x,z-v.z)*scale<17);
+      sights.find(v=>hypot(x-v.x,z-v.z)*scale<17);
     onPin(x,z,site);
   };
   return {overview,locate,zoom,refresh:()=>paint(large),radar:()=>paint(mini),course:trial=>paint($('course'),trial)};

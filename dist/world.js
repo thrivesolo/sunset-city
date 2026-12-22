@@ -28,6 +28,10 @@ const poi=[
  {x:-624,z:145,name:'Airfield',symbol:'plane',color:'#ffdc70'},
  {x:-97,z:-336,name:'Skyline',symbol:'city',color:'#d49dfc'}
 ];
+// Destinations on the visitor map can have their own walk-up entrances.
+const sights=poi.concat([
+ {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'}
+]);
 function zone(x,z){
  if(!land(x,z))return x>-400?'Coral Sea':'Azure Bay';
  if(abs(x+48)<39&&abs(z-240)<39)return 'Drift Plaza';

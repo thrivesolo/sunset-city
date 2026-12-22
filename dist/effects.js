@@ -227,7 +227,7 @@ function roadEffects(){
       }
     }
     tracks.step(dt,p,wet);
-    if(walk&&p.dive>.248)return;
+    if(walk&&p.dive>.248||p.flight&&p.airborne)return;
     if(walk&&p.pace&&onGround){
       const stride=floor(p.phase/PI);
       if(lastStep!==stride){
@@ -319,7 +319,7 @@ function wakeTrail(){
     return [p.x+lead*sin(p.yaw),p.z-lead*cos(p.yaw)];
   }
   function record(p,dt){
-    if(p.dive>.281||!p.swim&&p.kind!=='boat'){owner=null;return}
+    if(p.flight&&p.airborne||p.dive>.281||!p.swim&&p.kind!=='boat'){owner=null;return}
     const [x,z]=bow(p);
     if(owner!==p||hypot(x-samples[0],z-samples[1])>7){
       owner=p;age=0;
@@ -340,7 +340,7 @@ function wakeTrail(){
     const [x,z]=bow(p);
     const trail=samples.slice();
     trail[0]=x;trail[1]=z;
-    return {trail,kind:p.swim?2:p.body.g.kestrel?3:1};
+    return {trail,kind:p.swim?2:p.flight||p.body.g.kestrel?3:1};
   }
   return {record,view,clear(){owner=null}};
 }

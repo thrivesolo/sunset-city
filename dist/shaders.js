@@ -234,6 +234,20 @@ void main(){
         curved=true;
       }
     }
+    if(extra.w==24.){
+      if(vehicle.w>.5)v=extra.xyz;
+      else v.xy=rotate(motion.x)*(v.xy-extra.xy)+extra.xy;
+    }
+    if(extra.w>=29.&&extra.w<=34.){
+      float value=extra.w==29.?vehicle.x:extra.w==30.?vehicle.y:extra.w==31.?vehicle.z:
+        extra.w==32.?vehicle.w:extra.w==33.?(.5+motion.w*.374):.5-motion.z*.61;
+      v.xy=rotate(4.38*(value-.5))*(v.xy-extra.xy)+extra.xy;
+    }
+    if(extra.w==25.||extra.w==26.||extra.w==28.){
+      float angle=extra.w==25.?sign(v.x)*vehicle.z:extra.w==26.?-vehicle.x:vehicle.y;
+      v.yz=rotate(angle)*(v.yz-extra.yz)+extra.yz;
+    }
+    if(extra.w==27.)v.xz=rotate(motion.y*.389)*(v.xz-extra.xz)+extra.xz;
     if(extra.w==21.){
       float a=smoothstep(-.124,.209,v.z);
       v.x+=a*.056*sin(motion.x-16.*v.z);
@@ -281,6 +295,9 @@ void main(){
   if(uv.x>8.&&uv.x<=11.01&&abs(uv.y)>=1.99&&color.a<10.){
     vec2 n=vec2(uv.x-10.,uv.y-3.*sign(uv.y));
     vec3 h=vec3(n,sqrt(max(0.,1.-dot(n,n)))*sign(uv.y));
+    if(extra.w==24.)h.xy=rotate(motion.x)*h.xy;
+    if(extra.w==25.||extra.w==26.||extra.w==28.)h.yz=rotate(extra.w==25.?sign(pos.x)*vehicle.z:extra.w==26.?-vehicle.x:vehicle.y)*h.yz;
+    if(extra.w==27.)h.xz=rotate(motion.y*.389)*h.xz;
     if(extra.w==14.||extra.w==15.)h.xz=rotate(motion.y)*h.xz;
     if(extra.w==23.)h.xy=rotate((.164+.679*sin(motion.x)+.116*sin(2.*motion.x))*sign(pos.x))*h.xy;
     if(extra.w==21.)h.xz=rotate(.519*cos(motion.x-16.*pos.z)*smoothstep(-.124,.209,pos.z))*h.xz;
@@ -879,6 +896,19 @@ void main(){
     float scattered=step(.83,albedo.r);
     frag=vec4(col*.69,mix(.14+.48*a+.18*f,.58+.36*a,scattered));return;
   }
+  if(mode==-30.){
+    // Integrate a transparent arc at speed instead of showing a rapidly
+    // aliasing solid blade in the windscreen.
+    vec2 p=tex*2.-1.;
+    float r=length(p);
+    if(r>1.||r<.156)discard;
+    float a=atan(p.y,p.x);
+    float pass=.42+.39*cos(3.*a-time*17.+r*.6)+.12*cos(6.*a-time*34.+r*.6);
+    vec3 col=mix(albedo,vec3(.941,.876,.706),smoothstep(.787,.83,r));
+    float tips=smoothstep(.781,.879,r);
+    float opacity=(.119+.151*pass+.122*tips)*(1.-smoothstep(.96,1.,r));
+    frag=vec4(col*(.183+.456*day),opacity);return;
+  }
   if(mode==-23.){
     float edge=pow(1.-sat(abs(dot(n,dir))),3.);
     vec3 ref=reflect(dir,n);
@@ -995,7 +1025,7 @@ void main(){
     // grazing angles. Keep the darker tint on the lower body panels.
     if(enamel&&trim.x>.5){
       float u=smoothstep(.07,.873,1.-sat(-dot(n,dir))+.124*dot(n,light));
-      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):trim.x<4.5?vec3(1.,.786,.189):vec3(.078,.872,.693);
+      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):trim.x<4.5?vec3(1.,.786,.189):trim.x<5.5?vec3(.078,.872,.693):vec3(1.,.201,.097);
       float v=clamp(max(albedo.r,max(albedo.g,albedo.b))*1.628,.13,1.);
       albedo=mix(albedo*1.13,side*v,u);
       float flake=texture(surface,world.xz*1.82+world.y*vec2(.97,1.17)).b;

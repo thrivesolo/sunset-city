@@ -32,6 +32,7 @@ const materialCodes=Object.freeze({
   'l':-27, // sea floor
   'a':-28, // eelgrass
   'c':-29, // live coral
+  'b':-30, // translucent arc swept by a propeller
   'u':-26, // aerated water at a broken main
   'r':-24,'t':-25 // reversing lights and turn indicators
 });
@@ -106,8 +107,11 @@ class Geometry{
  plane(x,z,w,d,y,col){let a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;this.quad([a,y,c],[b,y,c],[b,y,e],[a,y,e],col)}
  get data(){return this.raw.subarray(0,this.n)}
 }
-function lightBasis(yaw,pitch){
- const r=[cos(yaw),0,sin(yaw)],f=[sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)];return [r,cross(r,f),f]
+function lightBasis(yaw,pitch,roll=0){
+ const r=[cos(yaw),0,sin(yaw)],f=[sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)],u=cross(r,f);
+ if(!roll)return [r,u,f];
+ const a=cos(roll),b=sin(roll);
+ return [r.map((v,i)=>v*a-u[i]*b),u.map((v,i)=>v*a+r[i]*b),f]
 }
 function viewMatrix(p,axes,xScale,yScale,zScale,zBias,persp){
  const [r,u,d]=axes,mat=new Float32Array(16);

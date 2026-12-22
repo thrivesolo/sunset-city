@@ -29,7 +29,7 @@ const craftSpecs={
     float:-.517,plane:.166,reverse:11.51,redline:6270}
 };
 function launchCraft(o){
-  const spec=o.g.kestrel?craftSpecs.kestrel:craftSpecs.marlin;
+  const spec=o.g.petrel?petrelSpec:o.g.kestrel?craftSpecs.kestrel:craftSpecs.marlin;
   return {
     kind:'boat',spec,x:o.x,z:o.z,y:o.y,yaw:PI-o.a,speed:0,lateral:0,steer:0,drift:0,
     prop:0,rpm:795,throttle:0,vy:0,yawRate:0,roll:0,pitch:0,rollRate:0,pitchRate:0,
@@ -37,6 +37,7 @@ function launchCraft(o){
   };
 }
 function overlapsHull(b,x,z,r){
+  if(b.flight&&b.airborne&&b.y>3.61)return false;
   const dx=x-b.x,dz=z-b.z;
   const reach=b.spec.length+r+.38;
   if(abs(dx)>reach||abs(dz)>reach)return false;
@@ -77,7 +78,7 @@ function hullContact(p,boats){
   }
   for(const o of boats){
     const dx=p.x-o.x,dz=p.z-o.z;
-    if(o===p||dx*dx+dz*dz>(limit+o.spec.length)**2)continue;
+    if(o===p||o.flight&&o.airborne&&o.y>3.61||dx*dx+dz*dz>(limit+o.spec.length)**2)continue;
     const s=sin(o.yaw),c=cos(o.yaw);
     for(const [f,r] of p.spec.rings){
       const x=dx+sn*f,z=dz-cs*f;
@@ -226,7 +227,7 @@ function localShipping(boats,sound){
           b.warned=8.4;sound.hail?.((dx*cos(p.yaw)+dz*sin(p.yaw))/max(1,along));
         }
       }
-      for(const o of boats)if(o!==b&&abs(o.x-b.x)<70&&abs(o.z-b.z)<70)yieldTo(o,o.spec.length);
+      for(const o of boats)if(o!==b&&!o.airborne&&abs(o.x-b.x)<70&&abs(o.z-b.z)<70)yieldTo(o,o.spec.length);
       if(swimmer)yieldTo(swimmer,1);
       if(state.rescue?.stage==='locate')yieldTo(state.rescue.caller,1);
       const prior=b.along,v=b.speed;
