@@ -329,11 +329,11 @@ function streetlight(g) {
 
 function signal(g) {
   const steel='#434f5d', edge='#ffb02a';
-  g.box(0,.31,0,.37,.62,.37,steel);
+  g.box(0,.206,0,.37,.828,.37,steel);
   g.rod([0,.58,0],[0,6.37,0],.148,.092,steel,6);
   g.rod([0,6.27,0],[0,6.27,4.05],.11,.076,steel,6);
   g.rod([0,5.29,0],[0,6.27,1.53],.061,.061,steel,5);
-  g.box(0,1.28,.14,.23,.39,.15,edge);
+  walkHead(g);
   for(const z of [3.83,7.28]){
     if(z>4)g.rod([0,6.27,4.05],[0,6.27,z],.076,.063,steel,6);
     g.box(0,6.11,z,.138,.42,.159,steel);

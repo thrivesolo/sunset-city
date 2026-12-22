@@ -113,10 +113,43 @@ function boxGap(b,x,z,point){
   if(point){point.x=x-dx;point.z=z-dz}
   return dx*dx+dz*dz;
 }
+// Index the as-built street fixtures once, after any local scene edits.
+// No wheel query allocates memory. The two lips of a patch are separate
+// impulses, while a rounded cover rises gently over the contact patch.
+function roadDetail(objects){
+  const cells=new Map(),index=(x,z)=>floor(x/12)*256+floor(z/12);
+  for(const o of objects||[])if(o.g.contactStrips){
+    const cs=cos(o.a),sn=sin(o.a);
+    for(const q of o.g.contactStrips){
+      const x=o.x+cs*q.x+sn*q.z,z=o.z+cs*q.z-sn*q.x;
+      const w=abs(cs)*q.w+abs(sn)*q.d,d=abs(cs)*q.d+abs(sn)*q.w;
+      const strip={x,z,w,d,h:q.h,round:q.kind==='cover'};
+      for(let i=floor((x-w-.12)/12);i<=floor((x+w+.12)/12);i++)
+        for(let j=floor((z-d-.12)/12);j<=floor((z+d+.12)/12);j++){
+          const id=i*256+j;
+          if(!cells.has(id))cells.set(id,[]);
+          cells.get(id).push(strip);
+        }
+    }
+  }
+  return (x,z)=>{
+    const local=cells.get(index(x,z));
+    if(!local)return 0;
+    for(const q of local){
+      const u=abs(x-q.x),v=abs(z-q.z);
+      if(u>q.w+.12||v>q.d+.12)continue;
+      const edge=q.round?q.w-sqrt(u*u+v*v):min(q.w-u,q.d-v);
+      if(edge>-.12)return q.h*ease01((edge+.12)/.233);
+    }
+    return 0;
+  };
+}
+
 function createCollisionWorld(city){
   const props=city.bounds.concat(city.furniture||[]),grid=new Map(),cell=16;
   // Each simulation owns its broken fixtures. Authored objects and the
   // reusable spatial grid remain unchanged for other runs of this world.
+  const tyreRise=roadDetail(city.objects);
   const removed=new Set();
   const active=b=>!removed.size||!removed.has(b);
   function disable(b,off=true){if(off)removed.add(b);else removed.delete(b)}
@@ -225,7 +258,7 @@ function createCollisionWorld(city){
     return len;
   }
   const inside=(p,kind)=>roomAt(city,p.x,p.y,p.z)?.kind===kind;
-  return {clear,near,footprints,translate,elevation,landingHeight,cameraDistance,active,disable,inside};
+  return {clear,near,footprints,translate,elevation,landingHeight,cameraDistance,active,disable,inside,tyreRise};
 }
 
 // Longitudinal velocity and lateral velocity are stored in the car's own
@@ -468,6 +501,15 @@ function rideHeight(c,collision,here,dt,speed,impact,contact){
       const offset=x+480-pos;
       if(offset*(offset-vx*dt)<=0&&abs(vx)>2)joint=max(joint,clamp(abs(vx)/50));
       if(abs(offset)<.225)y-=.012*(1-abs(offset)/.225);
+    }
+    if(!raised&&y===-.031&&collision.tyreRise){
+      const height=collision.tyreRise(x,z);
+      y+=height;
+      // Only mark the leading edge, to avoid a double clunk per axle.
+      if(!first&&height>.005&&height>h[i]+.038&&speed>3.6){
+        const strength=clamp(height*speed*1.37,.06,.824);
+        if(strength>joint){joint=strength;side=c.kind==='bike'?0:i%2?1:-1}
+      }
     }
     const lift=first?0:y-h[i]-vertical*dt;
     if(abs(lift)>.052&&!span&&speed>.32){

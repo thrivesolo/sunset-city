@@ -235,7 +235,7 @@ function renderer(canvas){
      }
      let v=o.vehicle||lampsOn;
      if(v!==lastVehicle){gl.uniform4fv(u.vehicle,v);lastVehicle=v}
-     if(o.signal!==undefined)gl.uniform1f(u.signalPhase,signalState(o.signal,clock));
+     if(o.signal!==undefined)gl.uniform1f(u.signalPhase,signalDisplay(o.signal,clock));
    }
    gl.bindVertexArray(m.vao);
    if(m.lod&&reduceFacade)gl.drawElements(gl.TRIANGLES,m.lod,m.type,0);

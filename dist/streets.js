@@ -4,10 +4,45 @@
 function signalAt(x,z){
   return (x===0||x===-192||x===-672)&&z>= (x<-500?-288:-384)&&z< (x<-500?288:384);
 }
-function signalState({x,z,axis},time){
-  const cycle=(((time+x/96*3.95+z/96*2.8)%24)+24)%24;
+const signalClock=({x,z},time)=>(((time+x/96*3.95+z/96*2.8)%24)+24)%24;
+function signalState(signal,time){
+  const cycle=signalClock(signal,time),axis=signal.axis;
   if(axis==='x')return cycle>=13&&cycle<21?2:cycle>=21&&cycle<23?1:0;
   return cycle<10?2:cycle<12?1:0;
+}
+// One shared walk clearance for the queue, pedestrian lamps and countdown.
+// The integer part is the vehicle phase. Hundredths carry the walk display.
+const clearanceTime=5.11;
+function walkWindow(signal,time){
+  if(signalState(signal,time)!==2)return 0;
+  return (signal.axis==='x'?21:10)-signalClock(signal,time);
+}
+function signalDisplay(signal,time){
+  const phase=signalState(signal,time);
+  if(phase!==2)return phase;
+  const left=walkWindow(signal,time);
+  return 2+(left>clearanceTime?10:min(5,Math.ceil(left)))*.01;
+}
+function walkHead(g){
+  const enamel='#dea043',body='#26343b',lip='#121d25',metal=',#7a868d';
+  // The lens looks in the same direction as the two signal heads.
+  g.box(.14,2.41,0,.36,.71,.91,body);
+  g.box(.279,2.41,0,.121,.688,.885,enamel);
+  g.box(.332,2.41,0,.038,.637,.841,lip);
+  g.quad([.353,2.687,.382],[.353,2.687,-.382],[.353,2.133,-.382],[.353,2.133,.382],'i#141d21');
+  g.box(.431,2.742,0,.288,.041,.872,body);
+  for(let s of [-1,1]){
+    g.box(.386,2.516,s*.417,.173,.452,.027,body);
+    g.rod([.334,2.154,s*.367],[.359,2.154,s*.367],.014,.012,metal,6);
+  }
+  g.box(.162,1.592,0,.041,.358,.293,'#13232f');
+  g.box(.186,1.592,0,.012,.342,.271,'#eeebdd');
+  for(let j=0;j<4;j++)g.box(.194,1.463+j*.026,0,.006,.014,j===1?.167:.196,body);
+  g.rod([.196,1.658,.076],[.196,1.658,-.072],.01,.01,body,5);
+  g.tri([.196,1.712,-.012],[.196,1.606,-.012],[.196,1.658,-.102],body);
+  g.box(.119,1.193,0,.181,.345,.282,enamel);
+  g.rod([.21,1.196,0],[.231,1.196,0],.102,.097,metal,12);
+  g.rod([.231,1.196,0],[.247,1.196,0],.067,.065,lip,12);
 }
 function crossingSign(g,name){
   g.box(0,6.25,1.82,.132,.63,3.44,'#194539');
@@ -16,19 +51,47 @@ function crossingSign(g,name){
 }
 function streetMarkings(g,seed){
   const r=rng(seed+3246), ink=':#e6e6d7',chrome=',#787b7f';
+  // Only the metal and patched sections feed wheel height. Paint never
+  // changes how the vehicle moves. Coordinates are local to this block.
+  g.contactStrips=[];
+  const strip=(x,z,w,d,h,kind)=>g.contactStrips.push({x,z,w,d,h,kind});
   // Raised reflectors, lane arrows, storm grates, utility covers and repairs.
   const grate=(x,z)=>{
-    g.plane(x,z,.56,1.22,.021,'#292d32');
-    for(let i=0;i<9;i++)g.plane(x,z+i*.122-.49,.51,.041,.023,chrome);
+    strip(x,z,.307,.624,.018,'drain');
+    g.plane(x,z,.56,1.22,.004,'#292d32');
+    for(let i=0;i<9;i++)g.plane(x,z+i*.122-.49,.51,.041,.006,chrome);
   };
   function manhole(x,z){
-    g.rod([x,-.033,z],[x,-.013,z],.493,.493,'#282b30',20);
-    g.rod([x,-.013,z],[x,-.009,z],.429,.429,',#494546',20);
-    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(i*i+j*j<7)
-      g.box(x+i*.131,-.005,z+j*.131,.094,.008,.035,'#252833',PI*.28);
+    strip(x,z,.493,.493,.021,'cover');
+    g.rod([x,-.033,z],[x,-.016,z],.493,.493,'#24262a',26);
+    const face=(r,i,h)=>[x+sin(i*TAU/36)*r,h,z+cos(i*TAU/36)*r];
+    const ring=(a,b,y,paint)=>{
+      for(let i=0;i<36;i++)g.quad(face(a,i,y),face(b,i,y),face(b,i+1,y),face(a,i+1,y),paint);
+    };
+    ring(.452,.481,-.014,',#746654');
+    ring(.429,.452,-.015,'#161821');
+    ring(.381,.429,-.011,',#46423d');
+    ring(.191,.381,-.011,'#2b2929');
+    g.rod([x,-.016,z],[x,-.009,z],.192,.192,',#514940',20);
+    ring(.171,.183,-.008,',#827568');
+    for(let i=0;i<32;i++){
+      const a=i*TAU/32;
+      const p=face(.283,i*36/32,-.007);
+      g.box(p[0],p[1],p[2],.024,.008,.151,',#484343',a+.21);
+      if(i%4===0){
+        const bolt=face(.401,i*36/32,-.009);
+        g.rod(bolt,[bolt[0],-.004,bolt[2]],.013,.012,'#242129',6);
+      }
+    }
+    // Sunrise and three tide lines cast into the centre of the lid.
+    for(let i=0;i<20;i++){
+      const sun=j=>[x+.089*cos(j*PI/20),-.006,z-.009-.089*sin(j*PI/20)];
+      g.tri([x,-.006,z-.009],sun(i),sun(i+1),',#8a7864');
+    }
+    for(let i=0;i<3;i++)g.plane(x,z+.019+i*.038,.282-i*.05,.017,-.005,',#8a7864');
   }
   for(let s of [-1,1]){
-    for(let i=-33;i<=33;i+=8.13){
+    for(let i=-32;i<=32;i+=8){
       g.box(s*.157,.009,i,.088,.043,.131,'#c69737');
       g.box(s*.157,.016,i+s*.068,.071,.03,.009,'*#ecad42');
     }
@@ -43,7 +106,7 @@ function streetMarkings(g,seed){
     if(seed%3!==1)arrow(s*2.074,-s*27,false);
     if(seed%4===2)arrow(s*6.096,-s*27,true);
     grate(s*8.53,-s*23.4);grate(s*8.53,s*22.4);
-    g.plane(s*8.813,0,.32,77.96,-.004,'&#928c85');
+    g.plane(s*8.813,0,.32,77.96,-.014,'&#928c85');
     for(let i=-28;i<33;i+=7.14){
       if(seed%4===2&&i<-23)continue;
       g.plane(s*7.58,i,1.08,.087,-.009,ink);
@@ -54,6 +117,28 @@ function streetMarkings(g,seed){
   }
   manhole((r()<.5?1:-1)*3.62,r()*9+3.);
   if(seed%2===1)manhole(-1.03,-19.41);
+  // Restored utility trenches, including cut lines and a slightly darker
+  // lip of tar around the replacement asphalt.
+  if(seed%5<2){
+    const x=(seed%2===0?1:-1)*(2.075+(seed%7-3)*.122),z=-2.92-r()*8.7;
+    const w=1.107+r()*.293,d=.717+r()*2.34;
+    strip(x,z,w,d,.012,'patch');
+    const surface=(h,edge,paint)=>{
+      const p=(i,j)=>[x+i*(w+edge),h,z+j*(d+edge)];
+      for(let side of [-1,1]){
+        let b=p(1,side);
+        for(let i=1;i<=6;i++){
+          const c=p(1-i/3,side);c[2]+=(r()-.5)*.059;
+          const t=[x,h,z];g.tri(t,b,c,paint);b=c;
+        }
+        g.tri([x,h,z],p(side,-1),p(side,1),paint);
+      }
+    };
+    surface(-.028,.077,'@#2d2d33');
+    surface(-.021,0,seed%3?'@#393941':'@#545057');
+    for(let s of [-1,1])for(let j=0;j<3;j++)
+      g.plane(x+s*w*.941,z+d*(j-1)*.713,.031,.133,-.018,'#34353b');
+  }
 }
 
 function boulevardBanner(g,variant){
@@ -321,4 +406,54 @@ function dressCity(objects,place,geo,bounds){
   const guests=seaside(objects,place,geo,stand,props);
   sundial(stand,geo,props,guests);
   return {furniture:props,guests};
+}
+
+function cityBlockPaving(g,park,pad){
+  const tile='&#ccbdb4',stone='&#ebdacc',kerb='#d7c6b7',lining='#918980';
+  const middle=pad?36.5:34;
+  // The grass or apron fills this opening. Removing the hidden slab
+  // prevents depth fighting when seen from the air.
+  if(!park&&!pad)g.plane(0,0,2*middle,2*middle,.15,tile);
+  const rim=39.1,radius=1.78,edge=rim-radius;
+  const cuts=[0,34,34.7,36.01,36.5,edge];
+  const depth=cuts.filter(x=>x>=middle).concat([38.117,38.813,rim]);
+  for(let a of [-1,1])for(let b of [-1,1]){
+    for(let axis=0;axis<2;axis++){
+      function p(x,z,h){
+        const y=h??sidewalkHeight(x,z);
+        return axis?[a*z,y,b*x]:[a*x,y,b*z];
+      }
+      // Split the overlapping corner patches at their common diagonal.
+      for(let i=0;i<cuts.length-1;i++)for(let j=0;j<depth.length-1;j++){
+        const u=cuts[i],v=cuts[i+1],f=depth[j],t=depth[j+1];
+        if(u>=t)continue;
+        const col=t===rim?stone:f===38.117&&u>=36.01?'d#e69836':
+          f===38.117||f>=36.5&&u>=34.7?'&#d5c3b1':tile;
+        if(v<=f)g.quad(p(u,f),p(v,f),p(v,t),p(u,t),col);
+        else g.tri(p(u,f),p(t,t),p(u,t),col);
+      }
+      for(let j=0;j<cuts.length-1;j++){
+        const x=cuts[j],z=cuts[j+1];
+        g.quad(p(x,rim),p(z,rim),p(z,rim,-.06),p(x,rim,-.06),kerb);
+      }
+      for(let i=1.765;i<34.6;i+=1.765){
+        g.quad(p(i,38.809,.151),p(i+.014,38.809,.151),p(i+.014,rim,.151),p(i,rim,.151),lining);
+        g.quad(p(i,rim+.001,.151),p(i+.014,rim+.001,.151),p(i+.014,rim+.001,-.04),p(i,rim+.001,-.04),lining);
+      }
+      for(let side=0;side<2;side++){
+        // Border the amber detectable strip with a coarse steel edge.
+        const x=side?37.28:36.01;
+        const h=(u,v)=>p(u,v,sidewalkHeight(u,v)+.002);
+        g.quad(h(x,38.117),h(x+.027,38.117),h(x+.027,38.813),h(x,38.813),lining);
+      }
+    }
+    const radiusAt=(r,j,y)=>[a*(edge+r*cos(j*PI/16)),y,b*(edge+r*sin(j*PI/16))];
+    const root=[a*edge,sidewalkHeight(edge,edge),b*edge];
+    for(let i=0;i<8;i++){
+      const face=(r,j)=>radiusAt(r,j,sidewalkHeight(edge+r,edge));
+      g.tri(root,face(1.493,i),face(1.493,i+1),'&#d5c3b1');
+      g.quad(face(1.493,i),face(radius,i),face(radius,i+1),face(1.493,i+1),stone);
+      g.quad(face(radius,i),face(radius,i+1),radiusAt(radius,i+1,-.06),radiusAt(radius,i,-.06),kerb);
+    }
+  }
 }

@@ -369,6 +369,8 @@ void main(){
     world.y+=.052*sin(world.z*2.6+time*1.74)*uv.y;
   }
   tex=uv;gl_Position=vp*vec4(world,1.);
+  // Keep thin paint two depth levels ahead of the road in long views.
+  if(color.a==-5.)gl_Position.z-=gl_Position.w*0.00000031;
 }`;
 
 const leafMaskGL=`
@@ -718,18 +720,37 @@ vec3 asphalt(vec3 albedo,vec3 dir,vec3 n,float dist,float mode,float shadow,vec3
     lateral=abs(lane-2.468);
     track=(1.-smoothstep(.21,.86,abs(lateral-.811)+.17*(wide.g-.5)));
   }
+  float rubber=0.,spill=0.,gutter=0.;
+  if(mode!=-37.&&world.y<.09&&world.x<9.1&&run<23.){
+    // Curved tyre paths meet the two straight approaches. Offset only the
+    // rubber, never the lane boundaries or the collision grid.
+    float turn=length(vec2(13.1)-axial)+.118*(wide.g-.5);
+    float trace=abs(abs(turn-10.72)-.795);
+    float bend=1.-smoothstep(10.1,14.7,run);
+    float tracking=1.-smoothstep(.19,.53,abs(lateral-.78)+.21*(wide.g-.5));
+    rubber=(1.-smoothstep(.091,.526,trace))*bend*(.49+.57*t.r);
+    rubber+=.41*tracking*(1.-smoothstep(6.2,8.06,lane))*(1.-traffic);
+    // Slow, oily queue marks, most visible behind the stop line.
+    float stop=1.-smoothstep(1.56,6.81,abs(run-16.96));
+    spill=stop*(1.-smoothstep(.186,1.041,lateral))*(.37+smoothstep(.38,.86,grain.r+.151*t.b));
+  }
+  if(mode!=-37.&&world.y<.09)gutter=smoothstep(7.81,8.94,lane)*traffic;
   float seam=(1.-smoothstep(.021,.079,abs(lateral-1.982+.047*t.g)))*traffic;
   float close=1.-smoothstep(30.,89.,dist);
   float aggregate=(grain.b-.5)*.59+(t.b-.5)*.38;
   float stain=(t.r-.5)*.226+(wide.r-.5)*.224+(t.g-.5)*.081;
   float weathered=aggregate+stain;
-  vec3 baseColor=albedo*(1.08+weathered-.11*track-.29*close*seam);
-  baseColor*=mix(.65,1.,t.a);
+  float blacktop=1.075+weathered-.115*track-.34*close*seam-.177*rubber-.223*spill;
+  vec3 baseColor=albedo*blacktop*mix(.504,1.,t.a);
+  baseColor=mix(baseColor,vec3(.218,.191,.186)*(1.04+weathered),gutter*.52);
   if(mode==-5.){
-    float chipped=smoothstep(.11,.28,t.b*.45+grain.b*.55);
-    baseColor=mix(vec3(.29,.287,.31),albedo*(.96+weathered*.36),.96*chipped*t.a);
+    float grit=t.b*.41+grain.b*.47+t.r*.12;
+    float chips=close*(.083*track+.073*rubber+.068*spill);
+    float chipped=smoothstep(.119+chips,.311+chips,grit);
+    vec3 paint=albedo*(.958+weathered*.411-.139*rubber-.079*track);
+    baseColor=mix(vec3(.278,.271,.29)*blacktop,paint,.968*chipped*t.a);
   }
-  float wetness=sat(wet*(.59+1.24*wide.r-.46*t.g)+.105*(1.-day));
+  float wetness=sat(wet*(.54+1.29*wide.r-.46*t.g+.47*gutter+.087*track)+.105*(1.-day));
   wetness=max(wetness,washAt(q,vec2(wide.r,grain.g)));
   float moisture=smoothstep(.34,.71,wetness);
   vec3 normal=normalize(vec3((t.gb-.5)*(.17-.12*moisture),1.).xzy);
@@ -1132,6 +1153,27 @@ void main(){
     float intensity=mode==1.||arcade?1.:night;
     rgb=albedo*mix(lit,vec3(1.12+intensity*night*.58),intensity);
     emission=intensity*(.47+.51*night);
+  }else if(mode==-39.){
+    // Lens behind a square LED matrix. An integer grid avoids smearing a
+    // tiny font atlas across the lens when viewed at an angle.
+    const int walk[15]=int[15](0,24,60,24,112,504,1646,1763,224,240,408,396,1804,3086,0);
+    const int hold[15]=int[15](0,192,720,724,724,724,1020,1020,3068,4092,2044,1016,504,496,0);
+    const int digit[45]=int[45](4,12,4,4,4,4,4,4,14,14,17,1,1,2,4,8,16,31,14,17,1,2,6,1,1,17,14,2,6,10,18,18,31,2,2,2,31,16,16,30,1,1,1,17,14);
+    int code=int(.5+100.*fract(signalPhase));
+    bool go=code==10,flash=code>0&&code<10;
+    vec2 uv=tex*vec2(21.,15.);
+    ivec2 pixel=ivec2(uv);
+    int row=clamp(pixel.y,0,14),col=pixel.x-(flash?0:4);
+    int mask=go?walk[row]:hold[row];
+    bool on=(col>=0&&col<12)&&((mask>>clamp(11-col,0,11))&1)==1;
+    if(flash&&col>=14&&col<19&&row>=3&&row<12){
+      mask=digit[clamp(9*(code-1)+row-3,0,44)];
+      on=((mask>>(18-col))&1)==1;
+    }else if(flash&&fract(time*1.77)>.67)on=false;
+    float bulbs=1.-smoothstep(.356,.485,length(fract(uv)-.5));
+    float shine=on?mix(.813,.354+bulbs*.71,1.-smoothstep(.28,1.,fwidth(uv.y))):0.;
+    rgb=albedo*lit+(go?vec3(1.21,1.47,1.48):vec3(1.65,.37,.04))*shine;
+    emission=.79*shine;
   }else if(mode<=-9.&&mode>=-11.){
     float phase=-mode-9.;
     float on=1.-step(.5,abs(phase-signalPhase));
@@ -1156,6 +1198,18 @@ void main(){
     emission=night*smoothstep(.66,1.16,max(rgb.r,rgb.b))*.69;
   }else if(mode==3.||mode==-5.||mode==-37.){
     rgb=asphalt(albedo,dir,n,dist,mode,shadow,lit);
+  }else if(mode==-38.){
+    // Staggered domes catch light on the upper-left of each plate.
+    vec2 grid=world.xz*17.97;
+    vec2 local=fract(grid)-.5;
+    float near=1.-smoothstep(.38,1.14,max(fwidth(grid.x),fwidth(grid.y)));
+    float r=length(local);
+    float dome=(1.-smoothstep(.157,.276,r))*near;
+    float spec=sat(.5-dot(local,sun.xz)*2.61);
+    float rim=smoothstep(.15,.21,r)*(1.-smoothstep(.226,.323,r))*near;
+    vec3 matColor=albedo*(.928+.156*texture(surface,world.xz*.52).b);
+    rgb=matColor*lit*(1.-rim*.39+(.91*spec-.326)*dome);
+    rgb+=dome*spec*.156*day*shadow;
   }else if(mode==-35.){
     // Concentrated specular response from both fluorescent rails. A
     // bright perimeter lets the player see the steel against the artwork.
@@ -1246,7 +1300,13 @@ void main(){
         vec2 grid=abs(fract(s*vec2(.667,.5)+detail.g*.0018)-.5);
         float joint=max(grid.x,grid.y);
         float tile=hash(floor(s*vec2(.667,.5)))-.5;
-        rgb*=1.+tile*.069+.088*detail.r+.17*grain-.27*smoothstep(.491,.499,joint)*(1.-smoothstep(14.,43.,dist));
+        float seams=(1.-smoothstep(14.,51.,dist))*(1.-smoothstep(.22,.41,world.y));
+        float boundary=smoothstep(.488,.5,joint);
+        float worn=(1.-smoothstep(.0,.117,abs(.496-joint)))*max(0.,-grain)*seams;
+        float patina=texture(surface,s/18.16).r-.5;
+        rgb*=1.+tile*.108+.128*detail.r+.192*grain-.346*boundary*seams-.44*worn+.132*patina;
+        rgb*=mix(.84,1.,texture(surface,s*.063).a);
+        rgb*=1.-wet*(.061+smoothstep(.013,.31,-patina)*.088);
         rgb=mix(rgb*lit,mirror(ref,detail.gb*.031,2.4),wet*.22*fresnel);
       }else{
         float dune=texture(surface,s*.041).g-.5;

@@ -526,7 +526,7 @@ function pedestrianSystem(crowd,roster,collision){
         // full street crossing on the last seconds of a walk phase.
         if(signal){
           const lamp={x:column,z:junction,axis:'z'};
-          if(signalState(lamp,time)!==2||signalState(lamp,time+5.11)!==2)stop=true;
+          if(walkWindow(lamp,time)<=clearanceTime)stop=true;
           // Ask uncommitted turns to yield if the walker has already
           // waited through a phase. Cars inside the junction finish first.
           // Queue the request during the preceding all-red second. Cars

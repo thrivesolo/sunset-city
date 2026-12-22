@@ -106,8 +106,7 @@ function worldData(){
    const g=new Geometry(),island=x<-500,park=(x===-144&&z===144)||(x===-240&&z===-48)||(x===-720&&z===-48);
    const plaza=(x===-48&&z===240)||(x===-624&&z===144);
    const apron=island&&z>96;
-   g.box(0,.012,0,78,.244,78,'&#ccbdb4');
-   for(let i of [-1,1]){g.box(i*39,.05,0,.28,.2,78,'#f3dace');g.box(0,.05,i*39,78,.2,.28,'#f3dace')}
+   cityBlockPaving(g,park,plaza||apron);
    if(park){
      g.plane(0,0,68,68,.147,';#628449');g.plane(0,0,4,69,.156,'&#f2deaa');g.plane(0,0,69,4,.156,'&#f2deaa');
      g.rod([0,.145,0],[0,.52,0],11,11,'#fbe1bd',28);g.rod([0,.52,0],[0,.54,0],10.5,10.5,'~#44bcc6',28);
@@ -165,22 +164,30 @@ function worldData(){
  function stripes(x,z,yaw,len){
    let g=new Geometry(),y=-.012;
    const raised=x===-480&&z===0;
+   // Stop the lane paint before the zebra. Crop the last dash rather
+   // than painting a solid line through a crossing.
+   const half=len*.5-4.54,wide=len*.5-3.47;
    for(let s of [-1,1]){
      const cuts=raised?87:1;
      for(let k=0;k<cuts;k++){
-       const t=len*((k+.5)/cuts-.5);
-       g.plane(s*.155,t,.115,len/cuts,y,':#ffc342');
-       g.plane(s*8.15,t,.118,len/cuts,y,':#e2e0d6');
+       const t=(k+.5)/cuts*2-1;
+       g.plane(s*.155,t*half,.129,2*half/cuts,y,':#ffc342');
+       g.plane(s*8.15,t*wide,.129,2*wide/cuts,y,':#e2e0d6');
      }
-     for(let t=-len/2+3;t<len/2-1;t+=8)g.plane(s*4.15,t,.135,3.65,y,':#edece2')
+     const dashes=8*floor((half-1.84)/8);
+     for(let t=-dashes;t<=dashes;t+=8)g.plane(s*4.15,t,.145,3.68,y,':#edece2');
+     const before=(len/2-1.94)*s;
+     for(let k=0;k<16;k++)g.plane(k-7.5,before,.515,2.71,y+.001,':#e6e5dc');
+     g.plane(s*4.109,s*(-len/2+4.241),8.1,.368,y+.002,':#e6e5dc');
+     for(let lip of [-1,1])g.plane(0,before+lip*1.382,17.64,.085,y+.002,':#dddcd5');
    }
-   for(let s of [-1,1]){
-    for(let k=0;k<16;k++)g.plane(k-7.5,(len/2-1.9)*s,.53,2.75,y+.001,':#e6e5dc');
-    g.plane(s*4.05,s*(-len/2+4.25),7.95,.32,y+.002,':#e6e5dc')
+   if(len===78){
+     const far=g.proxy=new Geometry(g.n/9);
+     far.raw.set(g.data);far.n=g.n;
+     streetMarkings(g,abs(x*13+z*9+round(yaw*66))%337);
    }
-   if(len===78)streetMarkings(g,abs(x*13+z*9+round(yaw*66))%337);
    if(raised)for(let i=0;i<g.n;i+=9)g.raw[i+1]+=deckLift(g.raw[i+2]);
-   place(g,x,z,yaw,0,len*.5+5,raised?310:170).flat=true;
+   place(g,x,z,yaw,0,len*.5+5,438).flat=true;
  }
  for(let x of roadsX){
    let m=x<-500?288:384;
@@ -275,6 +282,14 @@ function land(x,z,r=0){
  if(x>=-546&&x<=-403&&bridges.some(k=>abs(z-k)<=9.1-r))return true;
  return !!onParkway(x,z,r)||onKey(x,z,r)||pierDeck(x,z,r)||headland(x,z,r)
 }
+// In local block coordinates the curb lip is at 39.10 m. Keep the last
+// 2.60 m of each corner flush with the zebra crossing. Two triangles per
+// facet use the same rise as the tyre, pedestrian and camera queries.
+function sidewalkHeight(u,v){
+  const outer=max(u,v),inner=min(u,v);
+  if(outer<36.5||inner<34.7)return .15;
+  return .15-.18*clamp((outer-36.5)/2.6)*clamp((inner-34.7)/1.31);
+}
 function ground(x,z){
  if(z>297){
    const road=onParkway(x,z);
@@ -285,7 +300,8 @@ function ground(x,z){
  if(headland(x,z))return gannetHeight(x);
  if(pierDeck(x,z))return abs(z+76)<7.5?.14:.116;
  if(x>23.5)return -.06;if(x>9)return .08;
- let onRoad=roadsX.some(X=>abs(X-x)<=9)||abs(z-round(z/96)*96)<=9||x<-398&&x>-550;
+ let onRoad=roadsX.some(X=>abs(X-x)<=8.9)||abs(z-round(z/96)*96)<=8.9||x<-398&&x>-550;
  let outer=(x<-546&&(abs(z)>=288||x>=-576||x<=-768))||(x>=-407&&(x<=-384||abs(z)>=384));
- return onRoad||outer?-.031:.15
+ if(onRoad||outer)return -.031;
+ return sidewalkHeight(abs(x-(floor(x/96)+.5)*96),abs(z-(floor(z/96)+.5)*96));
 }
