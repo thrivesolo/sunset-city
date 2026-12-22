@@ -4,14 +4,14 @@ const controlGuide={
     ['Drive or move','W A S D'],['Move or steer','Arrow keys'],['Brake, then reverse','S'],['Handbrake or jump','Space'],
     ['Hold to cruise in traffic','Shift'],['Crouch or stand','X'],['Sprint or swim fast','Shift'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
     ['Dive and recover','Z'],['Slow motion','N'],['Stunt practice','U'],
-    ['Look behind','V'],['Look left or right','Q / E'],['Horn','H'],['Radio','R'],
+    ['Turn signals',',  /  .'],['Hazard lights','X'],['Look behind','V'],['Look left or right','Q / E'],['Horn','H'],['Radio','R'],
     ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City map','M'],
     ['Time trials','J'],['Bay Rides','Y'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
     ['Menu or resume','Esc / P'],['Controls','?']
   ],
   gamepad:[
     ['Steer or move','Left stick'],['Look around','Right stick'],['Accelerate','RT'],['Brake or reverse','LT'],
-    ['Handbrake or jump','A'],['Crouch or stand','B'],['Cruise, sprint or swim fast','LB'],['Enter, exit or ride','Y'],['Horn','X'],
+    ['Handbrake or jump','A'],['Crouch or hazard lights','B'],['Cruise, sprint or swim fast','LB'],['Enter, exit or ride','Y'],['Horn','X'],
     ['Change camera','RB'],['Look behind','Right stick click'],['Radio','D-pad left'],['Weather','D-pad right'],
     ['Time of day','D-pad up'],['Time trials','D-pad down'],['City map','View'],['Pause','Menu'],
     ['Bay Rides and garage','Menu'],['Navigate menus','D-pad'],['Select or back','A / B']
@@ -19,7 +19,7 @@ const controlGuide={
   touch:[
     ['Steer or move','Left thumb stick'],['Accelerate','Up pedal'],['Brake or reverse','Down pedal'],
     ['Look around','Drag the scene'],['Handbrake','Slide'],['Enter, exit or ride','Tap the prompt'],
-    ['Cruise, sprint or swim fast','Cruise / Run / Fast'],['Change camera','Camera'],['Jump on foot','Jump'],['Dive on foot','Dive'],['Crouch or stand','Crouch / Stand'],
+    ['Cruise, sprint or swim fast','Cruise / Run / Fast'],['Change camera','Camera'],['Hazard lights','Hazards'],['Jump on foot','Jump'],['Dive on foot','Dive'],['Crouch or stand','Crouch / Stand'],
     ['Route to a place','Map, then tap street'],['Clock and weather','Menu · Settings'],['Trials, rides and garage','Menu']
   ]
 };
@@ -27,7 +27,7 @@ const padKeys={0:'Space',1:'KeyX',2:'KeyH',3:'KeyF',4:'ShiftLeft',5:'KeyC',8:'Ke
   10:'KeyH',11:'KeyV',12:'KeyL',13:'KeyJ',14:'KeyR',15:'KeyG'};
 const continuousKeys=new Set(['Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowRight','ArrowLeft',
   'ArrowDown','KeyQ','KeyE','KeyV','ShiftLeft','ShiftRight']);
-const shortcutKeys=new Set(['Escape','KeyP','Slash',...'FCHRTLGMBJKOIYXZNU'.split('').map(k=>'Key'+k)]);
+const shortcutKeys=new Set(['Escape','KeyP','Slash','Comma','Period',...'FCHRTLGMBJKOIYXZNU'.split('').map(k=>'Key'+k)]);
 function analogAxes(rawX,rawY,dead=.15){
   const d=hypot(rawX,rawY);
   const scale=d>dead?clamp((d-dead)/(1-dead))/d:0;

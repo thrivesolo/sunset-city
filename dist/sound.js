@@ -185,6 +185,12 @@ function createSound() {
       }
     }
   }
+  function indicator(on){
+    if(!audible())return;
+    const t=ctx.currentTime;
+    voice(out,t,'sine',on?937:724,.041,.034,.001,on?581:366);
+    voice(out,t,'noise',1,.044,.021,.001,null,on?3491:2910);
+  }
   function parking(clearance,side){
     if(!audible())return;
     const freq=clearance<.54?1081:877;
@@ -374,5 +380,5 @@ function createSound() {
     if(patrol.pan)glide(patrol.pan,state.patrolPan||0,.113);
     schedule(vehicle&&(state.station===1||state.station===2)?state.station:0,now);
   }
-  return {unlock,update,horn,impact,parking,roadKnock,door,step:footstep,cue};
+  return {unlock,update,horn,impact,indicator,parking,roadKnock,door,step:footstep,cue};
 }

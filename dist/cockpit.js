@@ -275,7 +275,7 @@ function instrumentDisplay(){
   function draw(data,settings,t){
     const {kind,speed,rpm,gear,station,hour,route}=data;
     const units=settings.metric?'KM/H':'MPH',value=round(abs(speed)*(settings.metric?3.6:2.23694));
-    const identifier=[kind,value,gear,station,floor(hour*60),route?.turn,units].join('-');
+    const identifier=[kind,value,gear,station,floor(hour*60),route?.turn,units,data.blink].join('-');
     if(lastTime>=0&&abs(t-lastTime)<.052&&identifier===key)return false;
     key=identifier;lastTime=t;
     const vintage=kind==='classic',gt=kind==='sport',white=vintage?'#fff0cc':'#eff4f6',ice=vintage?'#f7c47a':gt?'#76efd1':'#93e9e6',amber='#ffbf66',red='#ff6859';
@@ -339,6 +339,10 @@ function instrumentDisplay(){
       write(value,256,97,55);write(units,256,137,14,ice);
       write(transmission,256,176,29,amber);
       write(carTitles[kind].toUpperCase(),256,32,15,'#9daeBE');
+    }
+    if(data.blink)for(let side of [-1,1]){
+      if(data.blink!==2&&data.blink!==side)continue;
+      write(side>0?'➜':'⬅',256+side*(gt?117:26),gt?86:54,gt?28:19,data.blink===2?amber:'#66ffba');
     }
     const minutes=floor(hour*60);
     const clock=String(floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');

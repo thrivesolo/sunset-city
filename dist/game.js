@@ -199,7 +199,10 @@ function game(city,sound,notify,profile=driverHistory()){
     if(p.kind&&p.kind!=='boat'){
       const old=p.damage?.engine||0;
       fx.hit(p,force,landed,hit,other);
-      if(!old&&p.damage?.engine)state.repairHint=true;
+      if(!old&&p.damage?.engine){
+        state.repairHint=true;
+        if(!state.race&&!state.practice&&p.indicator!==2)turnSignal(p,2,state.elapsed,true);
+      }
     }
     if(other&&force>8.7&&other.kind!=='police')heat(1);
   }
@@ -353,6 +356,7 @@ function game(city,sound,notify,profile=driverHistory()){
         if(yacht&&land(x,z)&&!swim&&ground(x,z)>1.3)continue;
         if(state.trip)dispatch.cancel();
         settle(car);
+        if(car.indicator!==2)turnSignal(car,0,state.elapsed);
         // Keep the precise exit point. A GPS pin in the centre of a
         // parked car would produce a walking route through the bodywork.
         if(!yacht)state.parked={x,z,name:carTitles[car.kind],kind:car.kind,marine:false,vehicle:car,
@@ -387,6 +391,10 @@ function game(city,sound,notify,profile=driverHistory()){
     if(car.kind!=='boat')sound.door?.();
     notify(carTitles[car.kind]);
   }
+  function roadSnapshot(c){
+    const {x,y,z,yaw,damage,indicator,signalStart,signalYaw,swept,autoHazard,blink}=c;
+    return {x,y,z,yaw,damage,indicator,signalStart,signalYaw,swept,autoHazard,blink};
+  }
   function startRun(id,previous=null){
     const course=runCatalog.find(c=>c.id===id);
     if(!course||player().overturned||player().tumble||state.practice||state.trip||!state.vehicle||state.vehicle.kind==='boat'||state.heat)return false;
@@ -394,8 +402,9 @@ function game(city,sound,notify,profile=driverHistory()){
     // A closed road time trial is temporary. Keep the parked car, the GPS
     // pin, the street clock and the rest of the traffic where the player left.
     state.receipt=state.departure=null;
-    if(!state.race)returnTo={x:p.x,y:p.y,z:p.z,yaw:p.yaw,hour:state.hour,elapsed:state.elapsed,
-      mode:state.mode,waypoint:state.waypoint,offset:state.offset,tilt:state.tilt,follow,damage:p.damage};
+    if(!state.race)returnTo={car:roadSnapshot(p),street:fixtures.exchange(),hour:state.hour,elapsed:state.elapsed,
+      mode:state.mode,waypoint:state.waypoint,offset:state.offset,tilt:state.tilt,follow};
+    else fixtures.exchange();
     state.slow=false;state.started=true;state.race=makeRun(course,previous);state.race.kind=p.kind;
     state.waypoint=null;
     gridPosition();sound.cue?.('count');
@@ -403,7 +412,7 @@ function game(city,sound,notify,profile=driverHistory()){
   }
   function gridPosition(){
     const run=state.race,p=player();
-    settle(p);fx.repair(p);hitTime.delete(p);
+    settle(p);fx.repair(p);turnSignal(p,0,state.elapsed);hitTime.delete(p);
     Object.assign(p,gatePosition(run));p.y=ground(p.x,p.z);
     changeSeat=cameraTarget=null;fx.clear();align(p.yaw);arm=6.23;
     run.wrongWay=run.missed=false;
@@ -414,8 +423,8 @@ function game(city,sound,notify,profile=driverHistory()){
     const p=player(),saved=returnTo;
     state.race=returnTo=null;
     settle(p);
-    Object.assign(p,{x:saved.x,y:saved.y,z:saved.z,yaw:saved.yaw,damage:saved.damage});
-    fx.clear();align(saved.yaw);cameraTarget=null;arm=6.23;
+    Object.assign(p,saved.car);fixtures.exchange(saved.street);
+    fx.clear();align(p.yaw);cameraTarget=null;arm=6.23;
     state.mode=saved.mode;state.hour=saved.hour;state.elapsed=saved.elapsed;
     state.tilt=saved.tilt;state.offset=saved.offset;follow=saved.follow;
     setWaypoint(saved.waypoint);notify('Free roam');
@@ -445,7 +454,7 @@ function game(city,sound,notify,profile=driverHistory()){
   }
   function lineUp(){
     const car=player();
-    settle(car);fx.clear();fx.repair(car);hitTime.delete(car);
+    settle(car);fx.clear();fx.repair(car);turnSignal(car,0,state.elapsed);hitTime.delete(car);
     Object.assign(car,HOME);car.z=stuntRunUp(car,state.wet,state.assist);
     car.y=ground(car.x,car.z);
     state.practice.run={at:null,degrees:0,height:0,air:0,speed:0,meters:car.z-stuntDeck.z,done:null};
@@ -457,7 +466,7 @@ function game(city,sound,notify,profile=driverHistory()){
     if(state.practice){
       const saved=state.practice;
       state.practice=null;state.slow=false;
-      settle(car);Object.assign(car,saved.car);fx.clear();align(car.yaw);
+      settle(car);Object.assign(car,saved.car);fixtures.exchange(saved.street);fx.clear();align(car.yaw);
       state.elapsed=saved.elapsed;state.hour=saved.hour;state.mode=saved.mode;
       seatCooldown=0;follow=saved.follow;prevFollow=follow;
       setWaypoint(saved.waypoint);cameraTarget=null;notify('Free roam');return;
@@ -465,8 +474,7 @@ function game(city,sound,notify,profile=driverHistory()){
     if(!car||car.kind==='boat'||state.trip||state.heat||state.race||car.airborne||car.overturned){
       notify('Stunt practice needs a car in free roam');return;
     }
-    const {x,y,z,yaw,damage}=car;
-    state.practice={car:{x,y,z,yaw,damage},elapsed:state.elapsed,hour:state.hour,
+    state.practice={car:roadSnapshot(car),street:fixtures.exchange(),elapsed:state.elapsed,hour:state.hour,
       mode:state.mode,waypoint:state.waypoint,follow};
     state.waypoint=state.route=state.receipt=state.departure=null;
     lineUp();
@@ -500,7 +508,7 @@ function game(city,sound,notify,profile=driverHistory()){
     }).sort((a,b)=>dist(a,pos)-dist(b,pos));
     const spot=nearest.find(o=>physics.footprints(o.x,o.z,o.yaw,1.02,.05)&&
       roster.every(c=>c===p||dist(c,o)>6.7))||HOME;
-    settle(p);fx.repair(p);
+    settle(p);fx.repair(p);if(p.kind)turnSignal(p,0,state.elapsed);
     Object.assign(p,{x:spot.x,z:spot.z,y:ground(spot.x,spot.z),yaw:spot.yaw,pace:0,swim:false});
     align(p.yaw);seatCooldown=0;fx.clear();cameraTarget=null;
     notify(caught?'Caught · Back on Ocean Drive':'Back on the road');
@@ -671,7 +679,7 @@ function game(city,sound,notify,profile=driverHistory()){
         recoverVehicle(c,dt,physics,state.wet,traffic.unlock,roster);
         drivetrain(c,dt);continue;
       }
-      if(c.route)traffic.update(c,dt,state.elapsed,state.ped,pursuit);
+      if(c.route)traffic.update(c,dt,state.elapsed,state.ped,pursuit,state.wet);
       if(c.route||c===p)drivetrain(c,dt);
     }
     for(let b of boats){
@@ -688,6 +696,7 @@ function game(city,sound,notify,profile=driverHistory()){
       if(state.parked)trackParkedCar(state.parked);
       dispatch.step(p,dt);updateRoute(p,dt);
     }
+    if(p.kind&&p.kind!=='boat')updateSignal(p,state,sound);
     const meters=roadSpeed(p)*dt;
     if(state.repairHint&&p.damage?.engine&&roadSpeed(p)<2&&impact<-.9&&!state.race&&!state.trip){
       notify(garageModels.includes(p.kind)?'Power reduced · Repair in the garage':'Power reduced · Reset to repair');
@@ -869,7 +878,7 @@ function game(city,sound,notify,profile=driverHistory()){
     if(car&&!boat&&!photo&&!behind&&!p.tumble&&!p.overturned)
       cam.rear=rig.lens(p);
     if(cabin&&!behind)cam.cockpit={kind:p.kind,speed:p.speed,gear:p.gear,rpm:p.rpm,yaw:p.yaw,
-      hour:state.hour,station:state.station,route:state.route};
+      hour:state.hour,station:state.station,route:state.route,blink:p.blink};
     if(hood&&car&&!boat&&!cabin&&!behind)cam.bonnet=true;
     if(car&&!boat&&!p.tumble&&!p.overturned){
       cam.damage=p.damage;
@@ -969,10 +978,7 @@ function game(city,sound,notify,profile=driverHistory()){
      c.body.vehicle[1]=+(!c.overturned&&(!!c.route||c===p||!!c.bar));
      c.body.vehicle[2]=0;
      c.body.finish=paintFinish(c.color);
-     const turn=c.route?c.route.inlet.l-c.route.along<31?c.route.turn:0:
-       item===active&&state.route&&state.route.distance<32?
-         (state.route.turn==='left'?-1:state.route.turn==='right'?1:0):0;
-     c.body.blink=turn&&renderTime(k)% .806<.411?turn:0;
+     c.body.blink=visibleSignal(c,renderTime(k),item===active,state.route);
      c.body.reverse=c.speed<-.16;
      const passengerDoor=state.trip?.open&&item===active;
      const unitDoor=c.walker&&c.walker.exit<1;
@@ -988,7 +994,7 @@ function game(city,sound,notify,profile=driverHistory()){
          frame.finish=c.body.finish;out.push(frame);
        }
      }
-     const rack=c.patch?c.rack:(c.steer||0)*.43;
+     const rack=c.patch||c.route?c.rack:(c.steer||0)*.43;
      c.body.motion.set([c.spin||0,rack,c.pitch||0,c.roll||0]);
      c.body.wheels=c.wheelPhase;
      const toe=c.body.toe??=new Float32Array(2);
@@ -1134,6 +1140,12 @@ function game(city,sound,notify,profile=driverHistory()){
       return;
     }
     if(code==='KeyF'&&!fixtures.turnOff(state.ped))enter();
+    if(state.vehicle&&player().kind!=='boat'&&['Comma','Period','KeyX'].includes(code)){
+      const c=player(),side=code==='KeyX'?2:code==='Comma'?-1:1;
+      turnSignal(c,c.indicator===side?0:side,state.elapsed);
+      if(side===2)notify(c.indicator?'Hazard lights on':'Hazard lights off');
+      return;
+    }
     if(code==='KeyX'&&state.ped&&!state.ride&&!state.ped.swim&&!state.ped.airborne&&!state.ped.reaction){
       state.ped.crouch=!state.ped.crouch;
     }

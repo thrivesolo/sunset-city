@@ -11,6 +11,40 @@ function stationaryWreck(c){
   return (c.overturned||c.damage&&(!c.route||c.recovering))&&!c.airborne&&
     abs(c.speed||0)+abs(c.lateral||0)+abs(c.spinRate||0)<.18;
 }
+// The lamp, dash arrows and flasher relay share one clock. A manual turn
+// cancels after the wheel unwinds. Hazards stay on if the driver gets out.
+const flasherPeriod=.774;
+function turnSignal(c,side,time,automatic=false){
+  c.indicator=side;c.signalStart=time;c.swept=false;c.signalYaw=c.yaw;
+  c.autoHazard=automatic;
+}
+function visibleSignal(c,time,active=false,route=null){
+  let side=c.indicator||0;
+  if(c.route&&!c.recovering){
+    const r=c.route;
+    const remaining=r.inlet.l-r.along;
+    side=r.pass?(r.along<r.pass.at-6?1:r.along>r.pass.at+4?-1:0):remaining<31?r.turn:0;
+  }else if(!side&&active&&route&&route.distance<32){
+    side=route.turn==='left'?-1:route.turn==='right'?1:0;
+  }
+  if(!side)return 0;
+  const start=c.indicator?c.signalStart:c.route?-c.route.v*.314:0;
+  return (time-start+flasherPeriod)%flasherPeriod<.393?side:0;
+}
+function updateSignal(c,s,sound){
+  const time=s.elapsed;
+  if(c.indicator===2){
+    if(c.autoHazard&&roadSpeed(c)>6.72&&time-c.signalStart>3.42)turnSignal(c,0,time);
+  }else if(c.indicator){
+    const travel=c.indicator*nearAngle(c.signalYaw,c.yaw);
+    if(travel>.461)c.swept=true;
+    if(c.swept&&abs(c.rack)<.036||time-c.signalStart>13.8&&roadSpeed(c)>3.7)
+      turnSignal(c,0,time);
+  }
+  const lamps=visibleSignal(c,time,true,s.route);
+  if(lamps!==c.blink&&(lamps||c.blink))sound.indicator?.(!!lamps);
+  c.blink=lamps;
+}
 // Hold-to-cruise gives keyboard players a partial throttle. It only manages
 // the pedals. Signals use exactly the same cycle as traffic and lamp lenses.
 function cruiseControl(car,input,s,network,physics){
@@ -83,6 +117,27 @@ function cruiseControl(car,input,s,network,physics){
   }
 }
 
+// Sample the parameter of a quadratic corner by metres travelled, not by
+// Bezier parameter. Constant throttle should not cause a mid-turn slowdown.
+const cornerTable=(()=>{
+  const table=new Float64Array(65);
+  let x=0,z=0,length=0;
+  for(let i=1;i<=64;i++){
+    const t=i/64,u=2*t-t*t,v=t*t;
+    length+=hypot(u-x,v-z);table[i]=length;x=u;z=v;
+  }
+  const times=new Float32Array(65);
+  for(let i=1,j=1;i<=64;i++){
+    const d=length*i/64;
+    while(j<64&&d>table[j])j++;
+    times[i]=(j-1+(d-table[j-1])/(table[j]-table[j-1]))/64;
+  }
+  return times;
+})();
+function cornerTime(t){
+  const x=clamp(t)*64,i=min(63,floor(x));
+  return mix(cornerTable[i],cornerTable[i+1],x-i);
+}
 function trafficSystem(network,roster,crowd,random){
   const lane=2.13,corner=9.45,locks=new Map();
   function laneInfo(a,b){
@@ -99,11 +154,14 @@ function trafficSystem(network,roster,crowd,random){
     const c=choose(a,b),inlet=laneInfo(a,b),exit=laneInfo(b,c);
     const {x,z,dx,dz,l}=inlet;
     const turn=dx*exit.dz-dz*exit.dx;
-    const arcLength=turn===0?2*corner:1.622*(corner-turn*lane);
+    const arcLength=turn===0?2*corner:1.62322524*(corner-turn*lane);
     const entry={x:x+dx*(l-corner),z:z+dz*(l-corner)};
-    const control={x:b.x-lane*(dz+exit.dz),z:b.z+lane*(dx+exit.dx)};
+    // For a through lane the two tangents coincide. Adding both normal
+    // offsets here would put a spurious S-bend in every intersection.
+    const control=turn?{x:b.x-lane*(dz+exit.dz),z:b.z+lane*(dx+exit.dx)}:
+      {x:b.x-lane*dz,z:b.z+lane*dx};
     const end={x:exit.x+corner*exit.dx,z:exit.z+corner*exit.dz};
-    Object.assign(route,{a,b,c,inlet,turn,arcLength,entry,control,end,along:start,
+    Object.assign(route,{a,b,c,inlet,turn,arcLength,entry,control,end,along:start,amber:undefined,
       signal:signalAt(b.x,b.z)?{x:b.x,z:b.z,axis:abs(dx)>.5?'x':'z'}:null});
   }
   function spawn(i){
@@ -113,7 +171,8 @@ function trafficSystem(network,roster,crowd,random){
     if(i===0){a=network.at.get('0,0');b=network.at.get('0,96')}
     if(i===1){a=network.at.get('0,0');b=network.at.get('0,-96')}
     if(i===2){a=network.at.get('-96,0');b=network.at.get('0,0')}
-    const route={v:8.2+random()*6.37};
+    const v=8.2+random()*6.37;
+    const route={v,style:(v-8.2)/6.37,reaction:0};
     segment(route,a,b,i===0?24:i===1?34:i===2?57:19+random()*(range2D(a,b)-38));
     const {x,z,dx,dz}=route.inlet;
     return {route,x:x+dx*route.along,z:z+dz*route.along,yaw:atan2(dx,-dz)};
@@ -173,14 +232,15 @@ function trafficSystem(network,roster,crowd,random){
     if(t<a.l-corner){
       dx=a.dx;dz=a.dz;c.x=a.x+dx*t;c.z=a.z+dz*t;
     }else{
-      const v=clamp((t-a.l+corner)/r.arcLength),u=1-v;
+      const s=clamp((t-a.l+corner)/r.arcLength);
+      const v=r.turn?cornerTime(s):s,u=1-v;
       c.x=u*u*p.x+2*v*u*q.x+v*v*k.x;c.z=u*u*p.z+2*v*u*q.z+v*v*k.z;
       dx=u*(q.x-p.x)+v*(k.x-q.x);dz=u*(q.z-p.z)+v*(k.z-q.z);
     }
     c.yaw=atan2(dx,-dz);c.y=ground(c.x,c.z);
   }
   function unlock(c){
-    const intersection=c.route?.b;
+    const intersection=c.route?.b;c.committed=null;
     if(!intersection)return;
     let holder=locks.get(intersection);
     if(holder){holder.delete(c);if(!holder.size)locks.delete(intersection)}
@@ -197,38 +257,71 @@ function trafficSystem(network,roster,crowd,random){
       const exiting=r.turn&&r.a.x===w.column;
       if(w.requestWalk&&exiting)return false;
       const clearAt=exiting?(r.end.z-w.junction)*w.dir+2.31:4.4;
-      if(w.crossing&&(w.z-w.junction)*w.dir<clearAt)return false;
+      // A turning driver starting at the line needs several seconds
+      // to reach the far crossing. Give a moving walker just one second
+      // of credit. A stopped walker still retains the full right of way.
+      const lead=exiting&&w.moving&&c.speed<4?1.74:0;
+      if(w.crossing&&(w.z-w.junction)*w.dir+lead<clearAt)return false;
     }
     if(!other)locks.set(r.b,other=new Set());
     for(let car of other){
       const route=car.route;
       if(!route)continue;
-      // Opposing through traffic and following cars can share an intersection.
-      if(route.a===r.a||(!r.turn&&!route.turn&&route.c===r.a))continue;
+      // Opposing approaches can share the junction unless a left turn
+      // crosses the centre line. A right turn stays in its own quadrant.
+      const opposing=route.inlet.dx*r.inlet.dx+route.inlet.dz*r.inlet.dz<-.995;
+      if(route.a===r.a||opposing&&r.turn>=0&&route.turn>=0)continue;
       return false;
     }
-    other.add(c);return true;
+    if(c.blocked<18){
+      // Give a left turn that has already missed a cycle first refusal on
+      // the next green. Following vehicles remain behind its rear bumper.
+      for(const q of roster){
+        if(q===c||q.blocked<18||q.route?.b!==r.b||q.route.a===r.a||q.route.turn>=0)continue;
+        const a=q.route.inlet;
+        if(a.l-q.route.along<16.5&&a.dx*r.inlet.dx+a.dz*r.inlet.dz<-.995)return false;
+      }
+    }
+    other.add(c);c.committed=r.b;return true;
   }
-  function update(c,dt,t,ped,police){
-    const route=c.route;
+  function update(c,dt,t,ped,police,wet=0){
+    const route=c.route,cfg=chassis[c.kind];
+    const style=route.style??.5;
+    const brake=(5.48+1.09*style)*(1-.18*wet);
+    const accel=min(.586*cfg.thrust,2.91+1.15*style)*(1-.09*wet);
     const dx=sin(c.yaw),dz=-cos(c.yaw);
-    let limit=route.v;
+    let limit=route.v*(1-.063*wet);
     let gap=Infinity;
     const left=route.inlet.l-route.along,stopLine=left-15.82;
     // The front bumper extends 2.302 m from the origin. Measure the
     // crossing at the painted line, with 27 cm of stopping clearance.
     const atLine=13.25+2.302;
-    if(left<34&&route.turn)limit=min(limit,7.56+max(0,left-15)*.4);
-    if(left>corner&&left<38){
+    if(left<39&&route.turn){
+      const arc=corner-route.turn*lane;
+      const v=sqrt(arc*(5.58+.7*style)*(1-.21*wet));
+      limit=min(limit,sqrt(v*v+max(0,left-12.82)*brake*1.56));
+    }
+    if(left>corner&&left<48){
       const phase=route.signal?signalState(route.signal,t):2;
-      if(left>=atLine&&phase!==2&&!(phase===1&&c.speed>.94&&stopLine<c.speed*.61)){
+      const stopRoom=c.speed*c.speed/(2*brake)+c.speed*.32;
+      // Commit once, at the transition. Reconsidering every tick as the
+      // car slows for a turn can switch a late go decision to a panic stop.
+      if(phase!==1)route.amber=undefined;
+      else if(route.amber===undefined){
+        const entrySpeed=route.turn?min(c.speed,6.84):c.speed;
+        const arrival=t+(max(0,stopLine)+.587)/max(1,entrySpeed)+.15;
+        route.amber=c.committed===route.b&&c.speed>1.36&&stopLine<stopRoom&&
+          signalState(route.signal,arrival)===1;
+      }
+      const red=left>=atLine&&phase!==2&&!route.amber;
+      const check=max(6.6,stopRoom+1.61);
+      if(red||stopLine<check&&!reserve(c)){
         gap=max(0,stopLine);
-      }else if(stopLine<6.6&&!reserve(c)){
-        gap=max(0,stopLine);
+        if(red&&left>=atLine)unlock(c);
       }
     }
     const avoid=other=>{
-      if(other===c||abs(other.z-c.z)>29||abs(other.x-c.x)>29)return;
+      if(other===c||abs(other.z-c.z)>39||abs(other.x-c.x)>39)return;
       if(stationaryWreck(other)){
         if(route.pass?.wreck===other)return;
         if(!route.pass){
@@ -242,13 +335,19 @@ function trafficSystem(network,roster,crowd,random){
         if(g<8.82)gap=min(gap,max(0,g-6.24));
       }
       const x=other.x-c.x,z=other.z-c.z,long=x*dx+z*dz;
-      if(long<=0||long>27)return;
+      if(long<=0||long>37)return;
       const side=abs(x*dz-z*dx);
       const crossing=abs(dx*cos(other.yaw)+dz*sin(other.yaw));
       if(side>1.95+.79*crossing)return;
       const margin=crossing>.5?4.46:5.86;
-      if(!following||other.speed<.5||long<margin+1)gap=min(gap,max(0,long-margin));
-      else limit=min(limit,max(0,other.speed+(long-margin-2)*1.18));
+      const velocity=max(0,other.speed*cos(other.yaw-c.yaw));
+      const free=max(0,long-margin);
+      if(!following||velocity<.5||long<margin+1)gap=min(gap,free);
+      else{
+        const buffer=max(0,free-.11*c.speed);
+        const headway=(.832-.264*style+.108*wet)*min(c.speed,velocity);
+        limit=min(limit,sqrt(velocity*velocity+2*brake*buffer),max(0,velocity+(free-headway)*1.17));
+      }
       if(long<margin-.62)gap=0;
     };
     for(const car of roster)avoid(car);
@@ -280,17 +379,33 @@ function trafficSystem(network,roster,crowd,random){
     }
 
     for(const w of crowd)if((w.crossing||w.reaction||w.flee>0)&&abs(w.x-c.x)<18&&abs(w.z-c.z)<18)pedestrian(w);
+    for(const car of police)if(car.walker)pedestrian(car.walker);
     // A driver can brake for someone in the road but cannot stop in one
     // frame when a runner steps in front. Keep the hard limit for signals.
-    const hardGap=gap;
+    // The preferred stop is 27 cm before the stripe. Keep that last
+    // fraction of a metre available for a smooth final brake application.
+    const hardGap=gap===max(0,stopLine)&&left>=atLine?max(gap,left-atLine-.012):gap;
     if(ped&&!ped.swim&&ped.perch!==c)pedestrian(ped);
-    if(gap<Infinity)limit=min(limit,sqrt(2*6.7*gap));
-    if(gap<.095)limit=0;
+    if(gap<Infinity)limit=min(limit,sqrt(2*brake*gap),gap*3.16);
+    if(gap<.087)limit=0;
+    if(limit<.09&&c.speed<.38)route.reaction=.19+.218*(1-style);
+    else if(route.reaction>0){
+      route.reaction=max(0,route.reaction-dt);
+      if(c.speed<.38)limit=0;
+    }
     c.blocked=limit<.1?c.blocked+dt:0;
     const before=c.speed;
-    c.speed=clamp(limit,max(0,c.speed-10.27*dt),c.speed+3.81*dt);
-    c.speed=min(c.speed,hardGap/dt);
-    c.braking=c.speed<before-.001||c.speed<.3;
+    const demand=clamp((limit-c.speed)/dt,-10.11*(1-.13*wet),accel);
+    const rise=demand>0?9.72:21.3;
+    // Ease into the accelerator. A short stopping distance still takes
+    // priority over comfort, and a blocked crossing is a hard boundary.
+    const prior=c.driveAccel||0;
+    let change=clamp(demand,prior-rise*dt,prior+rise*dt);
+    if(demand<0&&c.speed>=limit)change=min(change,max(-brake,demand));
+    if(abs(limit-c.speed)<=.069)change=demand;
+    c.speed=max(0,min(c.speed+dt*change,hardGap/dt));
+    c.driveAccel=clamp((c.speed-before)/dt,-10.11,accel);
+    c.braking=c.driveAccel<-.43||c.speed<.3;
     route.along+=dt*c.speed;
     const oldYaw=c.yaw;
     if(left-c.speed*dt<=corner-route.arcLength){
@@ -299,10 +414,16 @@ function trafficSystem(network,roster,crowd,random){
       segment(route,route.b,route.c,corner+remaining);
     }
     pose(c);
-    c.steer=approach(c.steer,clamp(nearAngle(oldYaw,c.yaw)/(1.16*dt),-1,1),10,dt);
+    c.yawRate=nearAngle(oldYaw,c.yaw)/dt;
+    const rack=Math.atan(cfg.axle*c.yawRate/max(.22,c.speed));
+    c.rack=approach(c.rack||0,clamp(rack,-cfg.lock,cfg.lock),16,dt);
+    c.steer=c.rack/cfg.lock;
+    // Recovery uses the tyre solver. Release its per-wheel angles once
+    // safely back in the lane so the returning driver's wheels keep rolling.
+    c.wheelPhase=c.patch=null;
     const grade=onSpan(c.x,c.z)?deckGrade(c.x+480):0;
-    c.roll=c.steer*.027+grade*cos(c.yaw);
-    c.pitch=approach(c.pitch||0,clamp((c.speed-before)*.002/dt,-.034,.022)+grade*sin(c.yaw),10,dt);
+    c.roll=approach(c.roll||0,clamp(c.speed*c.yawRate*.00453*cfg.lean,-.081,.081)+grade*cos(c.yaw),11,dt);
+    c.pitch=approach(c.pitch||0,clamp(c.driveAccel*.0031*cfg.lean,-.049,.022)+grade*sin(c.yaw),12,dt);
     // Give up a stale approach lock when e.g. a parked car blocks the road.
     if(c.blocked>2&&route.along<route.inlet.l-corner)unlock(c);
   }
@@ -363,13 +484,17 @@ function pedestrianSystem(crowd,roster,collision){
           if(signalState(lamp,time)!==2||signalState(lamp,time+5.11)!==2)stop=true;
           // Ask uncommitted turns to yield if the walker has already
           // waited through a phase. Cars inside the junction finish first.
-          else if(w.curbWait>9)w.requestWalk=true;
+          // Queue the request during the preceding all-red second. Cars
+          // update before walkers, so waiting until green would give every
+          // newly permitted turn a head start on a waiting pedestrian.
+          if(w.curbWait>4.24&&(!stop||signalState(lamp,time+.86)===2&&signalState(lamp,time)===0))
+            w.requestWalk=true;
         }
         for(const c of roster){
           const r=c.route;
           if(r&&crossesWalk(r,column,junction,side)){
             const approach=r.inlet.l-r.along;
-            if(approach<15.71||approach<22.55&&c.speed>1.47){stop=true;break}
+            if(c.committed===r.b||approach<15.71||approach<22.55&&c.speed>1.47){stop=true;break}
           }
           // Release the crosswalk after a turning car's rear bumper clears
           // it. Applying the full approach buffer to departing traffic can

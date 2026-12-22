@@ -303,5 +303,20 @@ function streetLife(city,world,s,fx,sound,notify,impact){
     }
     for(let i of omit.sort((a,b)=>b-a))out.splice(i,1);
   }
-  return {step,draw,breakFixture,active,wetAt,valve,turnOff,pools,get soundLevel(){return soundLevel}};
+  // Closed events have their own street state. A geyser should be at
+  // exactly the same pressure when the driver returns to free roam.
+  function exchange(saved=null){
+    const previous={items:[...active],pools:pools.slice(),level:soundLevel};
+    for(const box of active.keys())world.disable(box,false);
+    active.clear();sprays.length=0;
+    if(saved){
+      for(const [box,q] of saved.items){
+        active.set(box,q);world.disable(box);
+        if(q.stream)sprays.push(q);
+      }
+      pools.set(saved.pools);soundLevel=saved.level;
+    }else{pools.fill(0);soundLevel=0}
+    return previous;
+  }
+  return {step,draw,breakFixture,active,wetAt,valve,turnOff,pools,exchange,get soundLevel(){return soundLevel}};
 }

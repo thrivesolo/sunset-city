@@ -218,7 +218,7 @@ function renderer(canvas){
    if(u.vehicle!==null){
      if(u.trim!==null){
        const finish=o.finish||0,reverse=o.reverse?1:0,blink=o.blink||0;
-       const style=finish*8+reverse*3+blink;
+       const style=finish*16+reverse*5+blink;
        if(style!==lastTrim){gl.uniform3f(u.trim,finish,reverse,blink);lastTrim=style}
      }
      let v=o.vehicle||lampsOn;
@@ -301,8 +301,9 @@ function renderer(canvas){
        if(rear)for(let k of [-1,1])dot(o.x+k*spread*cs+z*sn,o.y+h,o.z+z*cs-k*spread*sn,1.135,.86,.925,1,(.36+.28*night)*power[k<0?2:3]);
        if(rearLevel>.01)sources.push([o.x+sn*4.058,o.y+.556,o.z+cs*4.058,5.73,.361*rearLevel,.413*rearLevel,.481*rearLevel]);
      }
-     if(o.blink){
-       const x=o.blink*(classic?.756:.83);
+     if(o.blink)for(let side of [-1,1]){
+       if(o.blink!==2&&o.blink!==side)continue;
+       const x=side*(classic?.756:.83);
        dot(o.x+x*cs+z*sn,o.y+(classic?.665:suv?.974:gt&&!rear?.506:.814),
          o.z+z*cs-x*sn,1.92,1,.355,.033,.86*power[(rear?2:0)+(x>0?1:0)]);
      }

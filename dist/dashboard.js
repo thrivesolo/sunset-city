@@ -51,7 +51,7 @@ function createCluster(canvas){
     const damaged=!!car.damage?.engine;
     const status=damaged?'Low power':car.cruise||(car.burnout>.21?'Burnout':
       car.absPulse>.5?'ABS':car.slip>.31?'Sliding':car.surface==='sand'?'Sand':car.surface==='grass'?'Grass':'');
-    const key=[car.kind,speed,gear,round(rpm*64),metric,status].join('-');
+    const key=[car.kind,speed,gear,round(rpm*64),metric,status,car.blink].join('-');
     if(previous===key)return;
     previous=key;
     c.setTransform(canvas.width/220,0,0,canvas.height/114,0,0);
@@ -67,6 +67,13 @@ function createCluster(canvas){
     c.save();c.translate(182,24);c.transform(1,0,-.17,1,0,0);
     c.fillStyle='#ffc36a';c.beginPath();c.roundRect(0,0,32,32,4);c.fill();
     text(16,24,gear,22,'#16202a','center');c.restore();
+    if(car.blink)for(const side of [-1,1]){
+      if(car.blink!==2&&car.blink!==side)continue;
+      c.save();c.translate(side===1?202:182,64);c.scale(side,1);
+      c.fillStyle=car.blink===2?'#ffb548':'#62ffc8';
+      c.beginPath();c.moveTo(8,0);c.lineTo(0,-6);c.lineTo(0,-2.5);c.lineTo(-7,-2.5);
+      c.lineTo(-7,2.5);c.lineTo(0,2.5);c.lineTo(0,6);c.closePath();c.fill();c.restore();
+    }
     text(206,84,metric?'KM/H':'MPH',12.5,'#ffffff','right',true);
     // Segment length follows engine speed. The tip and redline remain legible
     // even without colour, and the boat substitutes engine load for rpm.
@@ -120,7 +127,9 @@ function createDashboard(sim,atlas,options){
       uiText(sprint,car?'Cruise':p.swim?'Fast':'Run');
       sprint.hidden=boat;slide.hidden=!!p.swim;
       $('runKey').parentElement.hidden=!car;
-      $('duckHint').hidden=crouch.hidden=mode!=='walk';
+      $('duckHint').hidden=mode!=='walk';
+      crouch.hidden=mode!=='walk'&&mode!=='car';
+      if(mode==='car')uiText(crouch,'Hazards');
       uiText($('duckHint').querySelector('kbd'),pad?'B':'X');
       $('speed').hidden=!car;prevVehicle=car;priorMode=mode;previousDevice=device;
       if(!intro||s.started)hintTime=now+3700;

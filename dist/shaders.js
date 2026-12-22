@@ -785,7 +785,7 @@ void main(){
   }else if(mode==-24.||mode==-25.){
     vec2 d=world.xz-pose.xy;
     float x=dot(d,vec2(pose.z,-pose.w));
-    float on=mode==-24.?trim.y:step(.18,trim.z*x);
+    float on=mode==-24.?trim.y:max(step(1.5,trim.z),step(.18,trim.z*x));
     rgb=albedo*((.116+.265*day)+on*1.623);
     emission=on*(1.-wear.w);
   }else if(mode==-7.||mode==-8.){
