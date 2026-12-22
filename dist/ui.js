@@ -138,6 +138,7 @@ function start(){
       }
     }
     audio.update({speed:roadSpeed(p),throttle:p.kind==='boat'||p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
+      world:sim.physics,listener:p,yaw,enclosed:!!s.inside||!!s.service,
       indoor:s.camera.indoor,record:s.inside?.kind==='diner'?s.jukebox:0,
       submerged:s.camera.submerged,distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
       spray:max(sim.fixtures.soundLevel,s.service?.water||0,p.surf?clamp(p.speed*.079):0),plane:!!p.flight,rotor:p.rotor?p.flight.spool:0,

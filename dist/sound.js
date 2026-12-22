@@ -1,5 +1,55 @@
 // Sunset Circuit • procedural audio. The game clock pumps the radio scheduler.
+// Sample nearby wall faces using the same height and orientation as collision.
+// Each reflection travels to the face and back. Crossfade between fixed delay
+// lines to avoid pitch jumps at a doorway or when a wall leaves the view.
+const reflectionRanges=[2.15,5.3,10.8,17.66,25.1,34.2];
+function streetEcho(world,p,yaw,enclosed=false){
+  const taps=reflectionRanges.map(()=>({level:0,balance:0}));
+  function add(index,level,side){
+    taps[index].level+=level;
+    taps[index].balance+=level*side;
+  }
+  function reflect(d,level,side){
+    let i=0;
+    while(i<reflectionRanges.length-2&&d>reflectionRanges[i+1])i++;
+    const w=clamp((d-reflectionRanges[i])/(reflectionRanges[i+1]-reflectionRanges[i]));
+    add(i,level*(1-w),side);add(i+1,level*w,side);
+  }
+  const ear=p.y+1.44,cs=cos(yaw),sn=sin(yaw);
+  if(underSpan(p)){
+    // Concrete ceiling and a weaker second return via the water.
+    const crossing=p.z>363&&keyway.nearest(p.x,p.z,12.24);
+    const height=crossing?keySurface(crossing):deckLift(p.x+480);
+    reflect(max(1.8,height-ear-.715),.191,0);
+    reflect(max(2.1,2*height-1.31),.096,0);
+  }else if(enclosed){
+    reflect(2.518,.066,-.38);reflect(4.916,.051,.43);
+  }
+  if(!p.airborne||p.y<95){
+    for(let i=0;i<16;i++){
+      const dx=cos(i*PI/8),dz=sin(i*PI/8);
+      trace:for(let d=.61;d<=34.5;d+=.673){
+        const x=p.x+dx*d,z=p.z+dz*d;
+        for(const face of world.near(x,z)){
+          if(face.h<ear+.22||face.low>ear||face.w+face.d<1.83||
+             abs(face.x-x)>face.w+.36||abs(face.z-z)>face.d+.36||
+             !world.active(face)||boxGap(face,x,z)>.36**2)continue;
+          const weight=.026*clamp((35-d)/7)/(1+.047*d);
+          reflect(d,weight,(dx*cs+dz*sn)*.91);
+          break trace;
+        }
+      }
+    }
+  }
+  const total=taps.reduce((a,t)=>a+t.level,0);
+  for(const t of taps){
+    if(t.level)t.balance/=t.level;
+    t.level*=min(1,.483/max(.001,total));
+  }
+  return taps;
+}
 function createSound() {
+  let local,reflections=[],nextSample=0;
   const random=rng(566236);
   let intake,throat,contact,wind,squeal,skidTone,skidBand,passing,passGain,passNote;
   let rainfall,roof,patrol,uiBus,waterFilter,blades,wash,chop;
@@ -59,7 +109,9 @@ function createSound() {
     const samples = noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = 2 * random() - 1;
     const now = ctx.currentTime;
-    motor = gain(out);
+    local=gain(out,1);
+    reflections=[];nextSample=0;
+    motor = gain(local);
     const pipes = filter(motor, 'lowpass', 440);
     // A slightly irregular pulse train gives a low exhaust note, with the
     // firing harmonics opening up as load climbs. No sample downloads.
@@ -92,7 +144,7 @@ function createSound() {
     contact=filter(tires,'bandpass',710,.51);
     source(contact,'noise',.97,now);
     wind=gain(out);source(filter(wind,'lowpass',772),'noise',.86,now);
-    squeal=gain(out);
+    squeal=gain(local);
     skidTone=source(gain(squeal,.168),'sine',712,now);
     skidBand=filter(squeal,'bandpass',1715,3.7);source(skidBand,'noise',1.27,now);
     const stereo=dest=>{
@@ -100,6 +152,19 @@ function createSound() {
       const input=ctx.createStereoPanner();input.connect(dest);
       return {input,pan:input.pan};
     };
+    // Only near-field sounds pass through the street. Keep music, alerts
+    // and distant ambience clear. There is no feedback path or recording.
+    if(ctx.createDelay){
+      const send=filter(out,'highpass',103);
+      const high=filter(send,'lowpass',3570);
+      for(const distance of reflectionRanges){
+        const placement=stereo(high),level=gain(placement.input);
+        const delay=ctx.createDelay(.25);
+        delay.delayTime.value=distance*2/343;
+        local.connect(delay);delay.connect(level);
+        reflections.push({volume:level.gain,pan:placement.pan});
+      }
+    }
     passing=stereo(out);passGain=gain(passing.input);
     source(filter(passGain,'bandpass',981,.64),'noise',1.48,now);
     passNote=source(gain(filter(passGain,'lowpass',400),.24),'triangle',67,now);
@@ -164,18 +229,18 @@ function createSound() {
     if (!audible() || !vehicle || ctx.currentTime - lastHorn < .18) return;
     const now = lastHorn = ctx.currentTime;
     const low=vehicle==='boat'?132:vehicle==='suv'?303:353;
-    voice(out, now, 'sawtooth', low, .125, .47, .045, low - 4, 1600);
-    voice(out, now + .012, 'sawtooth', low * 1.245, .1, .44, .045, low * 1.23, 1850);
+    voice(local, now, 'sawtooth', low, .125, .47, .045, low - 4, 1600);
+    voice(local, now + .012, 'sawtooth', low * 1.245, .1, .44, .045, low * 1.23, 1850);
   }
   function impact(force=.6,kind='wall',pan=0,scrape=0){
     if(!audible()||ctx.currentTime-lastImpact<.094)return;
     const now=lastImpact=ctx.currentTime,f=bound(force,0,1),v=.046+.355*f;
     const soft=kind==='body'||kind==='step',drop=kind==='landing';
-    const bus=ctx.createStereoPanner?ctx.createStereoPanner():out;
-    if(bus!==out){bus.pan.value=bound(pan*.67,-1,1);bus.connect(out)}
+    const bus=ctx.createStereoPanner?ctx.createStereoPanner():local;
+    if(bus!==local){bus.pan.value=bound(pan*.67,-1,1);bus.connect(local)}
     // Give the load-bearing thump a centre, then locate tearing metal,
     // grit and the separate little contacts of fragments on the road.
-    voice(out,now,'sine',soft?87:drop?104:127,v,soft?.23:.32,.003,soft?51:34);
+    voice(local,now,'sine',soft?87:drop?104:127,v,soft?.23:.32,.003,soft?51:34);
     voice(bus,now,'noise',.79+random()*.19,v,.19,.002,null,soft?700:drop?1150:2010);
     if(soft){
       voice(bus,now+.043,'noise',.62,v*.48,.21,.008,null,1328);
@@ -221,34 +286,34 @@ function createSound() {
   function door() {
     if (!audible() || ctx.currentTime - lastDoor < .17) return;
     const now = lastDoor = ctx.currentTime;
-    voice(out, now, 'noise', 1.3, .1, .046, .001, null, 3200);
-    voice(out, now + .092, 'sine', 143, .22, .18, .003, 51);
-    voice(out, now + .096, 'noise', .79, .18, .12, .002, null, 1300);
+    voice(local, now, 'noise', 1.3, .1, .046, .001, null, 3200);
+    voice(local, now + .092, 'sine', 143, .22, .18, .003, 51);
+    voice(local, now + .096, 'noise', .79, .18, .12, .002, null, 1300);
   }
   function footstep(surface,run){
     if(!audible()||ctx.currentTime-lastStep<.098)return;
     const now=lastStep=ctx.currentTime;
     const f=.91+random()*.18,v=run?.215:.137;
     if(surface==='swim'){
-      voice(out,now,'noise',.53*f,.16,.44,.037,null,2140);
-      voice(out,now+.041,'noise',1.04,.086,.225,.034,null,4920);
-      voice(out,now+.038,'sine',202*f,.043,.131,.011,81);
+      voice(local,now,'noise',.53*f,.16,.44,.037,null,2140);
+      voice(local,now+.041,'noise',1.04,.086,.225,.034,null,4920);
+      voice(local,now+.038,'sine',202*f,.043,.131,.011,81);
       return;
     }
     if(surface==='metal'){
-      voice(out,now,'noise',1.33,v*.624,.071,.004,null,3267);
-      voice(out,now,'sine',179*f,.085,.128,.004,106);
+      voice(local,now,'noise',1.33,v*.624,.071,.004,null,3267);
+      voice(local,now,'sine',179*f,.085,.128,.004,106);
       for(const k of [1,1.416,2.812]){
-        voice(out,now+.009,'sine',418*k*f,.027/k,.249,.003);
-        voice(out,now+.093,'sine',418*k*f,.008/k,.179,.007);
+        voice(local,now+.009,'sine',418*k*f,.027/k,.249,.003);
+        voice(local,now+.093,'sine',418*k*f,.008/k,.179,.007);
       }
       return;
     }
     const soft=surface==='sand'||surface==='grass';
     const cut=surface==='sand'?1604:soft?3076:surface==='paving'?4050:2687;
-    voice(out,now,'sine',f*(soft?88:135),v*.51,.085,.004,54*f);
-    voice(out,now+.006,'noise',f,v,soft?.261:.109,.002,null,cut);
-    voice(out,now+(run?.041:.074),'noise',f*1.13,v*.473,.2,.003,null,cut*1.49);
+    voice(local,now,'sine',f*(soft?88:135),v*.51,.085,.004,54*f);
+    voice(local,now+.006,'noise',f,v,soft?.261:.109,.002,null,cut);
+    voice(local,now+(run?.041:.074),'noise',f*1.13,v*.473,.2,.003,null,cut*1.49);
   }
   function buoy(level){
     if(!audible())return;
@@ -428,6 +493,15 @@ function createSound() {
     if (suspended || now - lastMix < .024) return;
     lastMix = now;
     glide(waterFilter.frequency,state.submerged?326+90*Math.sin(now*1.36):20600,.116);
+    if(reflections.length&&state.world&&state.listener&&now>=nextSample){
+      nextSample=now+.087;
+      const taps=streetEcho(state.world,state.listener,state.yaw,state.enclosed);
+      for(let i=0;i<reflections.length;i++){
+        const {volume,pan}=reflections[i];
+        glide(volume,taps[i].level*(state.cabin?.347:state.submerged?0:1),.069);
+        if(pan)glide(pan,taps[i].balance,.083);
+      }
+    }
     const speed=bound(state.speed||0,0,60);
     const power=bound(Number(state.throttle)||0,0,1),wanted=bound(state.police||0,0,5);
     const boat=vehicle==='boat',cabin=state.cabin,wet=state.wet||0;
