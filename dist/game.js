@@ -176,6 +176,8 @@ function game(city,sound,notify,profile=driverHistory()){
   for(let i=0;i<146;i++){
     let x=i<31?i%2?-12.87:14.39:roadsX[floor(random()*8)]+(random()>.5?-12.96:12.92);
     let z=(random()-.5)*(x<-500?510:714);
+    // Street walkers use the inside edge of the grass verge at Baywalk.
+    if(x< -396&&x> -398)x=-397.949;
     if(i===0)z=47;if(i===1)z=54;
     const open=()=>physics.clear(x,z,.39)&&!crowd.some(w=>abs(w.x-x)<.75&&abs(w.z-z)<.923);
     for(let j=0;j<18&&!open();j++)z+=.941;
@@ -192,6 +194,14 @@ function game(city,sound,notify,profile=driverHistory()){
   // A short walk from the Mirage, Sundial, Port Azure and the landing.
   for(const [x,z,yaw,paint] of [[-6.81,54.8,PI,12],[-6.788,-68,PI,8],[-761.41,42,0,7],[-214,478,PI,4]])
     park('bike',paints[paint],x,z,yaw);
+  // Run parallel to the wharf, well inside the handrail. These are part
+  // of the same crowd as the street walkers, including avoidance and falls.
+  for(let i=0;i<8;i++)for(let j=0;j<3;j++){
+    const dir=j===1?-1:1,center=-336+96*i,x=-400.426-dir*.416;
+    crowd.push({x,base:-400.426,z:center-25+j*23.54+i*.932,dir,motion:i+j*.5,
+      loop:center,limit:372,seed:3+(i*3+j)%13,yaw:dir===1?PI:0,moving:true,
+      pace:j===2?1.271:3.46+.146*((i+j)%4)});
+  }
   const walkers=pedestrianSystem(crowd,roster,physics);
   // Store the impact in world space. This gives the camera and occupants
   // the same impulse even if the driver is looking sideways at contact.

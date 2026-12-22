@@ -12,7 +12,8 @@ const sunDiscs=[
   [82,157,'Fan garden'],[121,287,'Turtle grass'],[85,-227,'Blue shelf'],
   [-435,72,'Marina steps'],[-498,-61,'Span garden'],[-456,-231,'North channel']
 ].map(([x,z,name],i)=>({x,z,y:reefBottom(x,z)+.791,name,id:i,mask:1<<i,
-  shore:{x:x>0?48:x< -475?-544:-406,z,name}}));
+  shore:{x:x>0?48:x< -475?-544:-405.41,
+    z:x===-435?64.41:x===-456?-240.29:z,name}}));
 const allDiscs=(1<<sunDiscs.length)-1;
 function discCount(profile){return sunDiscs.reduce((n,d)=>n+!!(profile.discs&d.mask),0)}
 // On ascent the underside of a hull is a ceiling. Seek an exit along its

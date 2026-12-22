@@ -505,7 +505,7 @@ function pedestrianSystem(crowd,roster,collision){
       // On the outside of the island and along the sand there is no cross
       // street. Keep walking past these junctions and the gaps between bridges.
       const across=column+side*12;
-      const crossing=abs(junction)<w.limit&&across<0&&across>-768&&(across<-576||across>-384||bridges.includes(junction));
+      const crossing=w.loop===undefined&&abs(junction)<w.limit&&across<0&&across>-768&&(across<-576||across>-384||bridges.includes(junction));
       let stop=false;
       const atCurb=crossing&&offset>=9.72&&offset<10.94;
       // Look once at a nearby crash or fall. People in a crosswalk finish
@@ -637,7 +637,11 @@ function pedestrianSystem(crowd,roster,collision){
         if(excess>0){vx-=x*excess/distance;vz-=z*excess/distance}
       }
       const oldX=w.x,oldZ=w.z;
-      if(abs(w.z+vz*dt)>max(w.limit,abs(w.z))){w.dir=-Math.sign(w.z);vz=0}
+      const pathZ=w.z-(w.loop??0);
+      if(abs(pathZ+vz*dt)>max(w.loop===undefined?w.limit:34.37,abs(pathZ))){
+        w.dir=-Math.sign(pathZ);vz=0;
+        if(w.loop!==undefined&&!urgent)w.wait=w.pace<2?1.47:.261;
+      }
       else if(clear(w.x+vx*dt,w.z+vz*dt,.26)){
         w.x+=vx*dt;w.z+=vz*dt;
       }else if(abs(w.x-w.base)>2.1){

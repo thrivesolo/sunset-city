@@ -35,6 +35,7 @@ const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:mirageSite.door,z:mirageSite.z,name:'Mirage pool',symbol:'pool',color:'#8cf3ed'},
  {x:-234,z:468.21,name:'Pelican Key',symbol:'palm',color:'#8aebac',parkway:true},
  {x:-65,z:80.104,name:'Starling diner',symbol:'diner',color:'#ffb8a5'},
+ {x:-400.628,z:137.43,name:'Baywalk',symbol:'palm',color:'#36cda1'},
  {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'}
 ]);
 function zone(x,z){
@@ -43,6 +44,7 @@ function zone(x,z){
  if(headland(x,z))return gannet.title;
  if(!land(x,z))return x>-400?'Coral Sea':'Azure Bay';
  if(abs(x+48)<39&&abs(z-240)<39)return 'Drift Plaza';
+ if(baywalkAt(x,z))return 'Baywalk';
  if(x<-541)return z>60?'Azure Airfield':'Port Azure';
  if(x<-412)return 'Bay Crossing';
  if(x>22)return abs(z+76)<22?'Sundial Pier':'Coral Beach';
@@ -53,7 +55,14 @@ function zone(x,z){
  if(x<-221)return 'West Marina';
  return 'Lagoon Park'
 }
+function bayStairs(x,z){
+ if(x> -406.84||x< -409.72||abs(z)>384)return false;
+ const t=abs(z-(floor(z/96)+.5)*96);
+ return t<1.19||abs(t-16.819)<1.19;
+}
+const baywalkAt=(x,z)=>x>=-407&&x< -393&&abs(z)<384&&abs(z-round(z/96)*96)>12;
 function street(x,z){
+ if(baywalkAt(x,z))return 'Baywalk';
  if(onParkway(x,z)||onKey(x,z))return 'Pelican Parkway';
  if(abs(x+48)<39&&abs(z-240)<39)return 'South Palms';
  if(headland(x,z))return 'Light Station';
@@ -267,6 +276,7 @@ function worldData(){
  const rooms=openRooms(objects,place,geo,guests,bounds);
  const rooftop=roofDistrict(objects,place,geo,furniture,guests);
  buildParkway(objects,place,geo,furniture,guests);
+ buildBaywalk(objects,place,geo,furniture,guests,palms);
  const seats=citySeats(objects,furniture,guests);
  accountForRoofs(objects,furniture);
  finishScenery(objects);
@@ -296,6 +306,7 @@ function ground(x,z){
    if(road)return keySurface(road);
    if(onKey(x,z))return keyCoast(keyRadius(x,z));
  }
+ if(baywalkAt(x,z))return bayStairs(x,z)?min(.123,(x+407)*.72):.123;
  if(onSpan(x,z))return deckLift(x+480)-.031;
  if(headland(x,z))return gannetHeight(x);
  if(pierDeck(x,z))return abs(z+76)<7.5?.14:.116;

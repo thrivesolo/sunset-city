@@ -137,9 +137,11 @@ function stepWalker(p,dt,control,view,world){
   p.swim=water;
   if(water){
     const depth=abs(p.z)<419&&abs(p.z+76)>7.1?clamp((p.x-49)/2.967):1;
-    p.wading=p.x>49&&depth<.787;
+    const steps=bayStairs(p.x,p.z),drop=-407-p.x;
+    p.wading=p.x>49&&depth<.787||steps&&drop<1.827&&p.dive<.38;
     const level=diveMotion(p,dt,world,handbrake,fast);
     p.y=p.x>49?mix(-.06,level,depth):level;
+    if(steps&&p.dive<.421)p.y=mix(-.72*drop,level,ease01((drop-1.48)/.96));
     p.vy=0;p.airborne=false;p.perch=null;p.jumpBuffer=p.grace=0;
     return;
   }
