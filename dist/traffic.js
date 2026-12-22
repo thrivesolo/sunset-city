@@ -309,11 +309,14 @@ function trafficSystem(network,roster,crowd,random){
       if(route.a===r.a||opposing&&r.turn>=0&&route.turn>=0)continue;
       return false;
     }
-    if(c.blocked<18||r.turn>=0){
-      // Give a left turn that has already missed a cycle first refusal on
-      // the next green. Following vehicles remain behind its rear bumper.
+    if(r.signal||c.blocked<18||r.turn>=0){
+      // A vehicle that missed a full light cycle gets priority over a
+      // newly arrived opposing turn, once the crosswalk is clear.
       for(const q of roster){
-        if(q===c||q.blocked<max(18,c.blocked-1)||q.route?.b!==r.b||q.route.a===r.a||q.route.turn>=0)continue;
+        if(q===c||q.route?.b!==r.b||q.route.a===r.a)continue;
+        if(q.route.turn<0){
+          if(q.blocked<18||q.blocked+1<c.blocked||r.turn<0&&c.blocked>=18)continue;
+        }else if(!r.signal||r.turn>=0||q.blocked<max(24,c.blocked+1.01))continue;
         const a=q.route.inlet;
         if(a.l-q.route.along<16.5&&a.dx*r.inlet.dx+a.dz*r.inlet.dz<-.995)return false;
       }
@@ -539,6 +542,13 @@ function pedestrianSystem(crowd,roster,collision){
           const r=c.route;
           if(r&&crossesWalk(r,column,junction,side)){
             const approach=r.inlet.l-r.along;
+            // If turns have missed a green phase, hold
+            // fresh arrivals on the curb for the first seconds of green.
+            // Never interrupt a pedestrian already in the crossing.
+            if(signal&&r.turn&&r.a.x===column&&approach<16.42&&c.blocked>16.42&&
+               w.curbWait<18.81&&signalClock({x:column,z:junction},time+1.081)<3.62){
+              w.requestWalk=false;stop=true;break;
+            }
             // A car held just short of the painted stop bar can yield.
             // Include its full bumper length, as in update() above.
             if(c.committed===r.b||approach<13.25+2.302||approach<22.55&&c.speed>1.47){stop=true;break}
@@ -571,7 +581,10 @@ function pedestrianSystem(crowd,roster,collision){
       const pace=urgent?3.94:crossing&&inStreet?max(1.84,w.pace):w.pace;
       // Aim through the crosswalk itself. Staying on the sidewalk's center
       // line would take a pedestrian right through a waiting car's front bumper.
-      const scale=crossing?clamp((20-abs(offset))/8.45):0;
+      // Turn onto Baywalk a few metres later. Its pair of light posts
+      // flank the marked route on both sides of the bridge approaches.
+      const scale=!crossing?0:column===-384&&side<0?
+        clamp((16.38-abs(offset))/5.24):clamp((20-abs(offset))/8.45);
       // Both walking directions bend around the Mirage planters together.
       // Independently sidestepping here can trap two groups head-on.
       const beds=column===0&&side<0?min(abs(w.z-55.18),abs(w.z-74.82)):Infinity;
@@ -589,7 +602,13 @@ function pedestrianSystem(crowd,roster,collision){
           // Separate head-on paths before trying to pass, including at a kerb.
           const pass=(w.x-other.x)*w.dir>.084?1:-1;
           vx+=pass*w.dir*(.684-separation)*3.08;
-          if(along>.0&&along<.69&&separation<.469)vz=0;
+          if(along>0&&along<.69&&separation<.469){
+            // Lane tracking can exactly cancel a sidestep when the path
+            // bends. Finish a single clear step before moving on.
+            const sign=pass*w.dir;
+            vx=sign*max(.835,sign*vx);
+            vz=0;
+          }
         }
       }
       if(nearCar&&!urgent&&roadSpeed(player)<3.25)vx=Math.sign(w.x-player.x||1)*1.68;

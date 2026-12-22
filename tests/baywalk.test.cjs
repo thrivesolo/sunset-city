@@ -53,3 +53,15 @@ test('Baywalk has a GPS entrance, 32 new benches and joggers who react to horns'
   assert.ok(w.startle&&w.flee&&w.dodge);
   assert.ok(range2D(w,start)>.017);
 });
+
+test('Three walkers can pass at the bend where Baywalk meets the bridge',()=>{
+  const {pedestrianSystem}=load('pedestrianSystem');
+  const group=[[-396.59,13.95,1],[-397.01,14.63,-1],[-397.17,15.42,-1]].map(([x,z,dir],i)=>
+    ({x,z,base:-397.949,pace:1.4-i*.153,seed:i+5,motion:0,limit:372,dir,yaw:0}));
+  const move=pedestrianSystem(group,[],physics);
+  for(let i=0;i<540;i++){
+    move({x:9,z:13},dt,i*dt,0);
+    for(const w of group)for(const b of group)if(w!==b)assert.ok(range2D(w,b)>.438);
+  }
+  assert.ok(group[0].z>19&&group[1].z<9&&group[2].z<10);
+});
