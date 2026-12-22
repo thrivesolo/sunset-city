@@ -69,6 +69,20 @@ function waterTiles(place,geo){
   }
 }
 const shoreGL=`
+uniform vec4 breaker;
+float breakAt(vec2 q){
+  float a=q.y-breaker.y;
+  return q.x-breaker.x+a*breaker.z+.00104*a*a;
+}
+float crestPower(vec2 q){
+  return breaker.w*(1.-smoothstep(47.,68.,abs(q.y-breaker.y)))*smoothstep(49.,55.,q.x);
+}
+vec3 surfWave(vec2 q){
+  float u=breakAt(q);
+  float k=u<0.?.205:.064,den=1.+k*u*u;
+  float h=crestPower(q)/den,slope=h*2.*k*u/den;
+  return vec3(slope,h,slope*(breaker.z+.00208*(q.y-breaker.y)));
+}
 float keyShore(vec2 q){
   vec2 a=(q-vec2(-234.,477.))*vec2(.5,1.);
   float r=length(a);
@@ -98,7 +112,7 @@ vec3 wave(vec2 q){
   float shelter=smoothstep(0.,84.,154.-abs(q.x+479.))*smoothstep(0.,99.,411.-abs(q.y));
   float offshore=smoothstep(0.,38.,seaDistance(q));
   float beach=smoothstep(49.,55.,q.x)*(1.-smoothstep(61.,103.,q.x))*(1.-smoothstep(407.,433.,abs(q.y)));
-  vec3 breaker=vec3(0.);
+  vec3 shoalWave=vec3(0.);
   if(beach>0.){
     vec2 w=waveTrain(q);
     float a=.061+.146*w.y;
@@ -106,19 +120,19 @@ vec3 wave(vec2 q){
       +vec2(.0634,.0899)*cos(q.y*.061+q.x*.043+time*.216)
       +vec2(.0227,-.1193)*cos(q.y*.168-q.x*.032+time*.081);
     slope*=-a*(cos(w.x)+.494*sin(2.*w.x));
-    breaker=vec3(slope.x,a*(sin(w.x)-.247*cos(2.*w.x)),slope.y);
-    breaker=beach*(breaker+component(q,.048,vec2(.876,.179),2.36*time));
+    shoalWave=vec3(slope.x,a*(sin(w.x)-.247*cos(2.*w.x)),slope.y);
+    shoalWave=beach*(shoalWave+component(q,.048,vec2(.876,.179),2.36*time));
   }else if(q.y>420.&&q.x< -110.&&q.x> -356.){
     float d=keyShore(q),scale=smoothstep(0.,4.,d)*(1.-smoothstep(6.,21.,d));
     float a=.707*d+1.86*time+.671*sin(dot(q,vec2(.24,.31))+time*.492);
     vec2 side=(q-vec2(-234.,477.))*vec2(.25,1.);
     side*=-.707*cos(a)/max(length(side),.01);
-    breaker=.089*scale*vec3(side.x,sin(a),side.y);
+    shoalWave=.089*scale*vec3(side.x,sin(a),side.y);
   }
   vec3 field=vec3(0.);
   ${seaBandShader}
   field.xz*=1.+.96*field.y;
   field.y+=.48*field.y*field.y-.018;
-  return field*(.183+.817*offshore)*(1.-.61*shelter)*(1.+rain*1.393)+breaker*(1.+rain*.513);
+  return field*(.183+.817*offshore)*(1.-.61*shelter)*(1.+rain*1.393)+shoalWave*(1.+rain*.513);
 }
 `;

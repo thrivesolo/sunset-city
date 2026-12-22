@@ -116,7 +116,7 @@ function start(){
   }
   function mixAudio(){
     const p=sim.player(),c=sim.controls();
-    const shore=p.flight&&p.airborne?4*p.y:p.kind==='boat'||p.swim?0:min(abs(p.x-50),abs(p.x+410),abs(p.x+543),abs(p.x+801),abs(abs(p.z)-(p.x< -500?321:419)));
+    const shore=p.flight&&p.airborne?4*p.y:p.kind==='boat'||p.swim||p.surf?0:min(abs(p.x-50),abs(p.x+410),abs(p.x+543),abs(p.x+801),abs(abs(p.z)-(p.x< -500?321:419)));
     let nearest=Infinity,pan=0,relative=0,closing=0,patrolDistance=Infinity,patrolPan=0;
     const yaw=s.camera.yaw??p.yaw;
     const side=(car,d)=>clamp(((car.x-p.x)*cos(yaw)+(car.z-p.z)*sin(yaw))/max(d,1),-1,1);
@@ -137,7 +137,7 @@ function start(){
     audio.update({speed:roadSpeed(p),throttle:p.kind==='boat'||p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
       indoor:s.camera.indoor,record:s.inside?.kind==='diner'?s.jukebox:0,
       submerged:s.camera.submerged,distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
-      spray:max(sim.fixtures.soundLevel,s.service?.water||0),plane:!!p.flight,rotor:p.rotor?p.flight.spool:0,
+      spray:max(sim.fixtures.soundLevel,s.service?.water||0,p.surf?clamp(p.speed*.079):0),plane:!!p.flight,rotor:p.rotor?p.flight.spool:0,
       tern:clamp(1-range2D(p,s.tern)/151)*s.tern.flight.spool,paved:!!p.flight?.paved,aloft:!!(p.flight&&p.airborne),runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
       time:s.elapsed,day:s.hour>6.25&&s.hour<18.75,cabin:!!s.camera.cockpit||!!p.flight&&s.mode===2,reduceMotion:s.reduceMotion,
@@ -422,6 +422,8 @@ function start(){
       ['Tern Air',p.airTaxis+' flights'],['Suds',p.washes+' washes'],['Keeper’s log',lookoutCount(p)+' / 3 sightings'],['Gallery visits',p.visits],
       ['Riptide pinball',p.pinBest?p.pinBest.toLocaleString('en-US')+' pts  ·  '+p.pinGames+' games':'—'],
       ['Mirage 50 m',p.bestSwim?elapsedText(p.bestSwim)+'  ·  '+p.swims+' finished':'—'],
+      ['Swift 74',surfCount(p)+' / 5 breaks  ·  '+p.surfRides+' rides'],
+      ['Best wave',p.surfBest+' pts  ·  '+precise(p.surfLong)+' longest'],
       ['Pier fishing',fishCount(p)+' / '+pierFish.length+' species  ·  '+p.catches+' released'],['Longest fish',fishLength(p.bestFish,options.metric)],
       ['Diving',discCount(p)+' / '+sunDiscs.length+' discs  ·  '+precise(p.deepest)],['Coast Watch',p.rescues+' saved  ·  $'+p.rescuePay],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Motorcycle',distance(p.motorcycle)],['Longest wheelie',p.bestWheelie?precise(p.bestWheelie):'—'],['Pelican Dash',p.duels+' wins'],['Events finished',records.size+' / '+drivingEvents.length]];
     list.replaceChildren();

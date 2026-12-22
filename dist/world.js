@@ -50,6 +50,7 @@ const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:-785.699,z:93,name:'Runway 36',symbol:'plane',color:'#fbb36d'},
  {x:-400.628,z:137.43,name:'Baywalk',symbol:'palm',color:'#36cda1'},
  {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'},
+ {x:26.018,z:78,name:'Board rentals',symbol:'surf',color:'#ffc475'},
  ...heliStops,sudsStop
 ]);
 function zone(x,z){

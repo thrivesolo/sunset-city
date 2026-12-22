@@ -45,7 +45,7 @@ function game(city,sound,notify,profile=driverHistory()){
   const fishing=pierFishing(state,fx,sound,notify);
   const wash=serviceBay(state,sound,notify,fx,physics);
   const taxi=state.taxi=scenicFlight(state,physics,sound,notify);
-  const visits=localVisits(state,city,physics,sound,notify,closest);
+  const visits=localVisits(state,city,physics,sound,notify,closest,fx);
   const marker=baseObject(getG('Bell buoy',bellBuoy),bell.x,bell.z,0,-.42,5,267);
   marker.sub=true;marker.motion=new Float32Array(4);
   const rescue=coastWatch(state,navigation,setWaypoint,sound,notify,fx);
@@ -829,7 +829,7 @@ function game(city,sound,notify,profile=driverHistory()){
     shipping.step(dt,state,p);
     if(tern.flight.remote&&p!==tern)taxi.step(dt);
     for(let b of boats){
-      if(!b.flight||!b.airborne&&!b.flight.paved)buoyancy(b,state.elapsed,state.rain,dt,b===p,sound);
+      if(!b.flight||!b.airborne&&!b.flight.paved)buoyancy(b,state.elapsed,state.rain,dt,b===p,sound,p.surf?state.visit?.wave:null);
       if(b.rotor)ternRig(b,dt,b===p,state.reduceMotion);
       else if(b.flight)aircraftRig(b,dt,b===p,state.reduceMotion);
     }
@@ -846,7 +846,7 @@ function game(city,sound,notify,profile=driverHistory()){
       state.repairHint=false;
     }
     if(!state.race&&!state.practice&&!state.ride){
-      profile[p.flight&&(p.airborne||p.flight.paved)?'flight':p.kind==='boat'?'sail':p.kind?'drive':'walk']+=meters;
+      if(!p.surf)profile[p.flight&&(p.airborne||p.flight.paved)?'flight':p.kind==='boat'?'sail':p.kind?'drive':'walk']+=meters;
       if(p.kind==='bike'){
         profile.motorcycle+=meters;
         if(p.wheelRun>profile.bestWheelie){
@@ -914,7 +914,9 @@ function game(city,sound,notify,profile=driverHistory()){
       return state.camera;
     }
     if(state.visit){
-      state.camera=visits.camera(pose(state.ped,k),aspect,photo,k);
+      const actor=pose(state.ped,k);
+      state.camera=visits.camera(actor,aspect,photo,k);
+      if(actor.surf){state.camera.sparks=fx.sprites();state.camera.wake=wake.view(actor)}
       if(roomAt(city,...state.camera.pos))state.camera.indoor=true;
       return state.camera;
     }
@@ -1397,7 +1399,8 @@ function game(city,sound,notify,profile=driverHistory()){
      if(coupe||move>.035||car.kind==='classic')human(personAt,0,yaw,move*TAU,side,
        car.y-(coupe?.52:.49)*(1-ease01((move-.21)/.56)),coupe?'coupeSeat':'seat');
    }else if(state.visit){
-     if(!hidden&&state.visit.seat)seatedModel(state.visit,p,human,renderTime(k));
+     if(state.visit.kind==='surf')surfRider(state.visit,p,out,human,getG,hidden);
+     else if(!hidden&&state.visit.seat)seatedModel(state.visit,p,human,renderTime(k));
      else if(!hidden&&state.visit.kind==='pool'){
        if(p.pool)human(p,0,p.yaw,p.pace?p.phase:state.elapsed*1.32,p.pace,p.y,'swim');
        else walker(p,0);
@@ -1417,7 +1420,7 @@ function game(city,sound,notify,profile=driverHistory()){
    if(state.rescue)drawRescue(state.rescue,p,out,getG,human,renderTime(k),state.rain);
    if(!closed){
      const time=renderTime(k);
-     coastalVisitors(p,time,city.guests,boats,human,state.rain);
+     coastalVisitors(p,time,city.guests,boats,human,state.rain,p.surf?state.visit?.wave:null);
      shifts.draw(p,human,time);
      pierVisitors(p,time,human,state.rain);
      wheel.occupants(p,time,state.ride,human);

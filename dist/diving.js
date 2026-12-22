@@ -172,7 +172,7 @@ function diving(state,fx,sound,notify){
       }
       if(state.profile.discs&d.mask)continue;
       if(!underwater){
-        const float=baseObject(getG('dive marker',diveMarker),d.x,d.z,.21,-.42+swell(d.x,d.z,time,state.rain),2,121);
+        const float=baseObject(getG('dive marker',diveMarker),d.x,d.z,.21,-.42+swell(d.x,d.z,time,state.rain)+(p.surf?surfHeight(d.x,d.z,state.visit.wave):0),2,121);
         float.motion=[0,0,.043*sin(time*2.61),.126*sin(time*1.901+d.id)];out.push(float);
       }else{
         const relic=baseObject(getG('sun disc',sunDisc),d.x,d.z,time*.76,d.y+.127*sin(time*2.01),1,39);

@@ -77,7 +77,7 @@ function seaside(objects,place,geo,stand,props){
   waterTiles(place,geo);
   const towels=Array.from({length:5},(_,i)=>geo(picnic,i));
   const surf=geo(boardRentals),r=rng(1420);
-  for(let z of [-233,-49,78,214,339])stand(surf,27.977,z,-PI/2,-.063,4,128,5.12,1.72,2.971);
+  for(let {rack:z} of breaks)stand(surf,27.977,z,-PI/2,-.063,4,128,5.12,1.72,2.971);
   const sand=[geo(sandDetails,59),geo(sandDetails,841)];
   for(let i=-7;i<=7;i++)stand(sand[abs(i)%2],35.81,55*i,0,-.065,33,96).flat=true;
   // Lounge poles and chairs have small individual footprints. Walkers can
@@ -109,7 +109,7 @@ function seaside(objects,place,geo,stand,props){
 
 // Each runner makes a long loop along the waterline, turning away from the
 // crowd in a separate lane. The pier divides the beach into two stretches.
-function coastalVisitors(p,time,guests,boats,human,rain){
+function coastalVisitors(p,time,guests,boats,human,rain,wave=null){
   for(const guest of guests)if(range2D(p,guest)<71){
     human(guest,guest.seed,guest.yaw,guest.pose==='idle'?time*1.1%TAU:guest.pose==='dine'?time*.91%TAU:0,0,guest.y,guest.pose);
   }
@@ -131,8 +131,9 @@ function coastalVisitors(p,time,guests,boats,human,rain){
     if(abs(z-p.z)>69||abs(z+76)<24||abs(z-58)<6)continue;
     if(abs(z-gannet.z)<6)continue;
     const at={x:54.44+cos(t)*1.25,z};
+    if(wave)at.z+=Math.sign(z-p.z||1)*2.369*ease01((6.24-range2D(p,at))/4.41);
     if(boats.some(b=>range2D(at,b)<6.8)||range2D(at,p)>69)continue;
     human(at,6+abs(i)%3,atan2(-1.25*sin(t),-21.4*cos(t)),(time*4.61+abs(i))%TAU,1,
-      -1.739+swell(at.x,z,time,rain),'swim');
+      -1.739+swell(at.x,at.z,time,rain)+(wave?surfHeight(at.x,at.z,wave):0),'swim');
   }
 }

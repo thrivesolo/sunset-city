@@ -568,6 +568,7 @@ function renderer(canvas){
    }
    gl.uniform1i(u.hullCount,berth);
    if(berth)gl.uniform4fv(u.hulls,shipping,0,berth*8);
+   gl.uniform4fv(u.breaker,cam.breaker||still);
    gl.uniform1f(u.wakeKind,cam.wake?.kind||0);
    if(cam.wake)gl.uniform4fv(u.bowTrail,cam.wake.trail);
    points(visible,eye,night,cam);

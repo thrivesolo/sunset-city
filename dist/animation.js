@@ -58,6 +58,13 @@ function characterRenderer(getG,elevation=ground){
       layer('walk',phase,2,standing*gait*run);
       layer('crouch',idle,0,low*(1-gait)*(1-landing));
       layer('crouch',phase,1,low*gait*(1-landing));
+    }else if(action==='surf'){
+      // The two poses use identical topology. Bring the legs under the
+      // shoulders while the rider pushes off the board.
+      layer('paddle',phase,1,1-c.boardRise);
+      const rail=clamp(c.rail||0,-1,1);
+      layer('surf',phase,0,c.boardRise*(1-abs(rail)));
+      layer('surf',phase,Math.sign(rail),c.boardRise*abs(rail));
     }else if(!seed&&c.settling!=null){
       layer('idle',idle,0,1-c.settling);
       layer(action,phase,pace,c.settling);

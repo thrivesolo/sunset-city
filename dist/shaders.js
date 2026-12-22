@@ -367,6 +367,7 @@ void main(){
     if(uv.x< -1.)world.y=-2.27;
     else{
       vec3 waves=wave(world.xz);
+      if(breaker.w>.001)waves+=surfWave(world.xz);
       world.y+=waves.y;
       normalHint=vec3(waves.x,1.,waves.z);
       wear=vec4(waves,seaDistance(world.xz));
@@ -759,6 +760,18 @@ vec3 sea(vec3 dir,float dist,float shade){
       foam*=1.-smoothstep(411.,419.,abs(q.y));
       col+=beach*vec3(.006,.117,.081)*day*sat(lip)*(.21+.79*collapse);
     }
+  }
+  if(breaker.w>.001){
+    float u=breakAt(q),scale=crestPower(q);
+    float line=u+1.6*(t.g-.5)+.268*sin(q.y*1.54+time);
+    vec2 washUV=vec2(line,q.y)-vec2(time*.587,.31*sin(time+q.x));
+    vec3 lace=texture(surface,washUV*vec2(.34,.296)).rgb;
+    float fleck=lace.g*.396+salt*.43+t.b*.174;
+    float rim=1.-smoothstep(.0,1.59,abs(line+.57+.47*(lace.r-.5)));
+    float backwash=smoothstep(-.81,.24,line)*(1.-smoothstep(.247,3.37,line));
+    float face=(1.-smoothstep(.0,3.8,abs(u+1.34)))*sat(scale*.56);
+    col+=vec3(.008,.197,.117)*face*(.197+.863*day);
+    foam+=(rim*smoothstep(.222,.574,fleck)+backwash*smoothstep(.464,.628,fleck))*sat(scale*.63);
   }
   vec2 shoreDelta=max(abs(q-vec2(75.75,-320.5))-vec2(15.75,13.84),vec2(0.));
   if(dot(shoreDelta,shoreDelta)<39.){

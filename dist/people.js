@@ -6,7 +6,8 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
   const angler=action==='fish'||action==='cast',windup=action==='cast'?ease01(phase/TAU):0;
   const idle=action==='idle',wave=action==='wave'||action==='help',crouch=action==='crouch';
   const coupeSeat=action==='coupeSeat',coupe=action==='pilot'||action==='rider';
-  const jump=action==='jump',land=action==='land',swim=action==='swim'||action==='help',seat=action==='seat'||coupeSeat;
+  const surfing=action==='surf',paddle=action==='paddle',trimRail=surfing?pace:0;
+  const jump=action==='jump',land=action==='land',swim=paddle||action==='swim'||action==='help',seat=action==='seat'||coupeSeat;
   const impact=action==='impact',stumble=action==='stumble',dodge=action==='dodge';
   const malt=action==='malt',sipping=action==='sip'||malt;
   const rest=action==='rest',dine=action==='dine'||action==='observe'||sipping,passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
@@ -60,10 +61,13 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       -.773*down-.058*recoil*(1-flat)-.086*catchStep-.204*duck-.233*brace-.037*leap-(crouch?.307:0)
       +.029*(impact?peak(.25,.293,.374):0),
     .017+.072*brace+.036*recoil+.117*rise+.045*duck+(crouch?.106:0)];
-  const lean=.034+.061*walk+.21*run+(crouch?.516:0)+.427*duck+.498*brace+.199*leap
+  if(surfing){
+    hips[0]=.084*trimRail;hips[1]=.698+.047*sin(phase)-.085*abs(trimRail);hips[2]=.045;
+  }
+  const lean=.034+(surfing?.217+.071*cos(phase):0)+.061*walk+.21*run+(crouch?.516:0)+.427*duck+.498*brace+.199*leap
     -.193*recoil*(1-flat)+.308*catchStep-1.565*flat+.7*rise+.723*reach-(seated&&!coupe?.112:0)-.221*bucket+(dine?.11:0)+(angler?.081-.193*windup:0);
-  const turn=-walk*cos(phase-.123)*(.172+.104*run)+.084*sin(phase+seed)*(idle||dine&&!sipping)+.144*rise+.23*duck+.342*pace*reach-(angler?.135+.19*windup:0);
-  const bank=-.048*step+.034*sin(phase+seed)*idle-.061*flat+.144*rise-.18*duck+.094*catchStep-.163*pace*reach;
+  const turn=(surfing?.923:0)-walk*cos(phase-.123)*(.172+.104*run)+.084*sin(phase+seed)*(idle||dine&&!sipping)+.144*rise+.23*duck+.342*pace*reach-(angler?.135+.19*windup:0);
+  const bank=-.148*trimRail-.048*step+.034*sin(phase+seed)*idle-.061*flat+.144*rise-.18*duck+.094*catchStep-.163*pace*reach;
   const chestRise=.005*bob+.006*recoil;
   // Everything above the hips is oriented as a unit before the spine and
   // head counter-rotate. A crouch, for instance, keeps the gaze level.
@@ -75,7 +79,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       hips[2]+dz*cos(pitch)-(a+chestRise*b)*sin(pitch)];
   }
   const neck=spine(0,hero?1.54:1.548,-.024);
-  const glance=swim&&pace?.914*peak(.213,.439,.621):sipping?-.031:idle||dine?.33*sin(phase+seed+.48):wave?.17*sin(phase):.5*duck+.24*rise+.037*swing+.414*pace*reach;
+  const glance=surfing?-.285+.269*trimRail:paddle?.031*sin(phase):swim&&pace?.914*peak(.213,.439,.621):sipping?-.031:idle||dine?.33*sin(phase+seed+.48):wave?.17*sin(phase):.5*duck+.24*rise+.037*swing+.414*pace*reach;
   const nod=.046+.032*bob+.054*run+.062*leap+.09*brace+.08*duck+.13*rise+.023*walk*sin(phase*2-.25);
   const headPitch=-1.386*flat+.224*lean+(swim&&pace?.373:0)+nod+.117*reach;
   function head(x,y,z){
@@ -183,7 +187,9 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     let x=s*(.124-walk*(.039+.02*run)+.013*step+.034*run*mid);
     const lift=.012*step,twist=.042*swing;
     const hip=[hips[0]+s*sqrt(.093**2-lift*lift-twist*twist),hips[1]+s*lift,hips[2]+s*twist];
-    if(jump){
+    if(surfing){
+      x=-.028+.023*s;z=s*.349;
+    }else if(jump){
       z+=(s<0?-.298:.436)*leap;y+=(s<0?.294:.363)*leap;
       tilt+=(s<0?.223:1.02)*leap;x+=s*.044*leap;
     }else if(land||dodge||stumble){
@@ -214,7 +220,8 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     const femur=.431,shin=.423;
     const reachY=sqrt(max(0,(femur+shin-.002)**2-(x-hip[0])**2-(z-hip[2])**2));
     ankle[1]=max(hip[1]-reachY,ankle[1]);
-    const knee=joint(hip,ankle,[s*(.107+.159*rise+.361*reach),.239*(fold+bucket),-1],femur,shin);
+    const bend=surfing?[1,.23,s*.23-.49]:[s*(.107+.159*rise+.361*reach),.239*(fold+bucket),-1];
+    const knee=joint(hip,ankle,bend,femur,shin);
     if(seated&&!coupe){
       knee.splice(0,3,s*.132,rest?.976:helm?.912:1.04,rest?-.442:-.362);
       ankle.splice(0,3,s*.127,rest?.914:helm?.412:.813,rest?-.835:helm?-.346:-.69);
@@ -262,7 +269,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       mark('hip',hip,s);mark('knee',knee,s);mark('ankle',ankle,s);region('leg',s);
     }
     function shoe(a,b,c){
-      const toeOut=.116*s;
+      const toeOut=surfing?(s>0?1.44:.851):.116*s;
       return [x+a*cos(toeOut)-c*sin(toeOut),ankle[1]+b*cos(tilt)+c*sin(tilt),
         z+c*cos(tilt)+a*sin(toeOut)-b*sin(tilt)];
     }
@@ -567,7 +574,11 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       return [p[0]+s*l*sin(b),p[1]-l*cos(a)*cos(b),p[2]+l*sin(a)*cos(b)];
     }
     let elbow=along(shoulder,upper,spread,.309),wrist=along(elbow,lower,inward,.267);
-    if(angler){
+    if(surfing){
+      const reach=.092+.087*sin(phase+s);
+      wrist=[.044*trimRail+.184+s*.177,shoulder[1]-.242-reach+s*.127*trimRail,shoulder[2]+s*.409];
+      elbow=joint(shoulder,wrist,[s*.146,-1,s*.26],.309,.267);
+    }else if(angler){
       const cycle=action==='fish'?phase:0;
       const grip=s===1?[.106,1.157,-.392]:[-.045,1.116+.043*sin(cycle),-.402+.053*cos(cycle)];
       const lift=s===1?[.122,1.637,-.245]:[-.058,1.575,-.289];
@@ -905,7 +916,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
 
   if(near)g.headEnd=g.n;
   if(rig)region('head');
-  const dive=swim?(pace?1.327:.247):0,roll=swim&&pace?.271*cos(phase):0;
+  const dive=paddle?1.512:swim?(pace?1.327:.247):0,roll=swim&&pace?(paddle?.062:.271)*cos(phase):0;
   const cp=cos(dive),sp=sin(dive),cr=cos(roll),sr=sin(roll);
   // A crawl rotates the whole body about the shoulder line, with the
   // neck stabilising the head independently for the breath.
@@ -930,6 +941,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       raw[i]=x*cr-z*sr;
       raw[i+1]=1.461+(f?a*cp+(z*cr+x*sr)*sp:a+neckDepth*(cp-1)+neck[2]*sp);
       raw[i+2]=f?(z*cr+x*sr)*cp-a*sp:z+neck[2]*(cp-1)-neckDepth*sp;
+      if(paddle){raw[i+1]-=1.205;raw[i+2]-=.514}
       if(f&&raw[i+7]>8){
         const nx=raw[i+7]-10,ny=raw[i+8]-3*Math.sign(raw[i+8]);
         const nz=Math.sign(raw[i+8])*sqrt(max(0,1-nx*nx-ny*ny));

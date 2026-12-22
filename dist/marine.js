@@ -151,10 +151,13 @@ function marineDrive(p,dt,control,boats,impact,rain=0){
 }
 // Sample four corners in world coordinates. Pitch and roll settle on their
 // own time scales, so chop rolls the beam while longer swells lift the hull.
-function buoyancy(b,time,rain,dt,active,sound){
+function buoyancy(b,time,rain,dt,active,sound,wave=null){
   const spec=b.spec,s=sin(b.yaw),c=cos(b.yaw),x=b.x,z=b.z;
   const f=spec.probe,r=spec.chine;
-  const sea=(a,l)=>swell(x+a*s+l*c,z-a*c+l*s,time,rain);
+  const sea=(a,l)=>{
+    const u=x+a*s+l*c,v=z-a*c+l*s;
+    return swell(u,v,time,rain)+(wave?surfHeight(u,v,wave):0);
+  };
   const fp=sea(f,-r),fs=sea(f,r),ap=sea(-f,-r),as=sea(-f,r);
   const water=(fp+fs+ap+as)*.25;
   const fac=spec.heave,small=spec===craftSpecs.kestrel;

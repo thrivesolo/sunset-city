@@ -318,11 +318,14 @@ function createDashboard(sim,atlas,options){
     const ride=s.ride||sim.rideAvailable(),destination=sim.visits.near();
     $('pinGame').hidden=mode!=='arcade';
     if(mode==='arcade')pinDisplay(s.visit,touch,pad);
-    root.classList.toggle('onDeck',mode==='pool'&&s.visit.phase==='deck'||mode==='seat');
-    $('station').hidden=mode!=='light'&&mode!=='pool'&&mode!=='seat';$('scope').hidden=!s.visit?.scope;
+    root.classList.toggle('onDeck',mode==='pool'&&s.visit.phase==='deck'||mode==='seat'||mode==='surf');
+    $('station').hidden=mode!=='light'&&mode!=='pool'&&mode!=='seat'&&mode!=='surf';$('scope').hidden=!s.visit?.scope;
     if(s.visit?.seat){
       exit.hidden=true;
       seatedDisplay(s.visit,touch,pad,slide,crouch,sprint,s.hour);
+    }else if(mode==='surf'){
+      exit.hidden=true;
+      surfDisplay(s.visit,touch,pad,slide,crouch,sprint,options.metric);
     }else if(mode==='pool'){
       exit.hidden=true;
       swimDisplay(s.visit,p,touch,pad,slide,crouch,sprint);
@@ -356,7 +359,7 @@ function createDashboard(sim,atlas,options){
     if(p.swim)uiText(exit,disc?.ready?'Take':'Board');
     if(p.swim)exit.hidden=!disc?.ready&&!sim.closest();
     if(mode==='walk'||mode==='fishing'){
-      uiText(exit,destination?.kind==='helipad'?'Call':destination?.kind==='seat'?'Sit':destination?.kind==='arcade'?'Play':destination?.kind==='jukebox'?'Record':destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
+      uiText(exit,destination?.kind==='surf'?'Rent':destination?.kind==='helipad'?'Call':destination?.kind==='seat'?'Sit':destination?.kind==='arcade'?'Play':destination?.kind==='jukebox'?'Record':destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
       exit.hidden=!!s.fishing||!!s.inside&&!destination;
     }
     const ready=s.visit||destination||disc?.ready||rescue?.ready||valve||fishing||ride||sim.closest();
@@ -548,4 +551,30 @@ function pinDisplay(v,touch,pad){
   uiText($('pinTip'),over?launch+' to play again':touch?'Tap each side to flip':flippers+' flippers  ·  '+nudge+' to nudge');
   box.querySelector('em').style.transform='scaleX('+(ready?q.drawback:q.save/5.8)+')';
   uiText($('pinTouch').querySelector('[data-key="Space"]'),over?'Again':'Launch');
+}
+
+function surfDisplay(v,touch,pad,slide,crouch,sprint,metric){
+  const done=v.phase==='end',riding=v.phase==='ride',paddling=v.phase==='paddle';
+  const paddle=touch?'Paddle':pad?'A':'Space',retry=touch?'Retry':pad?'B':'X';
+  const distance=(v.distance*(metric?1:3.28084)).toFixed(1)+(metric?' m':' ft');
+  let name=v.beach.name,score=v.completed+'/5 breaks',cue='Hold '+paddle+' to paddle';
+  let hint=(touch?'Steer':pad?'Stick':'A / D')+' to carve  ·  '+retry+' to reset',fill=0;
+  if(paddling){
+    const clean=v.offset>=-3.72&&v.offset<-.96;
+    cue=v.clip?'Ready to pop up':clean?'Tap '+paddle+' for a boost':'Keep paddling';
+    hint='Hold for an automatic takeoff';score='Swift 74';fill=clamp(1+(v.offset+2.24)/7.2);
+  }else if(riding){
+    score=Math.round(v.score)+' pts';name=distance+'  ·  '+v.chain+(v.chain===1?' carve':' carves');
+    cue=v.fade?v.tip:v.offset> -1.118?'Turn toward shore':v.offset< -3.839?'Steer along the wave':'Stay on the face';
+    hint=(touch?'Steer':pad?'Stick':'A / D')+' to carve  ·  Tap '+(touch?'Pump':paddle)+' for speed';fill=v.balance;
+  }else if(done){
+    name=v.finish;score=v.score+' pts';
+    cue=distance+'  ·  '+(v.record?'Personal best':'Best '+v.best);
+    hint=retry+' to ride again  ·  '+v.completed+'/5 breaks';fill=v.success?1:0;
+  }
+  uiText($('watchName'),name);uiText($('watchCount'),score);
+  uiText($('watchCue'),cue);uiText($('watchHelp'),hint);
+  $('station').querySelector('em').style.transform='scaleX('+fill+')';
+  slide.hidden=done;uiText(slide,riding?'Pump':'Paddle');
+  sprint.hidden=true;crouch.hidden=false;uiText(crouch,'Retry');
 }
