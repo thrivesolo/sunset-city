@@ -250,11 +250,12 @@ function createDashboard(sim,atlas,options){
       bars.style.transform='scaleX('+clamp(s.pinned>.4?s.pinned/4.5:s.heatTime/(16+3*s.heat))+')';
     }
     const ride=s.ride||sim.rideAvailable();
-    const ready=ride||sim.closest();
+    const valve=sim.fixtures.valve(s.ped);
+    const ready=valve||ride||sim.closest();
     $('feet').hidden=!ready;
     if(ready){
       uiText($('feet').querySelector('kbd'),pad?'Y':touch?'Tap':'F');
-      uiText($('feet').querySelector('span'),ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
+      uiText($('feet').querySelector('span'),valve?'Shut off water':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
         (ready.kind==='boat'?'Board ':'Enter ')+carTitles[ready.kind]);
     }
     hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7);

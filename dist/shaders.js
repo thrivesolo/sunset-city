@@ -375,6 +375,7 @@ uniform vec4 headlamp;
 uniform vec4 playerLights;
 uniform vec4 tailLight; // height, spacing, brake and reverse
 uniform vec4 bowTrail[13];
+uniform vec4 wash[2];    // active hydrant pools, x z radius strength
 uniform float wakeKind;
 uniform float patrol,mirrorPlane,mirrorEnabled;
 uniform vec3 probePos;
@@ -514,6 +515,16 @@ vec3 sea(vec3 dir,float dist,float shade){
   return mix(col,spray,sat(foam*.95+wake));
 }
 
+float washAt(vec2 q,vec2 noise){
+  float strength=0.;
+  for(int i=0;i<2;i++){
+    if(wash[i].w<=.001)continue;
+    float d=distance(q,wash[i].xy)+dot(vec2(1.19,.381),noise-.5);
+    float local=wash[i].w*(1.-smoothstep(wash[i].z-.66,wash[i].z,d));
+    strength=max(strength,local);
+  }
+  return strength;
+}
 vec3 asphalt(vec3 albedo,vec3 dir,vec3 n,float dist,float mode,float shadow,vec3 lit){
   vec2 q=world.xz;
   vec4 t=texture(surface,q/12.74);
@@ -537,6 +548,7 @@ vec3 asphalt(vec3 albedo,vec3 dir,vec3 n,float dist,float mode,float shadow,vec3
     baseColor=mix(vec3(.29,.287,.31),albedo*(.96+weathered*.36),.96*chipped*t.a);
   }
   float wetness=sat(wet*(.59+1.24*wide.r-.46*t.g)+.105*(1.-day));
+  wetness=max(wetness,washAt(q,vec2(wide.r,grain.g)));
   float moisture=smoothstep(.34,.71,wetness);
   vec3 normal=normalize(vec3((t.gb-.5)*(.17-.12*moisture),1.).xzy);
   vec3 ref=reflect(dir,normal);
@@ -691,6 +703,14 @@ void main(){
   float mode=floor(tint.a+.5);
   vec3 albedo=tint.rgb, rgb=albedo;
   float emission=0.;
+  if(mode==-26.){
+    float f=1.-sat(abs(dot(n,dir)));
+    float a=texture(surface,world.xz*.714+vec2(world.y*.21-time*1.574,time*.5)).g;
+    vec3 col=mix(vec3(.51,.752,.86),vec3(.97,.988,1.),sat(f*.7+a*.79));
+    col*=mix(vec3(.41,.55,.72),vec3(1.07),day);
+    float scattered=step(.83,albedo.r);
+    frag=vec4(col*.69,mix(.14+.48*a+.18*f,.58+.36*a,scattered));return;
+  }
   if(mode==-23.){
     float edge=pow(1.-sat(abs(dot(n,dir))),3.);
     vec3 ref=reflect(dir,n);
@@ -908,6 +928,17 @@ void main(){
       float soot=texture(surface,st*vec2(.047,.008)).g;
       rgb*=(.926+fleck.b*.131+.124*(soot-.5))*lit;
       if(mode==9.)rgb*=.77+.23*abs(sin(tex.x*16.));
+    }
+  }
+  if(wash[0].w>.0&&world.y<.28&&abs(n.y)>.8&&(mode==0.||mode==7.)){
+    vec2 mottling=texture(surface,world.xz*.18).rg;
+    float pool=washAt(world.xz,mottling);
+    if(pool>.01){
+      vec2 rings=texture(surface,world.xz*.89+time*.13).gr-.5;
+      vec3 ref=reflect(dir,normalize(vec3(rings.x*.09,1.,rings.y*.09)));
+      float rim=pow(1.-abs(dir.y),3.);
+      vec3 reflected=mirror(ref,vec2(.021,.091)*rings,1.01);
+      rgb=mix(rgb,mix(rgb*.611,reflected,.19+.51*rim),pool);
     }
   }
   if(mode!=4.&&mode!=1.&&mode!=-7.&&mode!=-8.){

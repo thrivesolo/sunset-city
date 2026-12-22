@@ -28,6 +28,7 @@ const materialCodes=Object.freeze({
   'f':-19,'g':-20,'y':-21, // foliage, red and yellow blossom
   'j':-22, // fountain jets
   'h':-23, // transparent safety glass
+  'u':-26, // aerated water at a broken main
   'r':-24,'t':-25 // reversing lights and turn indicators
 });
 function simpleMode(n){

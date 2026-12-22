@@ -81,7 +81,12 @@ function crestSpeed(c,wet,reaction=0){
   return sqrt(crest*crest+2*distance*min(roadGrip(cfg,'asphalt',wet),cfg.braking)*.808);
 }
 function createCollisionWorld(city){
-  const props=city.bounds.concat(city.furniture||[]), grid=new Map(),cell=16;
+  const props=city.bounds.concat(city.furniture||[]),grid=new Map(),cell=16;
+  // Each simulation owns its broken fixtures. Authored objects and the
+  // reusable spatial grid remain unchanged for other runs of this world.
+  const removed=new Set();
+  const active=b=>!removed.size||!removed.has(b);
+  function disable(b,off=true){if(off)removed.add(b);else removed.delete(b)}
   // Populate every cell touched by a box padded for a car's full radius.
   for(let b of props){
     for(let x=floor((b.x-b.w-3)/cell);x<=floor((b.x+b.w+3)/cell);x++){
@@ -96,7 +101,7 @@ function createCollisionWorld(city){
   function clear(x,z,r,y=.1,water=false){
     if(!water&&!land(x,z,r))return false;
     for(let b of near(x,z)){
-      if(y>=b.h)continue;
+      if(y>=b.h||!active(b))continue;
       const dx=max(0,abs(x-b.x)-b.w),dz=max(0,abs(z-b.z)-b.d);
       if(dx*dx+dz*dz<r*r)return false;
     }
@@ -135,12 +140,12 @@ function createCollisionWorld(city){
       for(const d of [axle,0,-axle]){
         const u=x+d*sn,v=z-d*cs;
         for(const b of near(u,v)){
-          if(p.y>=b.h)continue;
+          if(p.y>=b.h||!active(b))continue;
           const X=clamp(u,b.x-b.w,b.x+b.w),Z=clamp(v,b.z-b.d,b.z+b.d);
           const dist=hypot(u-X,v-Z);
           if(dist>1e-6&&r-dist>depth){
             depth=r-dist;
-            Object.assign(contact,{x:X,z:Z,nx:(u-X)/dist,nz:(v-Z)/dist,depth});
+            Object.assign(contact,{x:X,z:Z,nx:(u-X)/dist,nz:(v-Z)/dist,depth,box:b});
           }
         }
       }
@@ -168,7 +173,7 @@ function createCollisionWorld(city){
     for(const d of [-1.294,0,1.294]){
       const x=c.x+d*sn,z=c.z-d*cs;
       for(const b of near(x,z)){
-        if(b.h<=level||b.h>c.y)continue;
+        if(b.h<=level||b.h>c.y||!active(b))continue;
         const dx=max(0,abs(x-b.x)-b.w),dz=max(0,abs(z-b.z)-b.d);
         if(dx*dx+dz*dz<radius*radius)level=b.h;
       }
@@ -181,12 +186,12 @@ function createCollisionWorld(city){
     for(let k=.24;k<len;k+=.228){
       let X=x+dx*k,Z=z+dz*k,Y=y+dy*k;
       for(let b of near(X,Z)){
-        if(b.h>Y-.13&&b.w+b.d>1.7&&abs(b.x-X)<b.w+.226&&abs(b.z-Z)<b.d+.226)return max(.26,k-.294);
+        if(active(b)&&b.h>Y-.13&&b.w+b.d>.42&&abs(b.x-X)<b.w+.226&&abs(b.z-Z)<b.d+.226)return max(.26,k-.294);
       }
     }
     return len;
   }
-  return {clear,near,footprints,translate,elevation,landingHeight,cameraDistance};
+  return {clear,near,footprints,translate,elevation,landingHeight,cameraDistance,active,disable};
 }
 
 // Longitudinal velocity and lateral velocity are stored in the car's own
@@ -561,7 +566,7 @@ function slideRoof(c,dt,{collision,wet}){
 // Work in the body frame, forward is -Z at zero yaw. Each tyre sees a
 // different velocity, load and material. Longitudinal and cornering forces
 // compete for that tyre's grip, then contribute force and torque at its hub.
-function drivePatches(c,control,dt,wet,assist=1){
+function drivePatches(c,control,dt,wet,assist=1,wetAt=null){
   const {gas,brake,handbrake}=control,cfg=chassis[c.kind];
   const v=c.speed,u=c.lateral||0,speed=abs(v),spin=c.spinRate||0;
   const turn=c.yawRate||0,omega=turn+spin,dir=Math.sign(v);
@@ -623,7 +628,8 @@ function drivePatches(c,control,dt,wet,assist=1){
     const point=patch[i],surface=roadSurface(x,z);
     const axleLoad=front?load:1-load,across=right?1-side:side;
     const weight=axleLoad*across*(1+(pulseLoad?.[i]||0))/sum;
-    const grip=roadGrip(cfg,surface,wet);
+    point.wet=wetAt?wetAt(x,z):wet;
+    const grip=roadGrip(cfg,surface,point.wet);
     // A loaded outside tyre gains force a little more slowly than load.
     const capacity=grip*(c.normal||1)*weight*clamp(1.067-.26*weight,.87,1.046);
     const toe=front?Math.atan(Math.tan(delta)/(1-offset*Math.tan(delta)/base)):0;
@@ -673,6 +679,7 @@ function drivePatches(c,control,dt,wet,assist=1){
     skid=max(skid,point.scrub);spinLoss=max(spinLoss,spinRatio,burnout);
     absPulse=max(pulse,absPulse);usage=max(usage,hypot(fx,fy)/capacity);
   }
+  c.wetPatch=max(patch[0].wet,patch[1].wet,patch[2].wet,patch[3].wet);
   c.absPulse=absPulse;c.gripUse=clamp(usage);c.wheelspin=spinLoss;
   c.frontSlip=(patch[0].slip+patch[1].slip)*.5;
   c.rearSlip=(patch[2].slip+patch[3].slip)*.5;
@@ -750,7 +757,7 @@ function driveVehicle(c,control,dt,context){
   const lock=cfg.lock/(1+speed*speed/104)+.036*clamp(speed/12)/(1+speed*speed/1210);
   const catchSlide=clamp((c.drift||0)*.95,-.53,.53);
   c.rack=clamp(c.steer*(.797+.203*gain)*lock-(c.slide||0)*catchSlide,-cfg.lock,cfg.lock);
-  const accel=off?0:drivePatches(c,control,dt,wet,context.assist);
+  const accel=off?0:drivePatches(c,control,dt,wet,context.assist,context.wetAt);
   // Rotating the chassis must never rotate its velocity in the air.
   const angle=((c.yawRate||0)+(c.spinRate||0))*dt;
   const yaw=c.yaw+angle,side=c.lateral||0;
@@ -759,8 +766,19 @@ function driveVehicle(c,control,dt,context){
   c.drift=atan2(-c.lateral*(Math.sign(c.speed)||1),max(.8,abs(c.speed)));
   const dx=(sin(yaw)*c.speed+cos(yaw)*c.lateral)*dt;
   const dz=(-cos(yaw)*c.speed+sin(yaw)*c.lateral)*dt;
-  const hit={},radius=cfg.width*.962;
-  const moved=collision.translate(c,dx,dz,radius,yaw,true,hit);
+  const radius=cfg.width*.962;
+  let hit={};
+  const originX=c.x,originZ=c.z;
+  let moved=collision.translate(c,dx,dz,radius,yaw,true,hit);
+  // A light fixture can yield before a rigid wall impulse is applied.
+  // Retry just the untravelled part. A wall immediately behind it is solid.
+  if(moved<1&&hit.box?.fixture&&context.breakFixture){
+    contactSpeed(hit,c,null);
+    if(context.breakFixture(c,hit)){
+      hit={};
+      moved=collision.translate(c,originX+dx-c.x,originZ+dz-c.z,radius,yaw,true,hit);
+    }
+  }
   if(moved===1||collision.footprints(c.x,c.z,yaw,radius,c.y))c.yaw=yaw;
   else {
     // A wall can prevent rotation, but must not rotate the velocity too.

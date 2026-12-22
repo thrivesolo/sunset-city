@@ -181,7 +181,7 @@ function renderer(canvas){
    m={vao,count:g.n/9,vertexBuffer,frame};
    gpu.set(g,m);return m;
  }
- const still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
+ const emptyWash=new Float32Array(8),still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
  const intact=new Float32Array([1,1,1,1]);
  let lastTravel,lastMotion,lastVehicle,lastTrim,lastDamage,lastCabin,clock=0;
  function draw(o){
@@ -458,7 +458,7 @@ function renderer(canvas){
    }
    const mirrorPlane=cam.wake||!cam.headlamp&&eye[0]>41?-.42:wet>.1||night>.01?-.034:-.42;
    const waterInView=eye[0]>-70||eye[0]<-342||abs(eye[2])>292;
-   const mirrorEnabled=quality>0&&(waterInView||wet>.01||night>.01);
+   const mirrorEnabled=quality>0&&(waterInView||wet>.01||night>.01||cam.pools?.[3]>0);
    let mirrorVP=view;
    if(mirrorEnabled){
      select(plane);
@@ -502,6 +502,7 @@ function renderer(canvas){
    gl.uniform4fv(u.tailLight,cam.tailLight||still);
    gl.uniform4fv(u.playerLights,cam.damage?.lamps||intact);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);
+   gl.uniform4fv(u.wash,cam.pools||emptyWash);
    gl.uniform1f(u.wakeKind,cam.wake?.kind||0);
    if(cam.wake)gl.uniform4fv(u.bowTrail,cam.wake.trail);
    points(visible,eye,night,cam);

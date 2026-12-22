@@ -295,7 +295,7 @@ function yacht(g,seed) {
 }
 
 function streetlight(g) {
-  g.lamp=true;
+  g.lamp=true;g.fixture='lamp';
   const steel='#556577', silver='#99acb5';
   g.box(0,.22,0,.32,.44,.32,steel);
   g.rod([0,.38,0],[0,6.44,0],.119,.07,steel,6);

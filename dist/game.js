@@ -28,6 +28,7 @@ function game(city,sound,notify,profile=driverHistory()){
     looking:0,offset:0,tilt:0,started:false,shake:0,horn:0,odometer:0,reduceMotion:false,worldTime:0,
     analog:{throttle:0,brake:0,x:0,y:0},race:null,ride:null,showGhost:true
   };
+  const fixtures=streetLife(city,physics,state,fx,sound,notify,bump);
   const rig=drivingView(physics,state,sound);
   const dispatch=rideDispatch(state,network,sound,notify,setWaypoint);
   let follow=-.27,camHeight=1.899,arm=6.23,impact=0,seatCooldown=0,routeTimer=0;
@@ -528,6 +529,14 @@ function game(city,sound,notify,profile=driverHistory()){
   const footWorld={physics,roster,pursuit,boats,underPier,overlapsHull,sound,notify,time:0};
   function walk(p,dt,control){
     footWorld.time=state.elapsed;
+    if(p.valveTime>0){
+      p.valveTime=max(0,p.valveTime-dt);
+      const bend=sin(PI*p.valveTime/.96);
+      p.low=clamp(bend*1.68);p.lean=.18*bend;
+      p.speed=p.pace=p.gait=p.vx=p.vz=0;
+      if(!control.gas&&!control.brake&&!control.steer&&!p.reaction)return;
+      p.valveTime=0;
+    }
     stepWalker(p,dt,control,follow+state.offset,footWorld);
   }
 
@@ -694,7 +703,8 @@ function game(city,sound,notify,profile=driverHistory()){
       recoil.vx+=cos(yaw)*strength;recoil.vz+=sin(yaw)*strength;
     }
   }
-  const context={collision:physics,wet:state.wet,impact:bump,contact:roadKnock};
+  const context={collision:physics,wet:state.wet,impact:bump,contact:roadKnock,
+    breakFixture:fixtures.breakFixture,wetAt:fixtures.wetAt};
   function step(dt){
     if(dt<=0||state.race?.done)return;
     if(changeSeat){
@@ -763,7 +773,7 @@ function game(city,sound,notify,profile=driverHistory()){
       stunts.step(!state.trip&&p.kind&&p.kind!=='boat'?p:null,dt);
     }
     state.odometer+=meters;
-    fx.step(dt,p,state,sound);wake.record(p,dt);
+    fixtures.step(dt,p);fx.step(dt,p,state,sound);wake.record(p,dt);
     rig.step(p,dt);
     const peek=state.vehicle?(+down('KeyE')-down('KeyQ'))*1.24:0;
     glance=state.reduceMotion?peek:approach(glance,peek,12.4,dt);
@@ -930,7 +940,7 @@ function game(city,sound,notify,profile=driverHistory()){
     if(cabin)fov=1.274+zoom*.152+motion*min(.044,speed*.001);
     const cam={pos:[x,y,z],pitch:pitch+shake*.005*sin(state.elapsed*75),yaw:yaw-motion*across*.119,
       fov,subject:[p.x,target,p.z],speed:photo?0:speed,hideSubject:hood||(!photo&&distance<(car?2.39:.692)),
-      sparks:fx.sprites(),wake:wake.view(p)};
+      sparks:fx.sprites(),wake:wake.view(p),pools:fixtures.pools};
     if(car&&!boat&&!photo&&!behind&&!p.tumble&&!p.overturned)
       cam.rear=rig.lens(p);
     if(cabin&&!behind)cam.cockpit={kind:p.kind,speed:p.speed,gear:p.gear,rpm:p.rpm,yaw:p.yaw,
@@ -956,6 +966,7 @@ function game(city,sound,notify,profile=driverHistory()){
  function scene(k=1){
    const active=player();
    let p=pose(active,k),hidden=state.camera.hideSubject??(state.mode===2),out=objects.slice();
+   fixtures.draw(out,p);
    for(const b of boats){
      const t=pose(b,k);
      b.body.self=b===active;b.body.x=t.x;b.body.z=t.z;b.body.y=t.y;b.body.a=PI-t.yaw;
@@ -1183,7 +1194,7 @@ function game(city,sound,notify,profile=driverHistory()){
       beginFall(p,null,{nx:sin(p.yaw),nz:-cos(p.yaw),closing:0,u:0,lift:p.airborne?0:p.speed>4?1.85:.19});
       return;
     }
-    if(code==='KeyF')enter();
+    if(code==='KeyF'&&!fixtures.turnOff(state.ped))enter();
     if(code==='KeyX'&&state.ped&&!state.ride&&!state.ped.swim&&!state.ped.airborne&&!state.ped.reaction){
       state.ped.crouch=!state.ped.crouch;
     }
@@ -1214,5 +1225,5 @@ function game(city,sound,notify,profile=driverHistory()){
     if(code==='KeyG'){changeWeather((state.weather+1)%3);notify(weatherNames[state.weather])}
   }
   return {state,key,action,player,step,scene,camera,closest,reset,down,controls,network,navigation,
-    physics,dispatch,navigate,setWaypoint,parkedTarget,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
+    physics,dispatch,fixtures,navigate,setWaypoint,parkedTarget,repaint,changeModel,changeWeather,startRun,endRun,snapshot,renderTime,rideAvailable};
 }

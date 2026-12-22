@@ -365,7 +365,7 @@ function createSound() {
     const wave=Math.sin(now*.79)*.32+Math.sin(now*1.18)*.13;
     glide(gust.frequency,1020+760*wave,.19);
     glide(ocean.gain,shore*(.7+wave)*(vehicle?.068:.159)*(cabin?.39:1),.25);
-    glide(rainfall.gain,(state.rain||0)*(cabin?.024:.054),.28);
+    glide(rainfall.gain,((state.rain||0)+(state.spray||0)*2.33)*(cabin?.024:.054),.28);
     glide(roof.frequency,cabin?621:1770,.22);
     const wail=756+252*Math.sin(now*(wanted>2?5.6:3.3));
     glide(alarm.frequency,wail,.025);glide(overtone.frequency,wail*2,.025);

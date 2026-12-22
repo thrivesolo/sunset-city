@@ -79,6 +79,7 @@ function boulevardBanner(g,variant){
 }
 
 function roadsideBench(g){
+  g.fixture='bench';
   for(let i=0;i<5;i++){
     const wood=['#ad704d','#995438','#ba8250'][i%3];
     g.box(0,.503,i*.093-.185,2.08,.064,.085,wood);
@@ -95,6 +96,7 @@ function roadsideBench(g){
   }
 }
 function hydrant(g){
+  g.fixture='hydrant';
   const red='#bb3425',cap='#c3a354';
   g.rod([0,0,0],[0,.696,0],.142,.124,red,12);
   for(let y of [.048,.61,.647])g.rod([0,y,0],[0,y+.031,0],.175,.175,red,12);
@@ -106,6 +108,7 @@ function hydrant(g){
   g.rod([0,.296,.171],[0,.296,.206],.076,.076,cap,6);
 }
 function litterBin(g){
+  g.fixture='bin';
   const metal='#304749';
   g.rod([0,0,0],[0,.91,0],.283,.332,metal,12);
   for(let i=0;i<12;i++)g.box(.31*cos(i*PI/6),.424,.31*sin(i*PI/6),.022,.739,.036,'#263337',-i*PI/6);
@@ -192,7 +195,7 @@ function artDecoLamp(g){
   g.ball(0,3.924,0,.329,.367,.329,'*#ffdfaa',10,8);
   g.rod([0,4.18,0],[0,4.223,0],.246,.222,metal,10);
   g.glow=[8,103,77,39];
-  g.globe=true;
+  g.globe=true;g.fixture='lantern';
 }
 function boardwalk(g){
   const teak='#946149', steel=',#493f41';
@@ -205,6 +208,7 @@ function boardwalk(g){
   }
 }
 function parkingNotice(g,variant){
+  g.fixture='sign';
   const pole=',#81817b';
   g.rod([0,0,0],[0,3.166,0],.046,.044,pole,7);
   g.box(0,2.59,0,.792,1.044,.072,'#a19d8f');
@@ -223,7 +227,11 @@ function dressCity(objects,place,geo,bounds){
   const props=[],r=rng(41735);
   const stand=(g,x,z,a=0,y=.153,radius=3,distance=104,w=0,d=0,h=1)=>{
     const o=place(g,x,z,a,y,radius,distance);
-    if(w&&d)props.push({x,z,w:(abs(cos(a))*w+abs(sin(a))*d)/2,d:(abs(sin(a))*w+abs(cos(a))*d)/2,h});
+    if(w&&d){
+      const box={x,z,w:(abs(cos(a))*w+abs(sin(a))*d)/2,d:(abs(sin(a))*w+abs(cos(a))*d)/2,h};
+      if(g.fixture){box.fixture=g.fixture;box.index=objects.length-1}
+      props.push(box);
+    }
     return o;
   };
   const shrub=geo(plantedBox,0),long=geo(plantedBox,1);
@@ -237,9 +245,11 @@ function dressCity(objects,place,geo,bounds){
   // Existing Blender IDs and collision overrides keep the same meanings.
   for(let o of objects.slice()){
     if(o.g.lamp){
-      props.push({x:o.x,z:o.z,w:.145,d:.145,h:6.5});
+      const box={x:o.x,z:o.z,w:.145,d:.145,h:6.5,fixture:'lamp',index:objects.indexOf(o)};
+      props.push(box);
       if(o.x<-11)continue;
       stand(flags[o.x>0?0:1],o.x,o.z,o.a+PI/2,o.y,4,149);
+      box.partner=objects.length-1;
     }
     if(o.g.front){
       const {w,d,style}=o.g.front;

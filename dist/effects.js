@@ -212,7 +212,7 @@ function roadEffects(){
       if(q.life<0||q.y<-.6)particles.splice(i,1);
     }
     const walk=!p.kind,water=!!(p.swim||p.kind==='boat'),onGround=!p.airborne;
-    const slide=(p.slip||0)>.19&&onGround,wet=state.wet>.36;
+    const slide=(p.slip||0)>.19&&onGround,wet=max(state.wet||0,p.wetPatch||0)>.36;
     const s=hypot(p.speed,p.lateral||0),cs=cos(p.yaw),sn=sin(p.yaw);
     // Vapour from a crushed radiator rises at idle, trails off with speed.
     smoke-=dt;
@@ -277,7 +277,7 @@ function roadEffects(){
   return {step,get stamps(){
     const pieces=fragments(),ribbons=tracks.mesh();
     return ribbons?pieces.concat(ribbons):pieces;
-  },hit,sprites,clear,repair};
+  },hit,sprites,clear,repair,particle};
 }
 
 
