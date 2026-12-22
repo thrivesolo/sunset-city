@@ -178,13 +178,31 @@ function renderer(canvas){
    gpu.set(g,m);return m;
  }
  const still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
- let lastMotion,lastVehicle,lastTrim,clock=0;
+ const intact=new Float32Array([1,1,1,1]);
+ let lastMotion,lastVehicle,lastTrim,lastDamage,lastCabin,clock=0;
  function draw(o){
    const m=upload(o.g);
    gl.uniform4f(u.pose,o.x,o.z,cos(o.a),sin(o.a));
    gl.uniform1f(u.base,o.y);
    let motion=o.motion||still;
    if(motion!==lastMotion){gl.uniform4fv(u.motion,motion);lastMotion=motion}
+   // Keep damage out of the shared model cache. Every pass, including the
+   // rear view, shadow and reflection, deforms the same body coordinates.
+   const damage=o.car?.damage||o.damage||null;
+   const cabin=damage&&o.cabin;
+   if(damage!==lastDamage||cabin!==lastCabin){
+     lastDamage=damage;lastCabin=cabin;
+     // The driver-space bonnet is offset from the eye. The dedicated hood
+     // view uses the same panel mesh with a higher, centred eye.
+     const dx=cabin&&!o.g.smoothFinish?.34:0;
+     const dy=cabin?cabinHeight(damage.kind)+(dx?0:.216):0;
+     gl.uniform3f(u.crushFrame,-dx,dy,damage?1:0);
+     if(damage){
+       gl.uniform4fv(u.panels,damage.panels);
+       gl.uniform4fv(u.lampPower,damage.lamps);
+     }
+     if(u.fracture!==null)gl.uniform4fv(u.fracture,damage?.crack||still);
+   }
    if(u.vehicle!==null){
      if(u.trim!==null){
        const finish=o.finish||0,reverse=o.reverse?1:0,blink=o.blink||0;
@@ -253,25 +271,28 @@ function renderer(canvas){
      }
      if(!o.g.car)continue;
      const cs=cos(o.a),sn=sin(o.a),car=o.car,brake=o.vehicle?.[0]||0;
+     const power=car?.damage?.lamps||intact;
+     const frontLevel=.5*(power[0]+power[1]),rearLevel=.5*(power[2]+power[3]);
      const rear=(eye[0]-o.x)*sn+(eye[2]-o.z)*cs>0;
      const sign=rear?1:-1,z=sign*(rear&&car?.kind==='sport'?2.421:2.38);
      const gt=car?.kind==='sport',suv=car?.kind==='suv',classic=car?.kind==='classic';
      for(let s of [-1,1]){
        const x=(classic?.581:rear?.695:.61)*s;
        const h=classic?.664:rear?(suv?1.02:gt?.849:.79):suv?.87:gt?.533:.67;
-       const a=rear?.068+brake*.66+night*.48:night*.99*(o.vehicle?.[1]??1);
+       const strength=power[(rear?2:0)+(s>0?1:0)];
+       const a=(rear?.068+brake*.66+night*.48:night*.99*(o.vehicle?.[1]??1))*strength;
        dot(o.x+x*cs+z*sn,o.y+h,o.z+z*cs-x*sn,rear?1.65:2.45,
          rear?1:.706,rear?.031:.862,rear?.011:1,a);
      }
      if(o.reverse){
        const spread=gt?.81:classic?.396:.465,h=gt?.793:classic?.492:suv?.982:.818;
-       if(rear)for(let k of [-1,1])dot(o.x+k*spread*cs+z*sn,o.y+h,o.z+z*cs-k*spread*sn,1.135,.86,.925,1,.36+.28*night);
-       sources.push([o.x+sn*4.058,o.y+.556,o.z+cs*4.058,5.73,.361,.413,.481]);
+       if(rear)for(let k of [-1,1])dot(o.x+k*spread*cs+z*sn,o.y+h,o.z+z*cs-k*spread*sn,1.135,.86,.925,1,(.36+.28*night)*power[k<0?2:3]);
+       if(rearLevel>.01)sources.push([o.x+sn*4.058,o.y+.556,o.z+cs*4.058,5.73,.361*rearLevel,.413*rearLevel,.481*rearLevel]);
      }
      if(o.blink){
        const x=o.blink*(classic?.756:.83);
        dot(o.x+x*cs+z*sn,o.y+(classic?.665:suv?.974:gt&&!rear?.506:.814),
-         o.z+z*cs-x*sn,1.92,1,.355,.033,.86);
+         o.z+z*cs-x*sn,1.92,1,.355,.033,.86*power[(rear?2:0)+(x>0?1:0)]);
      }
      if(car?.kind==='police'){
        const blink=floor(clock*8)%2;
@@ -279,11 +300,12 @@ function renderer(canvas){
        sources.push([o.x,o.y+1.7,o.z,11,blink?.621:.02,.037,blink?.034:.72]);
      }
      if(!car||abs(o.x-eye[0])+abs(o.z-eye[2])>84)continue;
-     if((night>.01||brake)&&(!car.route||rear)){
-       const a=(night*.37+brake*.54);
+     if(rearLevel>.01&&(night>.01||brake)&&(!car.route||rear)){
+       const a=(night*.37+brake*.54)*rearLevel;
        sources.push([o.x+sn*2.65,o.y+.67,o.z+cs*2.65,3.92,a,.021*a,.008*a]);
      }
-     if(night>.01&&car.route)sources.push([o.x-sn*6.,o.y+.96,o.z-cs*6.,7.7,.61*night,.68*night,.783*night]);
+     const brightness=night*frontLevel;
+     if(brightness>.01&&car.route)sources.push([o.x-sn*6.,o.y+.96,o.z-cs*6.,7.7,.61*brightness,.68*brightness,.783*brightness]);
    }
    for(const s of cam.sparks||[])dot(...s);
    const distance=p=>(p[0]-eye[0])**2+(p[2]-eye[2])**2;
@@ -294,10 +316,11 @@ function renderer(canvas){
      lampPos.set([x,y,z,1/(r*r)],i*4);lampColor.set([R,G,B],i*3);
    }
  }
- function drawPoints(matrix,focal){
+ function drawPoints(matrix,focal,day){
    if(!count)return;
-   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);
+   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);
    use(lights);
+   gl.uniform1f(u.day,day);
    gl.uniformMatrix4fv(u.vp,false,matrix);gl.uniform1f(u.focal,focal);
    gl.bindVertexArray(pointVAO);gl.bindBuffer(gl.ARRAY_BUFFER,pointBuffer);
    gl.bufferSubData(gl.ARRAY_BUFFER,0,pointData,0,count);
@@ -355,7 +378,7 @@ function renderer(canvas){
      use(sky);common(camera,b,field);quad();gl.enable(gl.DEPTH_TEST);
    }
    function meshes(pr,matrix){
-     use(pr);lastMotion=null;lastVehicle=null;lastTrim=null;
+     use(pr);lastMotion=null;lastVehicle=null;lastTrim=null;lastDamage=undefined;
      sampler('leaves',10,leaves);
      gl.uniform1f(u.time,time);gl.uniformMatrix4fv(u.vp,false,matrix);
    }
@@ -454,6 +477,7 @@ function renderer(canvas){
    sampler('probe',5,probe.tex,C);sampler('mirrorTex',6,plane.tex);sampler('interiors',7,interiors);
    sampler('rearView',8,rear.tex);sampler('display',9,displayTexture);
    gl.uniform4fv(u.tailLight,cam.tailLight||still);
+   gl.uniform4fv(u.playerLights,cam.damage?.lamps||intact);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);
    gl.uniform1f(u.wakeKind,cam.wake?.kind||0);
    if(cam.wake)gl.uniform4fv(u.bowTrail,cam.wake.trail);
@@ -474,7 +498,7 @@ function renderer(canvas){
      gl.enable(gl.BLEND);draw(ghost);
      gl.disable(gl.BLEND);gl.depthFunc(gl.LEQUAL);
    }
-   drawPoints(view,h/(2*fov));
+   drawPoints(view,h/(2*fov),day);
    gl.disable(gl.DEPTH_TEST);
    use(bloom);
    for(let i=0;i<4;i++){
@@ -489,7 +513,8 @@ function renderer(canvas){
    gl.uniform1f(u.exposure,settings.exposure??1);gl.uniform1f(u.focused,settings.focus??0);
    gl.uniform1f(u.speed,settings.reduceMotion?0:clamp(((cam.speed??0)-22)/43)*.72);
    const facing=cam.cockpit?.yaw||0;
-   gl.uniform3f(u.windshield,cos(facing),sin(facing),cam.cockpit&&!settings.reduceMotion?1:0);
+   gl.uniform3f(u.windshield,cos(facing),sin(facing),cam.cockpit?(settings.reduceMotion?.5:1):0);
+   gl.uniform4fv(u.fracture,cam.damage?.crack||still);
    gl.uniform1f(u.quality,quality);gl.uniform1f(u.aspect,aspect);
    let z=dot(sun,forward);
    gl.uniform2f(u.solar,z>0?.5+.5*dot(sun,axes[0])/(lens[0]*z):-1,z>0?.5+.5*dot(sun,axes[1])/(lens[1]*z):-1);

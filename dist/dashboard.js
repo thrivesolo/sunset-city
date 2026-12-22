@@ -45,10 +45,11 @@ function createCluster(canvas){
     c.fillText(word,x,y);
   }
   return function draw(car,metric){
-    const speed=round(abs(car.speed)*(metric?3.6:2.23694)),boat=car.kind==='boat';
+    const speed=round(roadSpeed(car)*(metric?3.6:2.23694)),boat=car.kind==='boat';
     const gear=car.speed<-.13?'R':abs(car.speed)<.13?'N':boat?'D':String(max(1,car.gear||1));
     const rpm=boat?max(.095,abs(car.speed)/34):clamp((car.rpm||876)/7600);
-    const key=[car.kind,speed,gear,round(rpm*64),metric].join('-');
+    const damaged=!!car.damage?.engine;
+    const key=[car.kind,speed,gear,round(rpm*64),metric,damaged].join('-');
     if(previous===key)return;
     previous=key;
     c.setTransform(canvas.width/220,0,0,canvas.height/114,0,0);
@@ -76,7 +77,8 @@ function createCluster(canvas){
       c.fillStyle=high?lit?'#ff4737':'#ff604fab':lit?(i>=34?'#ffc65b':'#fff'):'#f6fbff63';c.fill();
     }
     text(204,108,carTitles[car.kind].toUpperCase(),11.4,'#fff','right',true);
-    c.fillStyle='#fff9';c.fillRect(26,103,car.kind==='boat'?93:101,1);
+    if(damaged)text(26,108,'LOW POWER',11.4,'#ffb452','left',true);
+    else{c.fillStyle='#fff9';c.fillRect(26,103,car.kind==='boat'?93:101,1)}
     c.save();c.translate(15,103);c.transform(1,0,-.62,1,0,0);c.fillStyle='#ffbc60';c.fillRect(-.5,-3,3.5,7);c.fillRect(5,-3,3.5,7);c.restore();
     uiText($('velocity'),speed+(metric?' km/h':' mph')+', gear '+gear);
   };
@@ -94,6 +96,7 @@ function createDashboard(sim,atlas,options){
   const exit=document.querySelector('#quick [data-action="KeyF"]');
   const slide=document.querySelector('#quick [data-key="Space"]');
   const sprint=document.querySelector('#quick [data-key="ShiftLeft"]');
+  const crouch=document.querySelector('#quick [data-action="KeyX"]');
   const globalHide=()=>root.classList.contains('lite');
   let prevVehicle=null,priorMode='',previousDevice='',lastMap=-1000,hintTime=Infinity,lastClock=-1;
   const distance=m=>distanceLabel(m,options.metric);
@@ -114,9 +117,16 @@ function createDashboard(sim,atlas,options){
       uiText(exit,car?'Exit':'Enter');uiText(slide,boat?'Slow':car?'Slide':'Jump');
       uiText(sprint,p.swim?'Fast':'Run');
       sprint.hidden=!!car;slide.hidden=!!p.swim;
+      $('runKey').parentElement.hidden=!car;
+      $('duckHint').hidden=crouch.hidden=mode!=='walk';
+      uiText($('duckHint').querySelector('kbd'),pad?'B':'X');
       $('speed').hidden=!car;prevVehicle=car;priorMode=mode;previousDevice=device;
       if(!intro||s.started)hintTime=now+3700;
       lastMap=-1000;
+    }
+    if(mode==='walk'){
+      uiText(crouch,p.crouch?'Stand':'Crouch');
+      uiText($('duckHint').querySelector('span'),p.crouch?'Stand':'Crouch');
     }
     if(s.started&&hintTime===Infinity)hintTime=now+2900;
     root.classList.toggle('touch',touch);root.classList.toggle('lite',!!reduced);

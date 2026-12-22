@@ -151,12 +151,39 @@ function createSound() {
     voice(out, now, 'sawtooth', low, .125, .47, .045, low - 4, 1600);
     voice(out, now + .012, 'sawtooth', low * 1.245, .1, .44, .045, low * 1.23, 1850);
   }
-  function impact(force = .6) {
-    if (!audible() || ctx.currentTime - lastImpact < .14) return;
-    const now = lastImpact = ctx.currentTime, v = .05 + .36 * bound(force, 0, 1);
-    voice(out, now, 'sine', 137, v, .32, .003, 34);
-    voice(out, now, 'noise', .89, v, .26, .002, null, 1850);
-    voice(out, now + .037, 'triangle', 232, v * .24, .23, .001, 97);
+  function impact(force=.6,kind='wall',pan=0,scrape=0){
+    if(!audible()||ctx.currentTime-lastImpact<.094)return;
+    const now=lastImpact=ctx.currentTime,f=bound(force,0,1),v=.046+.355*f;
+    const soft=kind==='body'||kind==='step',drop=kind==='landing';
+    const bus=ctx.createStereoPanner?ctx.createStereoPanner():out;
+    if(bus!==out){bus.pan.value=bound(pan*.67,-1,1);bus.connect(out)}
+    // Give the load-bearing thump a centre, then locate tearing metal,
+    // grit and the separate little contacts of fragments on the road.
+    voice(out,now,'sine',soft?87:drop?104:127,v,soft?.23:.32,.003,soft?51:34);
+    voice(bus,now,'noise',.79+random()*.19,v,.19,.002,null,soft?700:drop?1150:2010);
+    if(soft){
+      voice(bus,now+.043,'noise',.62,v*.48,.21,.008,null,1328);
+    }else if(drop){
+      voice(bus,now+.063,'sine',94,v*.69,.23,.008,47);
+      voice(bus,now+.094,'noise',1.3,v*.4,.29,.016,null,1841);
+    }else{
+      const tearing=kind==='scrape'?1:bound(scrape/26,0,1);
+      const pitch=kind==='metal'?328:214;
+      voice(bus,now+.026,'triangle',pitch,v*.34,.244,.004,pitch*.41);
+      if(tearing>.12){
+        voice(bus,now+.009,'noise',1.2,v*.49*tearing,.45,.015,null,-1705);
+        voice(bus,now+.03,'sawtooth',718+random()*161,.043*tearing,.328,.024,279,1420);
+      }
+      if(f>.23){
+        voice(bus,now+.016,'noise',.84,v*.63,.235,.002,null,-3123);
+        voice(bus,now+.078,'triangle',161,v*.39,.34,.004,67);
+      }
+      if(f>.52)for(let j=0;j<7;j++){
+        const t=now+.045+random()*.37,frequency=1320+random()*3320;
+        voice(bus,t,'sine',frequency,v*.037,.09,.002,frequency*.87);
+        voice(bus,t,'noise',1.47,v*.106,.08,.002,null,-2950);
+      }
+    }
   }
   function door() {
     if (!audible() || ctx.currentTime - lastDoor < .17) return;

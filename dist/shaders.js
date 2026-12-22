@@ -115,14 +115,54 @@ layout(location=3) in vec4 extra;
 uniform mat4 vp;
 uniform vec4 pose;          // x, z, cos, sin
 uniform vec4 motion;        // wheel angle, steering, pitch, roll
+uniform vec4 panels[4];     // four crush samples per side, in body space
+uniform vec3 crushFrame;    // origin of cabin mesh, damage active
+uniform vec4 lampPower;     // left and right at front, then rear
 uniform float base,time;
 out vec4 tint;
+out vec4 wear;
 out vec3 world;
 out vec3 normalHint;
 out vec2 tex;
 mat2 rotate(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+float dent(vec4 depths,float t){
+  vec3 f=clamp(t+vec3(1.5,.5,-.5),0.,1.);
+  return depths.x+dot(depths.yzw-depths.xyz,f);
+}
 void main(){
   vec3 v=pos;
+  wear=vec4(0.);
+  tint=color;
+  if(crushFrame.z>.5&&extra.w!=1.){
+    // All trim, plates and lights use the same field as the panels. Leave
+    // hubs round and isolate the viewing cabin from deformation at the sill.
+    vec3 p=v+vec3(crushFrame.xy,0.);
+    float z=abs(p.z),x=abs(p.x);
+    float endDepth=dent(p.z<0.?panels[0]:panels[1],p.x/.58);
+    float flank=dent(p.x<0.?panels[2]:panels[3],p.z/1.17);
+    float endWeight=smoothstep(1.16,2.32,z);
+    float sideWeight=smoothstep(.47,.93,x)*(1.-smoothstep(1.06,1.64,p.y));
+    if(crushFrame.y>0.)sideWeight=0.;
+    float side=flank*sideWeight;
+    float push=endWeight*endDepth;
+    float arch=smoothstep(.92,1.32,z)*(1.-smoothstep(1.54,1.96,z));
+    float fold=smoothstep(1.07,1.59,z)*(1.-smoothstep(1.66,2.2,z));
+    float crease=sin(p.x*11.+p.y*5.+p.z*3.1);
+    v.z-=sign(p.z)*push*(.389+.04*crease);
+    v.x-=sign(p.x)*side*(.212+.024*crease)*(1.-.76*arch);
+    // A hard blow shortens the nose and buckles the centre of the hood
+    // upward. Fenders deform less, keeping the tyre clear of the arch.
+    float lift=fold*smoothstep(.39,.74,p.y)*(1.-.79*smoothstep(.36,.91,x));
+    v.y+=lift*endDepth*endDepth*(p.z<0.?.342:.19)*(.89+.14*crease);
+    v.y+=push*(.061*crease-.037)+side*.043*crease;
+    wear=vec4(p,max(side,push+lift*.69*endDepth));
+    if(color.a==-7.||color.a==-8.||color.a==-24.||color.a==-25.){
+      vec2 pair=p.z<0.?lampPower.xy:lampPower.zw;
+      float power=p.x<0.?pair.x:pair.y;
+      tint.rgb*=.059+.941*power;
+      wear.w=1.-power;
+    }
+  }
   normalHint=vec3(0.);
   if(extra.w==1.){ // wheels
     v-=extra.xyz;
@@ -160,6 +200,13 @@ void main(){
     v.y+=.48;
     if(extra.w==4.)normalHint=vec3(dot(extra.xz,pose.zw),extra.y,dot(extra.zx,vec2(pose.z,-pose.w)));
   }
+  // Smooth figure normals are packed in otherwise unused UVs. Recover the
+  // third component after blending between two sampled walking poses.
+  if(uv.x>8.&&uv.x<=11.01&&abs(uv.y)>=1.99&&color.a==0.){
+    vec2 n=vec2(uv.x-10.,uv.y-3.*sign(uv.y));
+    vec3 h=vec3(n,sqrt(max(0.,1.-dot(n,n)))*sign(uv.y));
+    normalHint=vec3(dot(h.xz,pose.zw),h.y,dot(h.zx,vec2(pose.z,-pose.w)));
+  }
   world=vec3(dot(v.xz,pose.zw)+pose.x,v.y+base,dot(v.zx,vec2(pose.z,-pose.w))+pose.y);
   if(color.a==4.&&world.y<-.2&&world.x>49.&&world.x<97.){
     float surf=smoothstep(49.,54.,world.x)*(1.-smoothstep(78.,97.,world.x))*
@@ -176,7 +223,7 @@ void main(){
     world.x+=.064*breeze*uv.y;
     world.y+=.052*sin(world.z*2.6+time*1.74)*uv.y;
   }
-  tint=color;tex=uv;gl_Position=vp*vec4(world,1.);
+  tex=uv;gl_Position=vp*vec4(world,1.);
 }`;
 
 const leafMaskGL=`
@@ -257,16 +304,42 @@ void main(){
   frag=vec4(aerial(col,dir,l)*.69,glow);
 }`;
 
+// Spokes and short nested fractures in pane space, shared by the outside
+// glass and the view from the seat. Distances and line widths are in metres.
+const windshieldGL=`
+uniform vec4 fracture;
+float crazing(vec2 p,float pixelWidth){
+  vec2 q=p-fracture.xy;
+  float r=length(q),reach=.115+.326*fracture.z;
+  if(r>reach)return 0.;
+  float sector=atan(q.y,q.x+.00001)*1.909859+.56;
+  float id=floor(sector);
+  float seed=hash(vec2(id,21.17));
+  float kink=abs(fract(r*(9.+6.*seed))-.5);
+  float lane=fract(sector)-.5+(seed-.5)*.5+.18*kink;
+  float width=.00086+pixelWidth;
+  float ray=1.-smoothstep(.00022,width,abs(lane)*r*.5236);
+  ray*=1.-smoothstep(.31+.57*seed,.45+.55*seed,r/reach);
+  float bands=r*(1.-lane*lane*.133)*19.+.11*seed;
+  float web=1.-smoothstep(.00018,.91*width,abs(fract(bands)-.5)/19.);
+  web*=(1.-smoothstep(.176,.49,r/reach))*step(.21,seed);
+  float chip=1.-smoothstep(.002,.011,r);
+  return max(chip,max(ray,.81*web))*sqrt(fracture.z)*min(1.,.0019/width);
+}
+`;
+
 const cityFragment=`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
-`+atmosphereGL+meshInputs+`
+`+atmosphereGL+meshInputs+windshieldGL+`
+in vec4 wear;
 uniform sampler2DShadow nearMap,farMap;
 uniform mat4 sm,fm,mirrorVP;
 uniform samplerCube probe;
 uniform sampler2D mirrorTex,interiors,rearView,display;
 uniform vec4 pose;
 uniform vec4 headlamp;
+uniform vec4 playerLights;
 uniform vec4 tailLight; // height, spacing, brake and reverse
 uniform vec4 bowTrail[13];
 uniform float wakeKind;
@@ -464,7 +537,7 @@ vec3 asphalt(vec3 albedo,vec3 dir,vec3 n,float dist,float mode,float shadow,vec3
       vec2 offset=delta+float(i)*sep;
       float side=dot(offset,vec2(view.y,-view.x)),along=dot(offset,view);
       float shape=sq(side/(.124+.137*wetness))+sq(along/(.39+.58*wetness));
-      intensity+=exp(-shape*1.78)+.22*exp(-shape*.246);
+      intensity+=(exp(-shape*1.78)+.22*exp(-shape*.246))*(i<0?playerLights.w:playerLights.z);
     }
     vec3 light=vec3(1.,.027,.01)*(.034+.498*nightfall()+tailLight.z*.93)+vec3(.58,.68,.774)*tailLight.w;
     col+=light*intensity*wetness*back*(.787+1.83*aggregate+stain)*(.81+.19*moisture);
@@ -539,14 +612,16 @@ vec3 localLighting(vec3 n,vec3 dir,float dist,vec3 baseColor,float mode,vec4 lig
   if(night<.01&&patrol<.01)return vec3(0.);
   vec2 d=world.xz-headlamp.xy;
   float range=dot(d,headlamp.zw);
-  float width=abs(dot(d,vec2(-headlamp.w,headlamp.z)));
+  float across=dot(d,vec2(-headlamp.w,headlamp.z));
+  float width=abs(across);
   // Two overlapping low beams. The upper cutoff keeps light on the
   // road and the bottom of vehicles without flooding whole facades.
   float throwDist=max(0.,range-2.04);
   float axis=.714+throwDist*.049;
   float spread=.51+throwDist*.152;
-  float beams=exp(-sq((width-axis)/spread))+.68*exp(-sq((width+axis)/spread));
-  float pool=exp(-sq(width/(1.22+throwDist*.397)));
+  vec2 power=across<0.?playerLights.xy:playerLights.yx;
+  float beams=power.x*exp(-sq((width-axis)/spread))+.68*power.y*exp(-sq((width+axis)/spread));
+  float pool=exp(-sq(width/(1.22+throwDist*.397)))*(.5*power.x+.5*power.y);
   float cutoff=1.-smoothstep(.587,1.438,world.y+range*.013);
   float cone=smoothstep(1.989,2.935,range)*(1.-smoothstep(8.4,41.,range))*cutoff;
   float nearRoad=exp(-sq((range-8.2)/7.4));
@@ -567,13 +642,18 @@ vec3 localLighting(vec3 n,vec3 dir,float dist,vec3 baseColor,float mode,vec4 lig
 `;
 
 const shadedFragment=cityFragment+`
+float crackedPane(float dist){
+  if(fracture.z<=.0||wear.z>-.29||abs(wear.x)>.79||wear.y<fracture.w-.026)return 0.;
+  return crazing(vec2(wear.x,(wear.y-fracture.w)*1.47),dist*.00045);
+}
 void main(){
   vec3 n=safeNormal(),dir=world-eye;
   float dist=length(dir);
   dir/=max(dist,.001);
   if(dot(normalHint,normalHint)>.01){
     vec3 smoothN=normalize(normalHint);
-    n=normalize(mix(n,smoothN*sign(dot(n,smoothN)),.925));
+    float gloss=.925*(1.-.62*smoothstep(.074,.62,wear.w));
+    n=normalize(mix(n,smoothN*sign(dot(n,smoothN)),gloss));
   }
   float mode=floor(tint.a+.5);
   vec3 albedo=tint.rgb, rgb=albedo;
@@ -583,7 +663,8 @@ void main(){
     vec3 ref=reflect(dir,n);
     vec3 shine=textureLod(probe,ref,.86).rgb/.69;
     shine+=vec3(1.,.814,.554)*day*(1.-rain)*pow(sat(dot(ref,sun)),273.);
-    frag=vec4((shine*.88+albedo*.125)*.69,.203+.47*edge);
+    float chip=crackedPane(dist);
+    frag=vec4(mix(shine*.88+albedo*.125,vec3(.81,.9,.93),chip)*.69,.203+.47*edge+.33*chip);
     return;
   }
   if(mode==-16.){
@@ -649,11 +730,11 @@ void main(){
     float x=dot(d,vec2(pose.z,-pose.w));
     float on=mode==-24.?trim.y:step(.18,trim.z*x);
     rgb=albedo*((.116+.265*day)+on*1.623);
-    emission=on;
+    emission=on*(1.-wear.w);
   }else if(mode==-7.||mode==-8.){
     float on=mode==-7.?(.76+night*.29+vehicle.x*1.17):(.61+night*.81)*vehicle.y;
     rgb=albedo*(on+.13*day);
-    emission=min(1.,on*on*1.26);
+    emission=min(1.,on*on*1.26)*(1.-wear.w);
   }else if(mode==-2.||mode==-12.){
     rgb=glazing(albedo,dir,n,dist,mode==-12.);
     rgb+=vec3(1.28,.97,.541)*shadow*pow(facing,296.)*(1.-rain);
@@ -710,6 +791,28 @@ void main(){
     rgb+=vec3(1.22,.96,.649)*specular*(chrome?.48+.52*albedo.r:1.);
     rgb+=vec3(.191,.21,.233)*beads*(.54+.46*day);
     emission=smoothstep(.72,1.53,specular);
+    if(glass){
+      rgb=mix(rgb,vec3(.76,.871,.92)*(.65+.51*day),crackedPane(dist));
+    }else if(wear.w>.041&&dist<36.){
+      // Scrapes stay attached to the deformed panel. Alternating short
+      // abrasions cut through the paint into primer and bare alloy.
+      vec2 p=vec2(abs(wear.z)>1.82?wear.x:wear.z,wear.y+.074*wear.x+.038*wear.z);
+      p.y+=.25*max(0.,abs(wear.z)-1.44);
+      vec3 grit=texture(surface,p*vec2(.79,3.6)).rgb;
+      vec2 cuts=p*vec2(5.6,74.);
+      float seed=hash(floor(cuts));
+      float line=abs(fract(cuts.y)-.5+(grit.g-.5)*.32);
+      float scratch=(1.-smoothstep(.035,.209,line))*smoothstep(.43,.76,seed);
+      float edge=smoothstep(.11,.91,wear.w);
+      float exposed=scratch*smoothstep(.26,.68,grit.b+.154*edge);
+      float scuff=smoothstep(.049,.28,wear.w)*(1.-smoothstep(18.,36.,dist));
+      vec3 metal=mix(vec3(.113,.111,.122)*lit,vec3(.33,.35,.383)*lit+environment*.082,exposed);
+      float amount=scuff*min(.88,.63*exposed+edge*(.226+.173*grit.r));
+      // Crushed paint loses its mirror finish even between gouges.
+      rgb/=1.+scuff*edge*.65*max(rgb.r,max(rgb.g,rgb.b));
+      rgb=mix(rgb,metal,amount);
+      emission*=(1.-amount)*(1.-.79*edge);
+    }
   }else{
     if(mode==7.||mode==5.){
       vec2 s=world.xz;
@@ -833,7 +936,7 @@ uniform vec3 windshield;
 uniform float quality,exposure,speed,aspect,focused;
 in vec2 uv;
 out vec4 frag;
-`+atmosphereGL+`
+`+atmosphereGL+windshieldGL+`
 float depth(vec2 q){
   return .08/(1.00016-texture(depthTex,q).r);
 }
@@ -909,7 +1012,7 @@ vec3 beads(vec3 color,vec2 pos,float amount,float cells){
   vec3 water=sampleColor*(.845+.23*max(0.,-r.y)-.14*d)+highlight*mix(.46,1.,day);
   return mix(color,water,wetArea*.78);
 }
-vec3 windshieldRain(vec3 color,float z){
+vec3 windshieldSurface(vec3 color,float z){
   vec3 ray=basis*vec3((uv*2.-1.)*lens,1.);
   float localZ=dot(ray.xz,vec2(-windshield.y,windshield.x));
   if(localZ>-.16)return color;
@@ -917,6 +1020,11 @@ vec3 windshieldRain(vec3 color,float z){
   if(d<0.||d>z-.024)return color;
   vec2 p=vec2(dot(ray.xz,windshield.xy)*d,(ray.y*d+.223)/.78);
   if(p.x<-.59||p.x>1.23||p.y<-.017||p.y>.92)return color;
+  if(fracture.z>.0){
+    float chip=crazing(p-vec2(.34,0.),pixel.y*.54);
+    color=mix(color,vec3(.8,.89,.94)*(.68+.44*day),.69*chip);
+  }
+  if(rain<.01||windshield.z<.75)return color;
   float layer=.89;
   for(int i=0;i<2;i++){
     vec2 r=p-vec2(i==0?-.507:.299,0.);
@@ -973,8 +1081,8 @@ void main(){
   if(rain>.01){
     float streak=streaks(p,4.)+streaks(p*1.53,18.);
     c+=rain*streak*(.16+.098*day)*smoothstep(1.,7.,z);
-    if(windshield.z>.5)c=windshieldRain(c,z);
   }
+  if(windshield.z>.0&&(rain>.01||fracture.z>.0))c=windshieldSurface(c,z);
   // Soft shoulder and split-tone grade. Preserve the white point on signage.
   c=max(c*exposure,vec3(0.));
   float luma=luminance(c);
@@ -996,21 +1104,31 @@ layout(location=1)in vec4 color;
 uniform mat4 vp;
 uniform float focal;
 out vec4 tint;
+flat out float mist;
 void main(){
   vec4 p=vp*vec4(source.xyz,1.);
   gl_Position=p;
   gl_Position.z-=.014/max(p.w,.3);
-  gl_PointSize=clamp(focal*source.w/max(p.w,.24),3.,148.);
+  mist=source.w<0.?1.:0.;
+  gl_PointSize=clamp(focal*abs(source.w)/max(p.w,.24),3.,148.+108.*mist);
   tint=color;
   tint.a*=smoothstep(.32,1.2,p.w)*(1.-smoothstep(95.,194.,p.w));
 }`;
 const lightFragment=`#version 300 es
 precision highp float;
 in vec4 tint;
+flat in float mist;
+uniform float day;
 out vec4 frag;
 void main(){
   vec2 p=gl_PointCoord-.5;
   float rad=dot(p,p);
+  if(mist>.5){
+    float body=1.-smoothstep(.0,.239,rad);
+    float vapor=clamp(body*body*tint.a,0.,.54);
+    frag=vec4(tint.rgb*(.22+.47*day)*vapor,vapor);
+    return;
+  }
   float mask=pow(max(0.,1.-4.*rad),2.)/(1.+rad*195.);
   float line=exp(-abs(p.y)*92.-abs(p.x)*8.);
   frag=vec4(tint.rgb*tint.a*(mask+.34*line),0.);

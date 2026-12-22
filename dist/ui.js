@@ -132,7 +132,7 @@ function start(){
         relative=abs(p.speed-other.speed*cos(p.yaw-other.yaw));nearest=d;
       }
     }
-    audio.update({speed:abs(p.speed),throttle:c.gas,vehicle:s.vehicle?.kind||null,police:s.heat,
+    audio.update({speed:roadSpeed(p),throttle:c.gas,vehicle:s.vehicle?.kind||null,police:s.heat,
       distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
       weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
@@ -429,7 +429,7 @@ function start(){
     const goal=paintGoal(index);
     set('paintName',goal?paintNames[index]+'  /  '+goal:'Paint   /   '+paintNames[index]);
     $('saveCar').disabled=!!goal;
-    set('saveCar',goal?'Preview only':'Apply');
+    set('saveCar',goal?'Preview only':originalCar.repair?'Repair & apply':'Apply');
     Array.from($('swatches').children).forEach((el,i)=>{
       el.classList.toggle('locked',!!paintGoal(i));
       el.title=paintNames[i]+(paintGoal(i)?' · '+paintGoal(i):'');
@@ -446,7 +446,9 @@ function start(){
   });
   function garage(){
     const p=sim.player();
-    originalCar={kind:p.kind,color:p.color,model:p.body.g,top:p.top};
+    const repair=!!p.damage&&roadSpeed(p)<=.31&&!p.airborne;
+    originalCar={kind:p.kind,color:p.color,model:p.body.g,top:p.top,damage:p.damage,repair};
+    if(repair)p.damage=null;
     orbit={yaw:p.yaw-.93,tilt:-.031,height:.23,distance:7.28,fov:.83};
     lastLook=performance.now();
     refreshCar();
@@ -454,7 +456,7 @@ function start(){
   function restorePreview(){
     const p=sim.player();
     p.kind=originalCar.kind;p.color=originalCar.color;
-    p.body.g=originalCar.model;p.top=originalCar.top;
+    p.body.g=originalCar.model;p.top=originalCar.top;p.damage=originalCar.damage;
   }
   function cycleCar(direction){
     const index=(garageModels.indexOf(s.vehicle.kind)+direction+garageModels.length)%garageModels.length;
@@ -465,7 +467,9 @@ function start(){
   function refreshCar(){
     const p=sim.player(),spec=chassis[p.kind];
     const type={sport:'Sports coupe',classic:'Convertible',sedan:'Sedan',suv:'SUV'}[p.kind];
-    set('garageTip',abs(p.speed)>.31?'Stop to switch cars. Paint is available.':'Drag to rotate the view. Apply to keep your changes.');
+    set('garageTip',originalCar.repair?'Apply to repair collision damage. Cancel to leave it as is.':
+      originalCar.damage?'Stop to repair your car. Paint is available.':
+      roadSpeed(p)>.31?'Stop to switch cars. Paint is available.':'Drag to rotate the view. Apply to keep your changes.');
     set('carClass',type+'  /  '+topSpeed(spec));
     set('carName',carTitles[p.kind]);$('stats').replaceChildren();
     for(const [label,value] of [['Acceleration',spec.thrust/15],['Braking',spec.braking/28],['Grip',spec.grip/1.2]]){
@@ -476,7 +480,7 @@ function start(){
   }
   $('prevCar').onclick=()=>cycleCar(-1);
   $('nextCar').onclick=()=>cycleCar(1);
-  $('revert').onclick=()=>{restorePreview();refreshCar()};
+  $('revert').onclick=()=>{restorePreview();if(originalCar.repair)s.vehicle.damage=null;refreshCar()};
   $('saveCar').onclick=()=>{
     originalCar=null;
     if(s.vehicle===starter){options.paint=s.vehicle.color;options.model=s.vehicle.kind;store()}

@@ -2,7 +2,7 @@
 const controlGuide={
   keys:[
     ['Drive or move','W A S D'],['Move or steer','Arrow keys'],['Brake, then reverse','S'],['Handbrake or jump','Space'],
-    ['Sprint or swim fast','Shift'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
+    ['Crouch or stand','X'],['Sprint or swim fast','Shift'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
     ['Look behind','V'],['Look left or right','Q / E'],['Horn','H'],['Radio','R'],
     ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City map','M'],
     ['Time trials','J'],['Bay Rides','Y'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
@@ -10,7 +10,7 @@ const controlGuide={
   ],
   gamepad:[
     ['Steer or move','Left stick'],['Look around','Right stick'],['Accelerate','RT'],['Brake or reverse','LT'],
-    ['Handbrake or jump','A'],['Sprint or swim fast','LB'],['Enter, exit or ride','Y'],['Horn','X'],
+    ['Handbrake or jump','A'],['Crouch or stand','B'],['Sprint or swim fast','LB'],['Enter, exit or ride','Y'],['Horn','X'],
     ['Change camera','RB'],['Look behind','Right stick click'],['Radio','D-pad left'],['Weather','D-pad right'],
     ['Time of day','D-pad up'],['Time trials','D-pad down'],['City map','View'],['Pause','Menu'],
     ['Bay Rides and garage','Menu'],['Navigate menus','D-pad'],['Select or back','A / B']
@@ -18,15 +18,15 @@ const controlGuide={
   touch:[
     ['Steer or move','Left thumb stick'],['Accelerate','Up pedal'],['Brake or reverse','Down pedal'],
     ['Look around','Drag the scene'],['Handbrake','Slide'],['Enter, exit or ride','Tap the prompt'],
-    ['Sprint or swim fast','Run / Fast'],['Change camera','Camera'],['Jump on foot','Jump'],
+    ['Sprint or swim fast','Run / Fast'],['Change camera','Camera'],['Jump on foot','Jump'],['Crouch or stand','Crouch / Stand'],
     ['Route to a place','Map, then tap street'],['Clock and weather','Menu · Settings'],['Trials, rides and garage','Menu']
   ]
 };
-const padKeys={0:'Space',2:'KeyH',3:'KeyF',4:'ShiftLeft',5:'KeyC',8:'KeyM',9:'Escape',
+const padKeys={0:'Space',1:'KeyX',2:'KeyH',3:'KeyF',4:'ShiftLeft',5:'KeyC',8:'KeyM',9:'Escape',
   10:'KeyH',11:'KeyV',12:'KeyL',13:'KeyJ',14:'KeyR',15:'KeyG'};
 const continuousKeys=new Set(['Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowRight','ArrowLeft',
   'ArrowDown','KeyQ','KeyE','KeyV','ShiftLeft','ShiftRight']);
-const shortcutKeys=new Set(['Escape','KeyP','Slash',...'FCHRTLGMBJKOIY'.split('').map(k=>'Key'+k)]);
+const shortcutKeys=new Set(['Escape','KeyP','Slash',...'FCHRTLGMBJKOIYX'.split('').map(k=>'Key'+k)]);
 function analogAxes(rawX,rawY,dead=.15){
   const d=hypot(rawX,rawY);
   const scale=d>dead?clamp((d-dead)/(1-dead))/d:0;
@@ -46,7 +46,7 @@ function bindInput(canvas,sim,handlers){
   const s=sim.state,{panel,action,unlock,photo,zoom,back}=handlers;
   const stick=$('stick'),knob=stick.querySelector('b');
   let touchId=null,touchAxis={x:0,y:0},drag=null;
-  let lastPad=null,currentDevice=matchMedia('(pointer:coarse)').matches?'touch':'keys';
+  let lastPulse=null,lastPad=null,currentDevice=matchMedia('(pointer:coarse)').matches?'touch':'keys';
   const active=new Map();
   function hold(owner,code,isDown){
     if(isDown){
@@ -177,7 +177,18 @@ function bindInput(canvas,sim,handlers){
   function gamepad(dt){
     let pad=null;
     try{
-      if(navigator.getGamepads)pad=readController([...navigator.getGamepads()].find(p=>p?.mapping==='standard'&&p.connected),!!s.ped);
+      const device=navigator.getGamepads&&[...navigator.getGamepads()].find(p=>p?.mapping==='standard'&&p.connected);
+      pad=readController(device,!!s.ped);
+      if(s.pulse!==lastPulse){
+        lastPulse=s.pulse;
+        const motor=device?.vibrationActuator;
+        if(lastPulse&&motor?.playEffect&&currentDevice==='gamepad'&&!panel()&&!s.reduceMotion&&
+            s.elapsed-lastPulse.time<.14){
+          const f=lastPulse.strength;
+          motor.playEffect('dual-rumble',{startDelay:0,duration:round(55+162*f),
+            strongMagnitude:f,weakMagnitude:.64*f}).catch(()=>{});
+        }
+      }
     }catch(_){/* Some embedded pages disallow the Gamepad API. */}
     const out=s.analog;
     out.throttle=out.brake=0;out.x=touchAxis.x;out.y=touchAxis.y;

@@ -1,10 +1,52 @@
 'use strict';
+// Each side of the body has four crush samples, ordered left to right or
+// nose to tail. Keep the original mesh shared between all cars of a colour.
+// Replace the small record at impact so a saved garage/race pose stays intact.
+function damageBody(c,x,z,nx,nz,delta,scrape){
+  const amount=clamp((delta-2.3)/21)+.105*clamp(scrape/15);
+  if(amount<.025)return;
+  const cs=cos(c.yaw),sn=sin(c.yaw);
+  const u=(x-c.x)*cs+(z-c.z)*sn,v=(z-c.z)*cs-(x-c.x)*sn;
+  const end=clamp((abs(v)-1.35)/.74)*(.34+.66*abs(nz*cs-nx*sn));
+  const side=clamp((abs(u)-.52)/.37)*(.34+.66*abs(nx*cs+nz*sn));
+  const panels=c.damage?.panels.slice()||new Float32Array(16);
+  function dent(start,q,weight,spacing,radius){
+    for(let j=0;j<4;j++){
+      const distance=(q-(j-1.5)*spacing)/radius;
+      const pressure=clamp(amount*weight)*Math.exp(-distance*distance);
+      panels[start+j]+=pressure*(1-panels[start+j]);
+    }
+  }
+  dent(v<0?0:4,u,end,.58,.47+.68*amount);
+  dent(u<0?8:12,v,side,1.17,.78+.6*amount+.63*clamp(scrape/18));
+  // One broken cluster dims its beam, bloom and reflection together.
+  const lamps=new Float32Array(4);
+  for(let i=0;i<4;i++){
+    const corner=i<2?0:3,flank=i%2?12:8;
+    const depth=max(.5*(panels[i*2]+panels[i*2+1]),.72*panels[flank+corner]);
+    lamps[i]=1-clamp((depth-.21)*2.12);
+  }
+  let crack=c.damage?.crack;
+  const severity=v<0?clamp((delta*end-13)/14):0;
+  if(severity>(crack?.[2]||0)){
+    const sill=c.kind==='sport'?.79:c.kind==='suv'?1.07:c.kind==='classic'?.864:.91;
+    crack=new Float32Array([crack?.[0]??clamp(u*.56+.054,-.52,.52),.182,severity,sill]);
+  }
+  // Only deep loss of front structure affects cooling and engine output.
+  // A scratched fender or a rear-end tap leaves the drivetrain alone.
+  const engine=clamp((max(panels[1],panels[2])-.56)/.42);
+  c.damage={panels,lamps,crack,engine,kind:c.kind};
+}
+
 function roadEffects(){
-  const random=rng(82731),stamps=[],particles=[];
+  const random=rng(82731),stamps=[],particles=[],pieces=[];
   const mark=new Geometry(),foot=new Geometry();
   mark.plane(0,0,.252,1.02,0,'-#0d0f16');
   foot.plane(0,0,.155,.32,0,'_#775137');
-  let lastMark=null,lastStep=-1,emit=0,travel=0;
+  // One streaming mesh for all tumbling fragments and hot metal trails.
+  const debris=baseObject(new Geometry(1300),0,0,0,0,6,66);
+  debris.g.dynamic=true;debris.flat=true;
+  let lastMark=null,lastStep=-1,emit=0,smoke=0,dirty=false;
   function decal(g,x,z,yaw,life){
     let o=baseObject(g,x,z,-yaw,ground(x,z)+.049,1.15,57);
     o.decal=o.flat=true;o.life=o.maxLife=life;
@@ -14,17 +56,94 @@ function roadEffects(){
   function particle(x,y,z,vx,vy,vz,gravity,radius,ttl,color){
     if(particles.length<145)particles.push({x,y,z,vx,vy,vz,gravity,radius,ttl,life:ttl,color});
   }
-  function hit(c,force,landed=false){
-    const f=sin(c.yaw),g=-cos(c.yaw);
-    for(let i=0;i<min(26,force);i++){
-      const side=random()-.5;
-      const t=landed?-1.3:2.145;
-      particle(c.x+f*t+g*side,c.y+.245,c.z+g*t-f*side,
-        f*random()*3.-g*side*8.,1.+random()*3.44,g*random()*3.+f*side*8.,
-        -9.7,.101+random()*.221,.227+random()*.43,[1,.482+random()*.25,.138,1.12]);
+  function hit(c,force,landed=false,contact=null,other=null){
+    const sn=sin(c.yaw),cs=cos(c.yaw);
+    if(landed){
+      // A landing kicks up grit at the contact patches, not bonnet sparks.
+      for(let sign of [-1,1])for(let end of [-1,1]){
+        const t=chassis[c.kind].axle*.5*end,w=sign*.86;
+        const x=c.x+sn*t+cs*w,z=c.z-cs*t+sn*w;
+        for(let j=0;j<3;j++){
+          const v=sign*(random()*1.83+.77);
+          particle(x,c.y+.128,z,cs*v+sn*c.speed*.18,random()*1.31,sn*v-cs*c.speed*.18,-.83,
+            .34+random()*.47,.29+random()*.37,[.63,.61,.57,.24*clamp(force/6)]);
+        }
+      }
+      return;
+    }
+    const direction=c.speed<0?-1:1;
+    const nx=contact?.nx??-sn*direction,nz=contact?.nz??cs*direction;
+    const x=contact?.x??c.x-nx*2.29,z=contact?.z??c.z-nz*2.29;
+    const scrape=abs(contact?.scrape||0);
+    damageBody(c,x,z,nx,nz,contact?.deltaA??force,scrape);
+    if(other)damageBody(other,x,z,-nx,-nz,contact?.deltaB??force,scrape);
+    const energy=clamp(force/25),rub=clamp(scrape/21);
+    const along=clamp((contact?.tangent??(sn*nz+cs*nx)*c.speed)*.43,-9,9);
+    const sparks=round(energy*13+rub*12),shards=round(clamp((force-4)/18)*19);
+    dirty=true;
+    for(let i=0;i<sparks+shards;i++){
+      const hot=i<sparks;
+      // Preserve motion down the wall. Eject laterally on a head-on strike.
+      const tangent=along+(random()-.5)*(hot?20:12)*(.44+.56*energy);
+      const normal=(random()-(other?.5:0))*(hot?6:4);
+      const spread=(random()-.5)*.51;
+      const size=hot?.008:.025+random()*(.046+.089*energy);
+      const paint=(i%2&&other?other:c).color||'#373a41';
+      const color=hot?(i%3?'!#ff9224':'!#fff1a9'):i%4===0?'%'+paint:i%4===1?'#20232e':',#94aeb7';
+      pieces.push({x:x+nx*.057+nz*spread,z:z+nz*.057-nx*spread,
+        y:c.y+(hot?.197:.416)+random()*.37,
+        vx:tangent*nz+normal*nx,vz:-tangent*nx+normal*nz,vy:random()*(hot?4.3:3.1)+.37,
+        roll:random()*TAU,spin:random()*21+6,angle:random()*TAU,hot,size,color,
+        life:hot?.126+random()*.36:3.15+random()*3.81});
+    }
+    if(pieces.length>96)pieces.splice(0,pieces.length-96);
+    for(let i=0;i<2+energy*6;i++){
+      const v=(random()-.5)*5.5+along*.34;
+      particle(x+nx*.19,c.y+.28,z+nz*.19,nx+v*nz,random()*1.47+.38,nz-v*nx,
+        -.25,.39+random()*.71,.46+random()*.59,[.55,.54,.52,.18+.16*energy]);
     }
   }
+  function moveDebris(dt){
+    if(!pieces.length)return;
+    dirty=true;
+    for(let i=pieces.length-1;i>=0;i--){
+      const d=pieces[i];d.life-=dt;
+      if(d.life<=0){pieces.splice(i,1);continue}
+      if(d.rest)continue;
+      d.vy-=9.81*dt;d.y+=d.vy*dt;
+      d.x+=d.vx*dt;d.z+=d.vz*dt;d.roll+=d.spin*dt;
+      const floorY=ground(d.x,d.z)+.042;
+      if(d.y>floorY)continue;
+      d.y=floorY;d.vy*=-.35;d.vx*=.59;d.vz*=.59;d.spin*=.47;
+      if(d.vy<.4){d.roll=0;d.rest=true}
+    }
+  }
+  function fragments(){
+    if(!pieces.length)return stamps;
+    if(!dirty)return stamps.concat(debris);
+    dirty=false;
+    const g=debris.g;
+    g.n=0;debris.x=pieces[0].x;debris.z=pieces[0].z;debris.r=1;
+    for(let d of pieces){
+      const x=d.x-debris.x,y=d.y,z=d.z-debris.z;
+      debris.r=max(debris.r,hypot(x,z)+1);
+      if(d.hot){
+        const length=min(.037,d.life*.27),w=d.size*clamp(d.life*11);
+        const tail=[x-d.vx*length,y-d.vy*length,z-d.vz*length];
+        g.tri([x-w,y,z],[x+w,y,z],tail,d.color);
+        g.tri([x,y-w,z-w],[x,y+w,z+w],tail,d.color);
+      }else{
+        const r=d.size*min(1,d.life),a=r*cos(d.angle),b=r*sin(d.angle);
+        const h=sin(d.roll)*r,v=cos(d.roll);
+        const pt=(u,t)=>[x+a*u-b*t*v,y+t*h,z+b*u+a*t*v];
+        g.tri(pt(-.63,-.25),pt(.81,-.12),pt(.22,.61),d.color);
+        g.tri(pt(-.63,-.25),pt(.22,.61),pt(-.39,.37),'#383d43');
+      }
+    }
+    return stamps.concat(debris);
+  }
   function step(dt,p,state,sound){
+    moveDebris(dt);
     for(let i=stamps.length-1;i>=0;i--){
       const o=stamps[i];o.life-=dt;
       if(o.life<=0)stamps.splice(i,1);
@@ -38,19 +157,37 @@ function roadEffects(){
     }
     const walk=!p.kind,water=!!(p.swim||p.kind==='boat'),onGround=!p.airborne;
     const slide=(p.slip||0)>.19&&onGround,wet=state.wet>.36;
-    const s=abs(p.speed),cs=cos(p.yaw),sn=sin(p.yaw);
+    const s=hypot(p.speed,p.lateral||0),cs=cos(p.yaw),sn=sin(p.yaw);
+    // Vapour from a crushed radiator rises at idle, trails off with speed.
+    smoke-=dt;
+    if(smoke<=0&&p.damage&&!water&&!walk){
+      const a=p.damage.panels,crush=max(a[0],a[1],a[2],a[3]);
+      smoke=.088+.059*clamp(s/15);
+      if(crush>.584){
+        const u=.46*(a[2]+a[3]-a[1]-a[0])+.29*(random()-.5);
+        const t=1.41+random()*.31,h=p.kind==='suv'?1.24:1.043;
+        particle(p.x+sn*t+cs*u,p.y+h,p.z-cs*t+sn*u,.44+sn*p.speed*.31,1.23+random()*.78,
+          -cs*p.speed*.31,-.26,.49+random()*.43,1.08+random()*.52,[.74,.76,.76,(crush-.51)*.55]);
+      }
+    }
     if(!walk&&!water&&slide&&s>3&&p.y<.213){
-      if(!lastMark||range2D(lastMark,p)>.7){
+      if(!lastMark||range2D(lastMark,p)>.62){
+        const cfg=chassis[p.kind],t=cfg.axle*.5;
         for(let sign of [-1,1]){
-          let x=p.x-sn*1.363+sign*.889*cs,z=p.z+cs*1.363+sign*.889*sn;
-          decal(mark,x,z,p.yaw-p.drift,wet?4.73:11.51);
+          const width=sign*(cfg.width-.118);
+          const x=p.x-sn*t+width*cs,z=p.z+cs*t+width*sn;
+          // The rear axle can sweep sideways much faster than the nose.
+          const prev=lastMark?.[sign];
+          const heading=prev?atan2(x-prev.x,prev.z-z):p.yaw-p.drift;
+          decal(mark,x,z,heading,wet?4.73:11.51);
+          (lastMark??={})[sign]={x,z};
         }
-        lastMark={x:p.x,z:p.z};
+        lastMark.x=p.x;lastMark.z=p.z;
       }
     }else lastMark=null;
-    if(walk&&p.pace){
-      let stride=floor((p.phase+.32)/PI);
-      if(lastStep!==stride&&(water||p.y<=ground(p.x,p.z)+.15)){
+    if(walk&&p.pace&&onGround){
+      const stride=floor(p.phase/PI);
+      if(lastStep!==stride){
         if(!water&&p.x>23.4&&p.y<0){
           const side=stride%2?.116:-.116;
           decal(foot,p.x+cs*side,p.z+sn*side,p.yaw,13);
@@ -65,7 +202,6 @@ function roadEffects(){
     if(!walk&&!spray&&!slide&&p.surface!=='sand')return;
     if(walk&&!water)return;
     emit=water?.035:slide?.025:.061;
-    travel=(travel+s*emit)%9;
     for(let sign of [-1,1]){
       const shift=sign*(walk?.302:water?1.88:.921);
       const t=walk?.27:water?5.96:1.54;
@@ -83,13 +219,16 @@ function roadEffects(){
   function sprites(){
     const buffer=[];
     for(let q of particles){
-      const f=q.life/q.ttl,c=q.color,scale=q.gravity< -5?1:.71+2.31*(1.-f);
-      buffer.push([q.x,q.y,q.z,q.radius*scale,c[0],c[1],c[2],c[3]*f]);
+      const f=q.life/q.ttl,c=q.color,scale=.71+2.31*(1.-f);
+      // Negative diameters mark soft, alpha-blended dust and spray.
+      buffer.push([q.x,q.y,q.z,-q.radius*scale,c[0],c[1],c[2],c[3]*f]);
     }
+    for(let d of pieces)if(d.hot)buffer.push([d.x,d.y,d.z,.246,1,.52,.093,min(1,d.life*7)]);
     return buffer;
   }
-  function clear(){stamps.length=particles.length=0;lastMark=null;lastStep=-1}
-  return {step,stamps,hit,sprites,clear};
+  function clear(){stamps.length=particles.length=pieces.length=0;lastMark=null;lastStep=-1;smoke=emit=0}
+  function repair(c){c.damage=null}
+  return {step,get stamps(){return fragments()},hit,sprites,clear,repair};
 }
 
 

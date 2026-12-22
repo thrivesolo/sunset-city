@@ -154,7 +154,7 @@ function rideDispatch(s,network,sound,notify,setWaypoint){
     }
     // Slow and stationary must be sustained. Merely crossing the marker
     // never changes state or pays a fare.
-    r.pending=r.inZone&&abs(p.speed)<.87?r.pending+dt:0;
+    r.pending=r.inZone&&roadSpeed(p)<.87?r.pending+dt:0;
     if(r.pending>=.316)begin(r,p,pickup);
   }
   return {available,offers,accept,cancel,step,impact,transferring};
