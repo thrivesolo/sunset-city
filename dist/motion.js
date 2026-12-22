@@ -131,6 +131,7 @@ function stepWalker(p,dt,control,view,world){
   p.gait=approach(p.gait,clamp(p.speed/(p.crouch?1.1:1.65)),19,dt);
   p.pace=p.speed<.05?0:p.speed>3.89?2:1;
   if(!p.airborne)p.phase=(p.phase+moved*(p.swim?2.86:TAU/strideLength(p.run,p.crouch)))%TAU;
+  if(world.waterLevel?.(p,dt))return;
   const water=!land(p.x,p.z)||underSpan(p);
   if(water&&!p.swim){notify('Swim to a boat or dive by a flag');sound.step?.('swim',true)}
   p.swim=water;

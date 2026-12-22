@@ -57,6 +57,7 @@ const channelForms={
   T:'00 80|40 49',
   U:'00 07 29 69 87 80',
   V:'00 49 80',
+  W:'00 09 45 89 80',
   Y:'00 45 80|45 49'
 };
 function channelName(g,name,x,y,z,w,h,face,side){
@@ -244,6 +245,26 @@ function hotelDesign(g,site,seed,w,d,h,base,faces){
       g.pose(blade,h+1.967,F+1.068);
       sculpture(g,boulevardMeshes[mirage?'bird':palms?'garden':'ocean']);
       g.pose();
+      if(mirage){
+        // The street marquee has a second face above the rooftop terrace.
+        g.pose(blade,h,F-.976,PI);
+        g.box(0,1.58,.021,7.282,2.769,.077,'s#232846');
+        for(let j of [-1,1]){
+          g.box(3.57*j,1.56,.078,.034,2.741,.043,bulb);
+          g.box(0,1.57+1.328*j,.08,7.154,.042,.043,brass);
+        }
+        channelName(g,'SWIM CLUB',0,2.157,.064,6.362,.892,light,brass);
+        for(let i=0;i<6;i++){
+          const r=.83*sqrt(1-(i/6)**2);
+          g.box(0,1.006+.087*i,.089,2*r,.067,.042,i<3?'*#ff6952':'*#ffcf68');
+        }
+        for(let j=0;j<3;j++){
+          const p=k=>[-3.43+k*6.86/54,.554+j*.164+.057*cos(j*.616+TAU*k/9),.126];
+          for(let i=0;i<54;i++)g.rod(p(i),p(i+1),.023,.023,j===0?brass:bulb,4);
+        }
+        g.pose();
+        glow(blade,h+2.157,F-1.18,3.24,.781,.166,.447,.43);
+      }
       glow(blade,h+1.58,F+1.427,7.113,mirage?1:.34,mirage?.146:.83,mirage?.346:1,.559);
     }else if(type==='sun'){
       // Sunburst in low relief, with enamel rays separated by brass strips.

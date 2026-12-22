@@ -32,6 +32,7 @@ const poi=[
 const sights=poi.concat([
  {x:gannet.door,z:gannet.z,name:gannet.title,symbol:'light',color:'#ffae71'},
  {x:100.58,z:-79.09,name:'Fishing rail',symbol:'fish',color:'#68e6d0'},
+ {x:mirageSite.door,z:mirageSite.z,name:'Mirage pool',symbol:'pool',color:'#8cf3ed'},
  {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'}
 ]);
 function zone(x,z){
@@ -250,9 +251,10 @@ function worldData(){
  const {furniture,guests}=dressCity(objects,place,geo,bounds);
  oceanDrive(objects,place,geo,furniture,guests);
  lightStation(objects,place,geo,furniture,guests);
+ const rooftop=roofDistrict(objects,place,geo,furniture,guests);
  accountForRoofs(objects,furniture);
  finishScenery(objects);
- return {objects,bounds,ramps,mapFootprints,boats,furniture,guests}
+ return {objects,bounds,ramps,mapFootprints,boats,furniture,guests,rooftop}
 }
 function pierDeck(x,z,r=0){
  const lateral=abs(z+76);

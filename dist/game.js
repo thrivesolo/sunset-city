@@ -1185,10 +1185,10 @@ function game(city,sound,notify,profile=driverHistory()){
        o.y+=.936*(1-cos(pitch));o.x+=.936*sin(pitch)*sin(yaw);o.z-=.936*sin(pitch)*cos(yaw);
      }
      out.push(o);
-     if(y<-.5||c.perch)return;
+     if(y<-.5||c.perch||c.pool)return;
      const fallen=action==='impact';
      const feet=getG(fallen?'prone':'feet',g=>g.plane(0,0,1.14,fallen?2.46:.88,0,'_#221e2b'));
-     const sh=baseObject(feet,c.x,c.z,-yaw,physics.elevation(c.x,c.z)+.044,2,70);
+     const sh=baseObject(feet,c.x,c.z,-yaw,(!seed&&state.visit?.kind==='pool'?mirageSite.deck+.067:physics.elevation(c.x,c.z))+.044,2,70);
      sh.alpha=clamp(1-(y-sh.y)*.84,.1,1);
      sh.flat=sh.decal=true;out.push(sh);
    }
@@ -1213,7 +1213,10 @@ function game(city,sound,notify,profile=driverHistory()){
      if(coupe||move>.035||car.kind==='classic')human(personAt,0,yaw,move*TAU,side,
        car.y-(coupe?.52:.49)*(1-ease01((move-.21)/.56)),coupe?'coupeSeat':'seat');
    }else if(state.visit){
-     if(!hidden)human({...p,perch:true},0,p.yaw,0,0,p.y,'idle');
+     if(!hidden&&state.visit.kind==='pool'){
+       if(p.pool)human(p,0,p.yaw,p.pace?p.phase:state.elapsed*1.32,p.pace,p.y,'swim');
+       else walker(p,0);
+     }else if(!hidden)human({...p,perch:true},0,p.yaw,0,0,p.y,'idle');
    }else if(state.fishing)fishing.draw(out,human,getG,renderTime(k));
    else if(state.ped&&!hidden)walker(p,0);
    if(!closed)for(const unit of pursuit){
@@ -1276,6 +1279,7 @@ function game(city,sound,notify,profile=driverHistory()){
       return;
     }
     if(code==='KeyU'){practice();return}
+    if(code==='KeyN'&&state.visit?.kind==='pool'&&state.visit.phase!=='deck')return;
     if(code==='KeyN'&&!state.race){
       state.slow=!state.slow;
       notify(state.slow?'Slow motion · ¼ speed':'Normal speed');return;

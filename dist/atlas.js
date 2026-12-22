@@ -53,6 +53,7 @@ function cityChart(city,network){
 function createAtlas(city,sim,onPin){
   const s=sim.state,bg=cityChart(city,sim.network);
  const iconPaths={
+  pool:'M-10 3Q-8 0 -5 3T0 3T5 3T10 3M-10 8Q-8 5 -5 8T0 8T5 8T10 8M-5 2V-7Q-5 -11 -1 -9M4 2V-7Q4 -11 8 -9M-5 -5H4M-5 -1H4',
   light:'M-5 9L-3 -4H3L5 9ZM-6 9H6M-5 -4H5M-3 -4V-9L0 -11L3 -9V-4M-10 -8L-6 -7M10 -8L6 -7M-4 3L3 -1',
   fish:'M-10 -5L-10 5L-5 2Q3 9 10 0Q3 -9 -5 -2ZM-5 -2L-5 2M5 0L5.2 0',
   wheel:'M0 -10A9 9 0 1 1 -.01 -10 M0 -9V7 M-9 0H9 M-6 -7L6 6 M-6 6L6 -7 M-6 10L0 -1L6 10',

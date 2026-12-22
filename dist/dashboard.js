@@ -299,7 +299,13 @@ function createDashboard(sim,atlas,options){
       bars.style.transform='scaleX('+clamp(s.pinned>.4?s.pinned/4.5:s.heatTime/(16+3*s.heat))+')';
     }
     const ride=s.ride||sim.rideAvailable(),destination=sim.visits.near();
-    $('station').hidden=mode!=='light';$('scope').hidden=!s.visit?.scope;
+    root.classList.toggle('onDeck',mode==='pool'&&s.visit.phase==='deck');
+    $('station').hidden=mode!=='light'&&mode!=='pool';$('scope').hidden=!s.visit?.scope;
+    if(mode==='pool'){
+      exit.hidden=true;
+      swimDisplay(s.visit,p,touch,pad,slide,crouch,sprint);
+    }
+    $('station').classList.toggle('tempo',mode==='pool'&&s.visit.phase==='swim');
     if(mode==='light'){
       exit.hidden=true;
       watchDisplay(s.visit,options.metric,touch,pad,slide,crouch,sprint);
@@ -438,4 +444,42 @@ function watchDisplay(v,metric,touch,pad,slide,crouch,sprint){
   slide.hidden=false;uiText(slide,gallery?zoom?'Close':'View':'Top');
   crouch.hidden=!gallery&&!v.returning;uiText(crouch,v.returning?'Stop':'Stairs');
   sprint.hidden=gallery;uiText(sprint,'Fast');
+}
+
+function swimDisplay(v,p,touch,pad,slide,crouch,sprint){
+  const deck=v.phase==='deck',done=v.phase==='finish',set=v.phase==='set';
+  const start=touch?'50 m':pad?'B':'X',stroke=touch?'Pull':pad?'A':'Space';
+  const best=v.best?'Best  '+elapsedText(v.best):'50 m';
+  let name='Mirage pool',count=best,cue='',help='',ratio=0;
+  if(deck){
+    cue=p.pool?(touch?'Fast':pad?'LB':'Shift')+' to swim faster':'Walk into the water';
+    help=start+'  ·  Start a timed swim';ratio=v.best?1:0;
+  }else if(set){
+    name='50 m freestyle';count='3 lengths';
+    cue='Get ready   '+Math.ceil(v.count);
+    help='Hold '+stroke+' or tap on the beat';ratio=1-v.count/2.42;
+  }else if(done){
+    name=v.record?'Personal best':'50 m freestyle';count=elapsedText(v.clock);
+    cue=best+'   ·   '+v.turns+'/3 pushes';
+    help=start+' to retry  ·  Move to swim';ratio=1;
+  }else{
+    name='Length '+(1+v.leg)+' / 3';count=elapsedText(v.clock);
+    const wall=v.leg<2&&v.covered>(v.leg+1)*(50/3)-.818;
+    if(v.wall||v.turn||wall){
+      cue=v.push?'Ready to push':v.turn>.272?'Turn':'Push now';
+      help='Tap '+stroke+' as you turn';
+      ratio=v.turn>.272?.15:.738;
+    }else{
+      const ideal=v.stroke>=.524&&v.stroke<=.661;
+      ratio=clamp(v.stroke/.804);
+      cue=v.feedback?v.call:ideal||v.stroke>.661?'Pull now':'Glide';
+      help=stroke+' in green  ·  Hold for auto';
+    }
+  }
+  uiText($('watchName'),name);uiText($('watchCount'),count);
+  uiText($('watchCue'),cue);uiText($('watchHelp'),help);
+  $('station').querySelector('em').style.transform='scaleX('+ratio+')';
+  slide.hidden=deck&&p.pool;uiText(slide,deck?'Jump':done?'Swim':'Pull');
+  crouch.hidden=false;uiText(crouch,deck?'50 m':done?'Retry':'Stop');
+  sprint.hidden=!deck;uiText(sprint,p.pool?'Fast':'Run');
 }

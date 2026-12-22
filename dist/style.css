@@ -586,3 +586,8 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
   #hud.touch.visiting #feet {bottom:calc(var(--bottom) + 108px);padding:7px 11px}
   #hud.touch.visiting #quick {max-width:136px}
 }
+
+#hud.visiting.onDeck #quick [data-action="KeyC"] {display:flex}
+#station.tempo i {background:linear-gradient(90deg,#ffffff24 0 65%,#30c189 65% 82%,#ffffff24 82%);height:6px}
+#station.tempo em {background:#ffe2a1;opacity:.84}
+#station.tempo em:after {content:"";position:absolute;right:-2px;top:-1px;width:4px;height:8px;background:white}

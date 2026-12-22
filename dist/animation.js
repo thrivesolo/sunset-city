@@ -9,7 +9,7 @@ function characterRenderer(getG,elevation=ground){
   function begin(camera,t){
     index=0;x=camera[0];z=camera[2];time=t;
   }
-  function sample(key,seed,phase,pace,action,near){
+  function sample(key,seed,phase,pace,action,near,club){
     if(!near)return getG(key,g=>person(g,seed,phase,pace,action,false));
     const cached=sampleCache.get(key);
     if(cached){
@@ -18,7 +18,7 @@ function characterRenderer(getG,elevation=ground){
     }
     const g=new Geometry(seed?8192:11520);
     g.captureRig=true;
-    person(g,seed,phase,pace,action,true);
+    person(g,seed,phase,pace,action,true,club);
     g.raw=g.data.slice();
     if(sampleCache.size>=128)sampleCache.delete(sampleCache.keys().next().value);
     sampleCache.set(key,g);
@@ -36,8 +36,9 @@ function characterRenderer(getG,elevation=ground){
       const i=min(frames-1,floor(span)),k=span-i;
       function add(j,w){
         if(!single)j%=frames;
-        const key='person-'+seed+'-'+rate+'-'+kind+'-'+j;
-        keys.push({g:sample(key,seed,j*TAU/frames,rate,kind,near),w});
+        const club=!seed&&!!c.club;
+        const key=(club?'club-':'person-')+seed+'-'+rate+'-'+kind+'-'+j;
+        keys.push({g:sample(key,seed,j*TAU/frames,rate,kind,near,club),w});
       }
       if(!near)add(i+(k>=.5?1:0),1);
       else{add(i,weight*(1-k));if(k>.0001)add(i+1,weight*k)}

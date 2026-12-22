@@ -2,7 +2,7 @@
 // Walk-up activities own the actor and camera for the length of a visit.
 // A route, car pin and the time of day survive entry and exit.
 function localVisits(state,city,physics,sound,notify){
-  const locations=[lightTour(state,sound,notify)];
+  const locations=[lightTour(state,sound,notify),mirageClub(state,city,sound,notify)];
   let place;
   function near(){
     const p=state.ped;

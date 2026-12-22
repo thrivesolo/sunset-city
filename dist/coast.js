@@ -110,7 +110,7 @@ function seaside(objects,place,geo,stand,props){
 // Each runner makes a long loop along the waterline, turning away from the
 // crowd in a separate lane. The pier divides the beach into two stretches.
 function coastalVisitors(p,time,guests,boats,human,rain){
-  if(p.x<-39||p.x>140)return;
+  if(p.x<-56||p.x>140)return;
   for(const guest of guests)if(range2D(p,guest)<71){
     human(guest,guest.seed,guest.yaw,guest.pose==='idle'?time*1.1%TAU:guest.pose==='dine'?time*.91%TAU:0,0,guest.y,guest.pose);
   }

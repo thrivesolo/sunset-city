@@ -211,7 +211,7 @@ function roadEffects(){
       q.vy+=q.gravity*dt;q.y+=q.vy*dt;
       if(q.life<0||(q.sub?q.y>-.42:q.y<-.6))particles.splice(i,1);
     }
-    const walk=!p.kind,water=!!(p.swim||p.kind==='boat'),onGround=!p.airborne;
+    const walk=!p.kind,water=!!(p.swim||p.pool||p.kind==='boat'),onGround=!p.airborne;
     const slide=(p.slip||0)>.19&&onGround,wet=max(state.wet||0,p.wetPatch||0)>.36;
     const s=hypot(p.speed,p.lateral||0),cs=cos(p.yaw),sn=sin(p.yaw);
     // Vapour from a crushed radiator rises at idle, trails off with speed.
@@ -282,7 +282,7 @@ function roadEffects(){
       const x=p.x-sn*t+cs*shift,z=p.z+cs*t+sn*shift;
       const v=sign*(.41+random()*(water?3.4:1.44));
       if(spray){
-        particle(x,water?-.353+swell(x,z,state.elapsed,state.rain):p.y+.13,z,cs*v-sn*s*.074,random()*(walk?1.48:2.16),sn*v+cs*s*.074,-4.93,
+        particle(x,p.pool?lapPool.level+.042:water?-.353+swell(x,z,state.elapsed,state.rain):p.y+.13,z,cs*v-sn*s*.074,random()*(walk?1.48:2.16),sn*v+cs*s*.074,-4.93,
           (walk?.166:.38)+random()*.276,.32+random()*.34,[.749,.826,.879,water?.37:.18]);
       }else if(slide||p.surface==='sand'){
         particle(x,p.y+.088,z,cs*v,random()*.994+.56,sn*v,-.271,.76+random()*.683,

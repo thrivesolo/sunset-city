@@ -1204,6 +1204,41 @@ void main(){
       vec3 transmittance=vec3(.28,.242,.039)*edge*shadow*day;
       rgb=albedo*(ambient+.63*sunlight*edge*shadow)+transmittance*(.38+.35*fresnel);
       if(mode==-6.)rgb*=.78+texture(surface,world.xz*.58).g*.42;
+    }else if(mode==-36.){
+      // A shallow tiled pool. The lane marks are refracted with the floor.
+      // Swimmer interference and wind both perturb the reflected sky.
+      vec2 p=world.xz;
+      vec2 d=p-subject.xz;
+      float r=max(length(d),.017);
+      float nearWater=1.-smoothstep(.54,2.61,abs(world.y-subject.y));
+      float wake=sin(19.*r-time*8.8)*exp(-1.02*r)*nearWater;
+      vec2 a=texture(surface,p*.277+vec2(.058,-.072)*time).rg-.5;
+      vec2 b=texture(surface,p*.527+vec2(-.128,.059)*time+a*.038).gr-.5;
+      vec2 wobble=a*.156+b*.127+d/r*wake*.174;
+      float incidence=abs(dir.y);
+      vec3 ray=reflect(dir,normalize(vec3(wobble.x,1.,wobble.y)));
+      vec2 below=(tex-.5)*vec2(8.4,17.4067)+wobble*1.21+dir.xz*.277;
+      float edge=min(4.2-abs(below.x),8.703-abs(below.y));
+      vec2 tile=abs(fract(below*4.)-.5);
+      float grid=smoothstep(.43,.494,max(tile.x,tile.y))*(1.-smoothstep(4.,21.,dist));
+      float line=abs(fract(below.x/2.8+.5)-.5)*2.8;
+      float paint=1.-smoothstep(.091,.124,line);
+      float tee=abs(abs(below.y)-7.42);
+      paint=max(paint,float(tee<.127&&line<.547))*float(abs(below.y)<7.546);
+      float sunlace=1.-smoothstep(.014,.116,abs(a.x+a.y+b.y-b.x-.14));
+      float side=1.-smoothstep(-.013,.078,edge);
+      vec3 floorCol=mix(vec3(.088,.767,.791),vec3(.041,.421,.62),paint);
+      floorCol*=.94+.18*grid-.2*side+.32*sunlace-.19*a.y;
+      vec3 depth=floorCol*(vec3(.142,.298,.413)+lit*.745);
+      float rim=pow(1.-incidence,3.);
+      vec3 sky=skyTint(ray);
+      vec3 blue=textureLod(probe,ray,.749).rgb/.69;
+      sky=mix(sky,blue,.62*(1.-smoothstep(26.,70.,dist)));
+      rgb=mix(depth,sky,.174+.511*rim);
+      rgb+=vec3(1.75,1.33,.912)*shadow*pow(sat(dot(ray,light)),285.)*(1.-rain);
+      rgb+=vec3(.136,.296,.328)*(1.-smoothstep(.0,.41,max(edge,0.)))*night;
+      rgb+=abs(wake)*.196;
+      emission=night*.303;
     }else if(mode==-34.){
       vec2 at=abs(n.y)>.75?world.xz:vec2(world.x+world.z,world.y);
       vec3 grit=texture(surface,at*vec2(.334,.58)).rgb-.5;
