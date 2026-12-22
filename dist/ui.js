@@ -120,7 +120,7 @@ function start(){
     let nearest=Infinity,pan=0,relative=0,closing=0,patrolDistance=Infinity,patrolPan=0;
     const yaw=s.camera.yaw??p.yaw;
     const side=(car,d)=>clamp(((car.x-p.x)*cos(yaw)+(car.z-p.z)*sin(yaw))/max(d,1),-1,1);
-    for(let unit of s.pursuit){
+    for(let unit of s.pursuit)if(unit.responding){
       let d=range2D(p,unit);
       if(d<patrolDistance){patrolDistance=d;patrolPan=side(unit,d)}
     }

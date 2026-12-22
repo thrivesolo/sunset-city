@@ -740,6 +740,9 @@ function drivePatches(c,control,dt,wet,assist=1,wetAt=null){
   return lateral;
 }
 
+function steeringLimit(cfg,speed){
+  return cfg.lock/(1+speed*speed/104)+.036*clamp(speed/12)/(1+speed*speed/1210);
+}
 function driveVehicle(c,control,dt,context){
   if(c.tumble)return rollChassis(c,dt,context);
   if(c.overturned)return slideRoof(c,dt,context);
@@ -754,7 +757,7 @@ function driveVehicle(c,control,dt,context){
   // A short tap at motorway speed is a lane correction. At low speed the
   // same key reaches full steering lock. The wheels use this actual angle.
   const gain=abs(c.steer);
-  const lock=cfg.lock/(1+speed*speed/104)+.036*clamp(speed/12)/(1+speed*speed/1210);
+  const lock=steeringLimit(cfg,speed);
   const catchSlide=clamp((c.drift||0)*.95,-.53,.53);
   c.rack=clamp(c.steer*(.797+.203*gain)*lock-(c.slide||0)*catchSlide,-cfg.lock,cfg.lock);
   const accel=off?0:drivePatches(c,control,dt,wet,context.assist,context.wetAt);

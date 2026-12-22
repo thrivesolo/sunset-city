@@ -75,20 +75,23 @@ function makeRoadNetwork(){
 // A short walking leg joins the street to the actual entrance. Use the
 // collision grid for permanent obstacles and include the parked car a player
 // just stepped out of. Vehicle navigation still uses the road graph.
-function walkingPaths(physics,world,roster){
-  const step=1.5;
+function walkingPaths(physics,world,roster,step=1.5,radius=.438){
   const neighbors=[];
   for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)if(x||z)neighbors.push([x,z,step*hypot(x,z)]);
   function local(a,b,parked=false){
     const cars=[];
     if(parked)for(const c of roster){
       if(c.route||abs(c.x-a.x)>96||abs(c.z-a.z)>96)continue;
-      cars.push({x:c.x,z:c.z,sn:sin(c.yaw),cs:cos(c.yaw)});
+      cars.push({x:c.x,z:c.z,sn:sin(c.yaw),cs:cos(c.yaw),car:c});
     }
     function free(x,z){
-      if(!physics.clear(x,z,.438,.09))return false;
+      if(!physics.clear(x,z,radius,ground(x,z)+.1))return false;
       for(const r of world.ramps)if(abs(x-r.x)<3.88&&abs(z-r.z)<5.41)return false;
       for(const c of cars){
+        if(radius<.4){
+          if(bodyContact({x,z},c.car,radius))return false;
+          continue;
+        }
         const dx=x-c.x,dz=z-c.z;
         if(abs(dx*c.cs+dz*c.sn)<1.37&&abs(dx*c.sn-dz*c.cs)<2.69)return false;
       }

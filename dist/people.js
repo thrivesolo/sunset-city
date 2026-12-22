@@ -2,7 +2,7 @@
 // The local front is -Z. A full gait cycle begins at the left heel strike.
 // One-shot actions use the same phase range but sample the endpoint as well.
 function person(g,seed,phase=0,pace=0,action='walk',detail=false){
-  const hero=seed===0,near=hero||detail;
+  const hero=seed===0,near=hero||detail,officer=seed>=80&&seed<=83;
   const idle=action==='idle',wave=action==='wave',crouch=action==='crouch';
   const coupeSeat=action==='coupeSeat',coupe=action==='pilot'||action==='rider';
   const jump=action==='jump',land=action==='land',swim=action==='swim',seat=action==='seat'||coupeSeat;
@@ -10,17 +10,17 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
   const rest=action==='rest',dine=action==='dine',passenger=action==='passenger'||action==='rider'||rest,seated=action==='drive'||passenger||coupe;
   const random=rng(seed+127);
   const pick=list=>list[(floor(random()*1048576)%list.length)];
-  const style=hero?0:pick([1,2,3,4,5,6]),slim=style%2===1;
+  const style=hero?0:officer?2:pick([1,2,3,4,5,6]),slim=style%2===1;
   const hair=hero?'#251e23':pick(['#503026','#382a23','#241e22','#c98c4a','#8e4932','#493830','#a29083']);
-  const shirt=hero?'#0c8785':pick(['#3079a0','#e85442','#ffba36','#f6dfbb','#258c92','#de7a89','#7663b7','#f6f3e4','#244866','#88ab71','#af3647']);
-  const pants=hero?'#303952':pick(['#242c46','#455779','#b07d59','#27557a','#39334b','#d9ba89']);
-  const trim=hero?'#ffc172':pick(['#fdba3c','#e6563e','#36334c','#15838c','#f8e2d7']);
+  const shirt=officer?'#364e68':hero?'#0c8785':pick(['#3079a0','#e85442','#ffba36','#f6dfbb','#258c92','#de7a89','#7663b7','#f6f3e4','#244866','#88ab71','#af3647']);
+  const pants=officer?'#253246':hero?'#303952':pick(['#242c46','#455779','#b07d59','#27557a','#39334b','#d9ba89']);
+  const trim=officer?'#152639':hero?'#ffc172':pick(['#fdba3c','#e6563e','#36334c','#15838c','#f8e2d7']);
   const skin=hero?'#c77e54':pick(['#854e38','#c28054','#d9976c','#663d32','#efb78e','#995f45','#e5a675']);
-  const shorts=!hero&&pick([true,true,false]),shades=hero||style===2||style===3||style===6;
-  const sy=hero?1:pick([.89,.94,.98,1.02,1.04]),sx=hero?1:slim?.88:pick([.93,1,1.05,1.14]);
-  const broad=!slim&&!hero&&seed%3===1;
+  const shorts=!hero&&!officer&&pick([true,true,false]),shades=hero||style===2||style===3||style===6;
+  const sy=hero||officer?1:pick([.89,.94,.98,1.02,1.04]),sx=hero||officer?1:slim?.88:pick([.93,1,1.05,1.14]);
+  const broad=!slim&&!hero&&!officer&&seed%3===1;
   const vest=style===1||style===4,jersey=style===6;
-  const white='#f7f2e5',sole='#d6d6c8',dark='#171f30',seam=hero?'#085859':trim;
+  const white=officer?'#283347':'#f7f2e5',sole=officer?'#171b24':'#d6d6c8',dark='#171f30',seam=hero?'#085859':trim;
   const start=g.n,t=clamp(phase/TAU);
   // Ragdolls need exactly the same joints as the moving clothes and shoes.
   // Store offsets in float components, since a buffer may contain other people.
@@ -420,6 +420,21 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
     patch(-1,trim,[0,1.415],[.008,1.401],[0,1.39],[-.008,1.401],.019);
     patch(-1,'#107475',[-.062,1.386],[-.124,1.391],[-.116,1.301],[-.062,1.294],.006);
     patch(-1,'#45aca7',[-.062,1.385],[-.124,1.39],[-.12,1.379],[-.062,1.374],.009);
+  }else if(officer&&near){
+    // Sewn shield, pocket flap, shoulder radio, reflective back tab and belt.
+    const gold=',#e2bc61';
+    for(let side of [-1,1]){
+      patch(-1,trim,[0,1.454],[side*.084,1.508],[side*.108,1.467],[side*.045,1.411],.011);
+      patch(-1,'#223448',[side*.041,1.345],[side*.122,1.342],[side*.125,1.294],[side*.062,1.281],.01);
+      patch(1,'#ccd6cd',[0,1.383],[side*.133,1.384],[side*.131,1.352],[0,1.348],.008);
+    }
+    patch(-1,gold,[.049,1.397],[.095,1.399],[.094,1.369],[.052,1.369],.018);
+    patch(-1,gold,[.052,1.369],[.094,1.369],[.073,1.348],null,.018);
+    patch(-1,trim,[-.132,1.441],[-.079,1.443],[-.077,1.372],[-.136,1.369],.014);
+    for(let y of [1.398,1.411,1.424])
+      patch(-1,'#7893a6',[-.127,y],[-.086,y],[-.086,y-.006],[-.127,y-.006],.018);
+    profile(spine,[[.937,.214,.149,0],[.991,.211,.155,.007,'#172330']],near?12:6);
+    patch(-1,gold,[-.032,.981],[.032,.981],[.031,.947],[-.031,.947],.026);
   }else if(near){
     const ink=style===1||style===5?white:trim;
     if(vest){
@@ -507,7 +522,11 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
       return [p[0]+s*l*sin(b),p[1]-l*cos(a)*cos(b),p[2]+l*sin(a)*cos(b)];
     }
     let elbow=along(shoulder,upper,spread,.309),wrist=along(elbow,lower,inward,.267);
-    if(coupe||coupeSeat){
+    if(officer&&idle){
+      // Radio at the left shoulder and the right palm held up to signal stop.
+      wrist=s<0?spine(-.138,1.328,-.216):spine(.247,1.337+.041*sin(phase),-.516);
+      elbow=joint(shoulder,wrist,[.371*s,-1,.128],.309,.267);
+    }else if(coupe||coupeSeat){
       // The wrist is behind the rim by one palm length. Keep both hands
       // on the wheel until the driver reaches for the door with the outer arm.
       const rider=passenger||coupeSeat&&pace>0;
@@ -558,9 +577,10 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
     }
     // Rotate the thumb and fingertips with the forearm. Fingers close into a
     // loose fist with effort, then open for a fall or a catch.
-    const curl=clamp(.403+.51*run+.271*leap+.494*max(+seated,bucket)-.327*(duck+recoil+down+wave)-.281*reach);
-    const fingers=norm(sub(wrist,elbow));
-    const across=norm([0,-fingers[2],fingers[1]]);
+    const stop=officer&&idle&&s>0;
+    const curl=stop?.055:clamp(.403+.51*run+.271*leap+.494*max(+seated,bucket)-.327*(duck+recoil+down+wave)-.281*reach);
+    const fingers=stop?norm([.034,1,-.117]):norm(sub(wrist,elbow));
+    const across=stop?norm([1,-.034,0]):norm([0,-fingers[2],fingers[1]]);
     const palm=norm(cross(fingers,across));
     function hand(a,b,c){
       const p=wrist.map((v,j)=>v+fingers[j]*a+across[j]*b-palm[j]*c*s);
@@ -570,7 +590,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
     if(near){
       const palmRows=[[0,.028,.031],[.035,.029,.042],[.066,.026,.043],[.085,.022,.041],[.098,.019,.038]];
       loft(palmRows.map(([a,w,d])=>loop(8,(x,z)=>hand(a,z*d,w*x))),[skin,skin,skin,skin],true);
-      if(hero)for(let j=0;j<4;j++){
+      if(hero||officer)for(let j=0;j<4;j++){
         const b=(j-1.5)*.02,l=.089-abs(j-1.92)*.012;
         const bend=clamp(curl+.036*(2-j));
         let a=.084,c=0;
@@ -785,7 +805,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
       face(trim,[0,1.756,-.101],[s*.089,1.746,-.092],[s*.075,1.736,-.204],[0,1.748,-.226]);
       if(near)face(dark,[0,1.752,-.101],[s*.089,1.742,-.092],[s*.075,1.732,-.204],[0,1.744,-.226]);
     }
-    if(near)face(shirt,[-.017,1.802,-.137],[.017,1.802,-.137],[.013,1.771,-.144],[-.013,1.771,-.144]);
+    if(near)face(officer?',#dabb64':shirt,[-.017,1.802,-.137],[.017,1.802,-.137],[.013,1.771,-.144],[-.013,1.771,-.144]);
   }else if(!hero&&near){
     for(let i=0;i<8;i++){
       const a=i*TAU/8;

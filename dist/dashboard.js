@@ -246,7 +246,7 @@ function createDashboard(sim,atlas,options){
     if(s.heat){
       warning.classList.toggle('lost',!s.seen);
       alertDots.forEach((b,j)=>b.classList.toggle('lit',j<s.heat));
-      uiText($('warning'),s.pinned>.4?'Move to evade  ·  '+Math.ceil(4.5-s.pinned):s.seen?'Police pursuit':'Out of sight');
+      uiText($('warning'),s.pinned>.4?'Move to evade  ·  '+Math.ceil(4.5-s.pinned):s.seen?'Police pursuit':'Searching  ·  '+Math.ceil(s.heatTime/1.55)+' s');
       bars.style.transform='scaleX('+clamp(s.pinned>.4?s.pinned/4.5:s.heatTime/(16+3*s.heat))+')';
     }
     const ride=s.ride||sim.rideAvailable();

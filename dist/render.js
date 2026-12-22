@@ -306,10 +306,13 @@ function renderer(canvas){
        dot(o.x+x*cs+z*sn,o.y+(classic?.665:suv?.974:gt&&!rear?.506:.814),
          o.z+z*cs-x*sn,1.92,1,.355,.033,.86*power[(rear?2:0)+(x>0?1:0)]);
      }
-     if(car?.kind==='police'){
-       const blink=floor(clock*8)%2;
-       dot(o.x+(blink?.34:-.34)*cs,o.y+1.83,o.z+.14,4.8,blink?1:.08,.136,blink?.07:1,1.);
-       sources.push([o.x,o.y+1.7,o.z,11,blink?.621:.02,.037,blink?.034:.72]);
+     if(car?.kind==='police'&&car.responding){
+       const flash=patrolLights(clock,car.serial);
+       if(flash){
+         const red=flash>0,x=flash*.34,z=.14;
+         dot(o.x+x*cs+z*sn,o.y+1.73,o.z-x*sn+z*cs,4.81,red?1:.08,.136,red?.07:1,1.);
+         sources.push([o.x,o.y+1.7,o.z,12,red?.87:.02,.039,red?.032:.97]);
+       }
      }
      if(!car||abs(o.x-eye[0])+abs(o.z-eye[2])>84)continue;
      if(rearLevel>.01&&(night>.01||brake)&&(!car.route||rear)){
