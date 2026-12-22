@@ -205,6 +205,33 @@ function game(city,sound,notify,profile=driverHistory()){
       loop:center,limit:372,seed:3+(i*3+j)%13,yaw:dir===1?PI:0,moving:true,
       pace:j===2?1.271:3.46+.146*((i+j)%4)});
   }
+  // Build a second pass of local traffic after the original streets have
+  // been populated. Leave room at junctions and for uphill braking.
+  for(let i=0,n=0;i<280&&n<26;i++){
+    const {x,z,yaw,route}=traffic.spawn(102+i);
+    if(roster.some(c=>hypot(c.x-x,c.z-z)<(c.route?16.2:8.617)))continue;
+    if(abs(x+480)<68||hypot(HOME.x-x,HOME.z-z)<29.81)continue;
+    const kind=['sedan','suv','sport','sedan','classic','taxi'][i%6];
+    const paint=kind==='taxi'?'#ffd136':paints[(i+5)%9];
+    const c=auto(kind,paint,x,z,yaw,route);
+    c.speed=route.v*.418;roster.push(c);n++;
+  }
+  // Split up the empty curb stretches. Marked bays are 7.14 metres
+  // apart. Keep the ride stops, pedestrian entrances and stunt areas open.
+  const streetSeed=rng(94779);
+  for(const {a,b}of network.edges){
+    if(range2D(a,b)>100||streetSeed()>.685||a.x===0&&b.x===0&&abs(a.z)<140)continue;
+    const heading=headingTo(a,b)+(streetSeed()<.5?PI:0);
+    const sn=sin(heading),cs=cos(heading);
+    const t=24.43-7.14*floor(streetSeed()*8);
+    const x=(a.x+b.x)*.5+6.942*cs+t*sn;
+    const z=(a.z+b.z)*.5+6.942*sn-t*cs;
+    if(rideStops.some(q=>range2D(q,{x,z})<10.46))continue;
+    if(sights.some(q=>range2D(q,{x,z})<8.45)||hypot(HOME.x-x,HOME.z-z)<27)continue;
+    const model=['classic','sedan','sport','suv'][floor(streetSeed()*4)];
+    if(!physics.footprints(x,z,heading,1.029,ground(x,z)))continue;
+    park(model,paints[floor(streetSeed()*9)],x,z,heading);
+  }
   const walkers=pedestrianSystem(crowd,roster,physics);
   // Store the impact in world space. This gives the camera and occupants
   // the same impulse even if the driver is looking sideways at contact.

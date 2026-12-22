@@ -539,7 +539,9 @@ function pedestrianSystem(crowd,roster,collision){
           const r=c.route;
           if(r&&crossesWalk(r,column,junction,side)){
             const approach=r.inlet.l-r.along;
-            if(c.committed===r.b||approach<15.71||approach<22.55&&c.speed>1.47){stop=true;break}
+            // A car held just short of the painted stop bar can yield.
+            // Include its full bumper length, as in update() above.
+            if(c.committed===r.b||approach<13.25+2.302||approach<22.55&&c.speed>1.47){stop=true;break}
           }
           // Release the crosswalk after a turning car's rear bumper clears
           // it. Applying the full approach buffer to departing traffic can
@@ -638,6 +640,12 @@ function pedestrianSystem(crowd,roster,collision){
       }
       const oldX=w.x,oldZ=w.z;
       const pathZ=w.z-(w.loop??0);
+      // Give a walker at a dead end room to turn out of a queue. Two
+      // people slowing to pass can otherwise pin one another at a post.
+      const edge=w.loop===undefined&&pathZ*w.dir>w.limit-1.63;
+      if(edge&&abs(vz)<.092&&w.wait<=0){
+        w.dir*=-1;w.avoid=0;vz=0;
+      }
       if(abs(pathZ+vz*dt)>max(w.loop===undefined?w.limit:34.37,abs(pathZ))){
         w.dir=-Math.sign(pathZ);vz=0;
         if(w.loop!==undefined&&!urgent)w.wait=w.pace<2?1.47:.261;
