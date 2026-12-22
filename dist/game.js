@@ -153,7 +153,7 @@ function game(city,sound,notify,profile=driverHistory()){
     const pose={...car,kind};
     if(roster.some(other=>other!==car&&carContact(pose,other)))return false;
     const switchRide=car.kind==='bike'||kind==='bike';
-    car.kind=kind;car.top=roadVehicles[kind].top;
+    car.kind=kind;car.tune=null;car.top=roadVehicles[kind].top;
     if(switchRide){
       settle(car);car.damage=null;
       if(kind==='bike'&&state.mode===3)state.mode=2;

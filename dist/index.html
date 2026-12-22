@@ -238,9 +238,26 @@
     <div aria-live="polite"><h2 id="carName"></h2><div id="carClass"></div></div>
     <button id="nextCar" aria-label="Next car"><svg><use href="#arrow"/></svg></button>
    </div>
-   <div id="stats"></div>
-   <div id="paintName"></div>
-   <div id="swatches"></div>
+   <div class="segments" id="workshop" aria-label="Garage options">
+    <button id="finishTab" aria-pressed="true">Paint</button>
+    <button id="partsTab" aria-pressed="false">Tuning</button>
+   </div>
+   <div id="finishes">
+    <div id="stats"></div>
+    <div id="paintName"></div>
+    <div id="swatches"></div>
+   </div>
+   <div id="parts" hidden>
+    <div id="partSlots"></div>
+    <p id="partNote" aria-live="polite"></p>
+    <table id="bench" aria-label="Simulated tests on level asphalt">
+     <thead><tr><th>Asphalt test</th><th>Dry</th><th>Rain</th></tr></thead>
+     <tbody>
+      <tr><th scope="row" id="toSpeed"></th><td></td><td></td></tr>
+      <tr><th scope="row" id="toRest"></th><td></td><td></td></tr>
+     </tbody>
+    </table>
+   </div>
    <div class="pair"><button id="revert" class="soft">Revert</button><button id="saveCar" class="primary">Apply</button></div>
   </section>
   <section data-screen="controls" hidden>
@@ -343,6 +360,7 @@
 <script src="handling.js"></script>
 <script src="kite.js"></script>
 <script src="cycle.js"></script>
+<script src="tuning.js"></script>
 <script src="ragdoll.js"></script>
 <script src="motion.js"></script>
 <script src="traffic.js"></script>

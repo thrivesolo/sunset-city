@@ -794,3 +794,88 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
 @media(max-width:348px){
   #hud #wordmark div {display:none}
 }
+
+/* Garage. Keep the contact measurements visible next to the part selectors. */
+#workshop {margin:18px 0 13px}
+#parts {margin:0 0 19px}
+#partSlots {display:grid;gap:10px}
+#partSlots>div>span {display:block;margin:0 0 4px;font:bold 10px/1.2 Arial,sans-serif;text-transform:uppercase;letter-spacing:.15em;color:var(--muted)}
+#partSlots button {font-size:12px;padding:8px 4px}
+#partSlots button[aria-pressed=true],#workshop button[aria-pressed=true] {background:#e4ffff27;color:#fff}
+#partNote {font-size:12px;min-height:2.8em;margin:9px 0 3px;color:#d8edf1}
+#bench {width:100%;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}
+#bench th {font-weight:550}
+#bench th:first-child {text-align:left}
+#bench th,#bench td {padding:5px 4px}
+#bench tbody tr {border-top:1px solid #ffffff21}
+#bench thead th {font-size:10px;text-transform:uppercase;letter-spacing:.096em;color:var(--muted)}
+#bench [data-delta="-1"] {color:#76f3ce}
+#bench [data-delta="1"] {color:#ffb573}
+@media (max-height:760px),(max-width:620px) {
+  #workshop {margin:10px 0}
+  #parts {margin-bottom:11px}
+  #partSlots {gap:5px}
+  #partSlots>div {display:flex;align-items:center;gap:7px}
+  #partSlots>div>span {margin:0;flex:0 0 69px;letter-spacing:.035em}
+  #partSlots .segments {flex:1;padding:2px}
+  #partSlots button {padding:8px 2px;font-size:11px}
+  #partNote {font-size:11px;min-height:1.5em}
+  #bench {font-size:12px}
+  #bench th,#bench td {padding:4px}
+}
+@media (max-width:620px) and (orientation:portrait) {
+  #overlay[data-mode=garage] #panel {max-height:55vh}
+  #overlay[data-mode=garage] .modelRow button {height:35px}
+  #workshop button {padding:7px}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #overlay[data-mode=garage] .modelRow button {height:30px}
+  #overlay[data-mode=garage] #stats {display:none}
+  #overlay[data-mode=garage] #panel {padding-block:2px}
+  #overlay[data-mode=garage] .panelHead {margin-bottom:4px}
+  #workshop {margin:6px 0}
+  #workshop button {padding:5px}
+  #partSlots button {padding:6px 2px}
+  #partNote {margin:4px 0}
+}
+
+@media (max-height:645px) and (orientation:landscape) {
+  #overlay[data-mode=garage] #garageTip {display:none}
+  #overlay[data-mode=garage] .panelHead {margin-bottom:9px}
+  #stats {margin:6px 0 10px}
+  #swatches {gap:8px;margin-bottom:14px}
+  #swatches button {height:28px}
+}
+@media (max-width:620px) and (orientation:portrait) and (max-height:765px),
+       (orientation:landscape) and (max-height:480px) {
+  #overlay[data-mode=garage] #eyebrow {display:none}
+  #overlay[data-mode=garage] #panelTitle {font-size:24px}
+  #overlay[data-mode=garage] .panelHead {margin-bottom:4px}
+  #overlay[data-mode=garage] .modelRow {margin-bottom:0}
+  #overlay[data-mode=garage] #workshop {margin:5px 0}
+  #overlay[data-mode=garage] #backBtn,#overlay[data-mode=garage] #closeBtn {height:31px}
+  #partSlots {gap:3px}
+  #bench th,#bench td {padding:3px 4px}
+  #parts {margin-bottom:7px}
+}
+@media (max-width:620px) and (orientation:portrait) and (max-height:765px) {
+  #overlay[data-mode=garage] #panel {max-height:59.5vh}
+  #overlay[data-mode=garage] {background:linear-gradient(0deg,#071320fc,#081522ea 40%,transparent 68%)}
+}
+@media (max-width:800px) and (orientation:landscape) {
+  #overlay[data-mode=garage] {align-items:center;background:linear-gradient(90deg,#071222f2,#081321e8 33%,transparent 66%)}
+  #overlay[data-mode=garage] #panel {max-height:100%;width:min(290px,48vw)}
+}
+
+@media (max-height:365px) and (orientation:landscape) {
+  #overlay[data-mode=garage] {padding-block:max(5px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
+  #overlay[data-mode=garage] #panel {position:relative}
+  #overlay[data-mode=garage] .panelHead {position:absolute;inset:2px 4px auto;pointer-events:none;justify-content:space-between}
+  #overlay[data-mode=garage] .panelHead>div {display:none}
+  #overlay[data-mode=garage] .panelHead button {pointer-events:auto;width:30px}
+  #overlay[data-mode=garage] .modelRow {margin-inline:36px;gap:2px}
+  #overlay[data-mode=garage] .modelRow button {width:28px}
+  #carName {font-size:18px}
+  #overlay[data-mode=garage] .pair button {min-height:31px;padding:5px 7px}
+  #partNote {line-height:1.2}
+}

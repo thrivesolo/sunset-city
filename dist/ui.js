@@ -3,7 +3,7 @@
 // Blocked or full storage (including private file viewers) is safe to ignore.
 function localDriver(){
   const prefsKey='sunset-circuit.v7.preferences';
-  const defaults={steering:0,metric:false,lite:false,showGhost:true,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
+  const defaults={kits:{},steering:0,metric:false,lite:false,showGhost:true,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
     reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
   const records=new Map();
   let writable=true;
@@ -24,6 +24,7 @@ function localDriver(){
     const value=saved?.[key];
     if(typeof defaults[key]==='boolean'&&typeof value==='boolean')defaults[key]=value;
   }
+  for(const kind of garageChoices)defaults.kits[kind]=setupCode(saved?.kits?.[kind]);
   if(garageChoices.includes(saved?.model))defaults.model=saved.model;
   if(paints.includes(saved?.paint))defaults.paint=saved.paint;
   if([-1,0,1,2].includes(saved?.quality))defaults.quality=saved.quality;
@@ -77,6 +78,7 @@ function start(){
   const set=(id,text)=>uiText($(id),text);
   const topSpeed=cfg=>round(cfg.top*(options.metric?3.6:2.23694))+(options.metric?' km/h':' mph');
   if(options.model!==starter.kind)sim.changeModel(options.model);
+  fitParts(starter,options.kits[starter.kind]);
   if(starter.color!==options.paint)sim.repaint(options.paint);
   s.assist=[1,.48,.08][options.steering];
   s.showGhost=options.showGhost;s.dayCycle=options.dayCycle;s.enabled=options.enabled;s.reduceMotion=options.reduceMotion;
@@ -543,7 +545,7 @@ function start(){
       el.title=paintNames[i]+(paintGoal(i)?' · '+paintGoal(i):'');
       el.classList.toggle('selected',i===index);el.setAttribute('aria-pressed',String(i===index));
     });
-    $('revert').disabled=paints[index]===originalCar.pose.color&&s.vehicle.kind===originalCar.pose.kind;
+    updateRevert();
   }
   paints.forEach((paint,j)=>{
     const button=document.createElement('button');button.setAttribute('aria-label',paintNames[j]);
@@ -552,6 +554,69 @@ function start(){
     button.style.setProperty('--paint',flip?'linear-gradient(115deg,'+paint+' 26%,'+flip+' 110%)':paint);
     button.onclick=()=>choosePaint(j);$('swatches').append(button);
   });
+  const testCache=new Map();
+  const partsCode=c=>c.tune?.code||'000';
+  function updateRevert(){
+    const car=s.vehicle,old=originalCar.pose;
+    $('revert').disabled=car.color===old.color&&car.kind===old.kind&&partsCode(car)===partsCode(old);
+  }
+  function workshop(tuning){
+    $('finishes').hidden=tuning;$('parts').hidden=!tuning;
+    $('finishTab').setAttribute('aria-pressed',String(!tuning));
+    $('partsTab').setAttribute('aria-pressed',String(tuning));
+    if(tuning)updateParts();
+  }
+  $('finishTab').onclick=()=>workshop(false);
+  $('partsTab').onclick=()=>workshop(true);
+  const labels=['Tires','Gearing','Suspension'];
+  const slots=setupSlots.map((options,slot)=>{
+    const group=document.createElement('div'),label=document.createElement('span');
+    const choices=document.createElement('div');
+    label.textContent=labels[slot];choices.className='segments';
+    choices.setAttribute('role','group');choices.setAttribute('aria-label',label.textContent);
+    options.forEach((part,i)=>{
+      const btn=document.createElement('button');
+      btn.textContent=part.name;btn.title=part.note;
+      btn.onclick=()=>{
+        const car=s.vehicle,code=partsCode(car).split('');
+        code[slot]=i;
+        fitParts(car,code.join(''));
+        refreshCar(slot);
+      };
+      choices.append(btn);
+    });
+    group.append(label,choices);$('partSlots').append(group);
+    return choices;
+  });
+  function updateParts(slot){
+    const car=s.vehicle,code=partsCode(car),metric=options.metric;
+    const block=car.airborne||roadSpeed(car)>.31||s.heat;
+    slots.forEach((group,k)=>Array.from(group.children).forEach((btn,i)=>{
+      btn.disabled=!!block;btn.setAttribute('aria-pressed',String(+code[k]===i));
+    }));
+    set('partNote',s.heat?'Lose the patrol to tune.':block?'Stop on the road to tune.':
+      slot===undefined?'Tested on level asphalt with no damage.':setupSlots[slot][code[slot]].note);
+    const target=metric?'100 km/h':'60 mph';
+    set('toSpeed','0 – '+target);set('toRest',target+' – 0');
+    const rows=$('bench').tBodies[0].rows;
+    for(let wet=0;wet<=1;wet++){
+      function results(code){
+        const key=[car.kind,code,wet,metric,s.assist].join('-');
+        if(!testCache.has(key))testCache.set(key,roadTest(car.kind,code,wet,metric,s.assist));
+        return testCache.get(key);
+      }
+      const stock=results('000'),fit=results(code);
+      for(const [row,k] of ['time','metres'].entries()){
+        const cell=rows[row].cells[wet+1];
+        const fmt=n=>n===null?'—':row===0?n.toFixed(2)+' s':metric?n.toFixed(1)+' m':round(n/.3048)+' ft';
+        const delta=fmt(fit[k])===fmt(stock[k])?0:Math.sign(fit[k]-stock[k]);
+        cell.dataset.delta=delta;
+        cell.textContent=(delta<0?'↓ ':delta>0?'↑ ':'')+fmt(fit[k]);
+        cell.title='Stock  ·  '+fmt(stock[k]);
+      }
+    }
+    updateRevert();
+  }
   function garage(){
     const p=sim.player();
     const repair=!!p.damage&&roadSpeed(p)<=.31&&!p.airborne;
@@ -559,6 +624,7 @@ function start(){
     if(repair)p.damage=null;
     orbit={yaw:p.yaw-.93,tilt:-.031,height:.23,distance:7.28,fov:.83};
     lastLook=performance.now();
+    workshop(false);
     refreshCar();
   }
   function restorePreview(){
@@ -570,12 +636,16 @@ function start(){
   }
   function cycleCar(direction){
     const index=(garageChoices.indexOf(s.vehicle.kind)+direction+garageChoices.length)%garageChoices.length;
-    if(sim.changeModel(garageChoices[index]))refreshCar();
+    if(sim.changeModel(garageChoices[index])){
+      const car=s.vehicle,old=originalCar.pose;
+      fitParts(car,car.kind===old.kind?partsCode(old):car===starter?options.kits[car.kind]:'000');
+      refreshCar();
+    }
     else notify(s.heat?'Lose the patrol to switch cars':abs(s.vehicle.speed)>.31||s.vehicle.airborne?
       'Stop before switching cars':'Find a little more space');
   }
-  function refreshCar(){
-    const p=sim.player(),spec=roadVehicles[p.kind];
+  function refreshCar(slot){
+    const p=sim.player(),spec=roadSpec(p);
     if(orbit)orbit.distance=p.kind==='bike'?4.21:7.28;
     const type={bike:'Motorcycle',sport:'Sports coupe',classic:'Convertible',sedan:'Sedan',suv:'SUV'}[p.kind];
     set('garageTip',originalCar.repair?'Apply to repair collision damage. Cancel to leave it as is.':
@@ -584,18 +654,22 @@ function start(){
     const drive=spec.driven===0?'RWD':spec.driven===1?'FWD':'AWD';
     set('carClass',type+'  /  '+drive+'  /  '+spec.gears.slice(1).length+' speed  /  '+topSpeed(spec));
     set('carName',carTitles[p.kind]);$('stats').replaceChildren();
-    for(const [label,value] of [['Acceleration',spec.thrust/15],['Braking',spec.braking/15],['Grip',spec.grip/1.2]]){
+    for(const [label,value] of [['Acceleration',spec.thrust/15],['Braking',spec.braking/15],['Dry grip',roadGrip(spec,'asphalt',0)/(12.87*1.2)]]){
       const row=document.createElement('div'),bar=document.createElement('i'),fill=document.createElement('b');
-      row.className='stat';fill.style.width=round(value*100)+'%';bar.append(fill);row.append(label,bar);$('stats').append(row);
+      row.className='stat';fill.style.width=round(clamp(value)*100)+'%';bar.append(fill);row.append(label,bar);$('stats').append(row);
     }
     choosePaint(paints.indexOf(p.color));
+    if(!$('parts').hidden)updateParts(slot);
   }
   $('prevCar').onclick=()=>cycleCar(-1);
   $('nextCar').onclick=()=>cycleCar(1);
   $('revert').onclick=()=>{restorePreview();if(originalCar.repair)s.vehicle.damage=null;refreshCar()};
   $('saveCar').onclick=()=>{
     originalCar=null;
-    if(s.vehicle===starter){options.paint=s.vehicle.color;options.model=s.vehicle.kind;store()}
+    if(s.vehicle===starter){
+      options.paint=s.vehicle.color;options.model=s.vehicle.kind;
+      options.kits[s.vehicle.kind]=partsCode(s.vehicle);store();
+    }
     const title=paintNames[paints.indexOf(s.vehicle.color)];
     show();notify(carTitles[s.vehicle.kind]+'  ·  '+(s.vehicle.kind==='bike'?'Throttle + rear brake to lift':title));
   };
@@ -694,14 +768,14 @@ function start(){
     const aspect=canvas.width/canvas.height;
     let view=orbit;
     if(layer==='garage'){
-      const mobile=innerWidth<=620;
+      const mobile=innerWidth<=620&&innerHeight>=innerWidth;
       view={...orbit,distance:mobile?clamp(4.69/aspect,6.5,12.7):orbit.distance*max(1,1.36/aspect),
         fov:mobile?1.12:orbit.fov};
     }
     const blend=layer||s.race?.done?1:clamp(accumulator*90);
     const cam=sim.camera(dt,aspect,view,blend);
     if(layer==='garage'){
-      if(innerWidth<=620)cam.pitch-=.208;
+      if(innerWidth<=620&&innerHeight>=innerWidth)cam.pitch-=.295;
       else cam.yaw-=min(.39,Math.atan(aspect*Math.tan(view.fov*.5)*.345));
     }
     const aid=$('rearAid'),rear=cam.rear;

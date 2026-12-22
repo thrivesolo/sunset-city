@@ -53,7 +53,7 @@ function cruiseControl(car,input,s,network,physics){
   car.cruise='';car.cruiseHold=false;car.cruiseTarget=0;
   if(!input.fast||input.brake>.01||input.handbrake||s.practice||s.race||
      car.airborne||car.overturned||car.tumble||car.speed<-.18||s.heat)return;
-  const speed=max(0,car.speed),sn=sin(car.yaw),cs=cos(car.yaw),cfg=roadVehicles[car.kind];
+  const speed=max(0,car.speed),sn=sin(car.yaw),cs=cos(car.yaw),cfg=roadSpec(car);
   const road=roadSurface(car.x,car.z),limit=road==='asphalt'?15.65:road==='sand'?6.2:7.8;
   let target=limit-abs(input.steer)*max(0,limit-8.55),message='Cruise';
   const bend=!input.steer&&onParkway(car.x,car.z);

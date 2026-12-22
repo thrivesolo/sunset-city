@@ -552,7 +552,7 @@ function parkwayDirections(path,player,turn,distance,street){
 // steering rack delay. The second sight point controls lateral error without
 // pulling the car across the inside of a bend.
 function keySteering(car,q,dir,lane){
-  const speed=max(0,car.speed),cfg=roadVehicles[car.kind];
+  const speed=max(0,car.speed),cfg=roadSpec(car);
   if(car.kind==='bike'){
     // Give the rider time to change lean before the curve starts.
     const ahead=keyway.at(q.s+dir*clamp(speed*.51,1,18));
@@ -571,7 +571,7 @@ function keySteering(car,q,dir,lane){
   return clamp(base+error*(1.95+speed*.044)+rate*.264,-1,1);
 }
 function keyPace(car,q,wet,lane,top=35,effort=1){
-  const cfg=roadVehicles[car.kind],speed=max(0,car.speed);
+  const cfg=roadSpec(car),speed=max(0,car.speed);
   let target=top;
   const grip=roadGrip(cfg,'asphalt',wet);
   for(let d=0;d<135;d+=6){

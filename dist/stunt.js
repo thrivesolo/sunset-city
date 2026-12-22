@@ -62,7 +62,7 @@ function rampContact(c,dt){
 // Measure acceleration with the real drivetrain and current weather on a
 // disposable straight. No extra engine power or automatic launch is needed.
 function stuntRunUp(car,wet,assist){
-  if(car.kind==='sport')return HOME.z;
+  if(car.kind==='sport'&&!car.tune)return HOME.z;
   const probe={...car,z:300,x:HOME.x,yaw:0,damage:null};
   resetDynamics(probe);
   const context={collision:createCollisionWorld({bounds:[],ramps:[]}),impact(){},wet,assist};

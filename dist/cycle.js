@@ -3,7 +3,7 @@
 // steers through it. Tangential acceleration and cornering draw from the
 // same rubber / road contact, split by the load carried at each axle.
 function rideCycle(c,input,dt,wet,world){
-  const cfg=bikeSpec,v=c.speed,speed=abs(v),dir=Math.sign(v);
+  const cfg=roadSpec(c),v=c.speed,speed=abs(v),dir=Math.sign(v);
   const sn=sin(c.yaw),cs=cos(c.yaw),radius=cfg.axle*.5;
   const patch=c.patch??=[{},{},{},{}];
   let maxForce=0,drive=0;
@@ -111,9 +111,10 @@ function balanceCycle(c,slope,bank,dt,input,wasAirborne){
   c.wheelie=clamp(c.wheelie+c.liftRate*dt,0,.825);
   if(!c.wheelie&&c.liftRate<0)c.liftRate=0;
   c.wheelRun=c.wheelie>.189?(c.wheelRun||0)+max(0,c.speed)*dt:0;
-  const target=clamp(slope,-.33,.33)+c.wheelie+clamp(c.ax*.0043,-.067,.031);
+  const cfg=roadSpec(c),spring=16*(cfg.spring/bikeSpec.spring);
+  const target=clamp(slope,-.33,.33)+c.wheelie+cfg.lean*clamp(c.ax*.0043,-.067,.031);
   if(wasAirborne)c.pitchRate=clamp(c.pitchRate,-1.1,.92);
-  c.pitchRate=clamp((c.pitchRate+dt*16*16*(target-c.pitch))/(1+1.61*16*dt),-3.46,2.9);
+  c.pitchRate=clamp((c.pitchRate+dt*spring*spring*(target-c.pitch))/(1+1.61*spring*dt),-3.46,2.9);
   c.pitch=clamp(c.pitch+c.pitchRate*dt,-.47,1);
   c.roll=approach(c.roll,c.lean+clamp(bank,-.18,.18)*.42,22.7,dt);
   c.tuck=approach(c.tuck||0,clamp((speed-20)/24)+c.wheelie*.416,5.13,dt);
