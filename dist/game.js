@@ -51,7 +51,7 @@ function game(city,sound,notify,profile=driverHistory()){
   const rescue=coastWatch(state,navigation,setWaypoint,sound,notify,fx);
   const dispatch=rideDispatch(state,network,sound,notify,setWaypoint);
   let follow=-.27,camHeight=1.899,arm=6.23,impact=0,seatCooldown=0,routeTimer=0;
-  let cameraTarget=null,changeSeat=null,returnTo=null;
+  let cameraTarget=null,changeSeat=null,returnTo=null,queueLift=0;
   const characters=characterRenderer(getG,physics.elevation);
   const key=new Set(),down=(...codes)=>codes.some(k=>key.has(k)),dist=range2D;
   function controls(){
@@ -1011,6 +1011,27 @@ function game(city,sound,notify,profile=driverHistory()){
       height+=min(.42,speed*.012);
       aim-=motion*min(.026,speed*.0007);
     }
+    // A close following car can fill the bottom of the chase view. Look
+    // over its roof, easing back down once the gap reopens. Only vehicles
+    // in the line of sight affect the boom. Ignore adjacent lanes.
+    if(!photo){
+      if(!car||far||hood||boat||state.race||state.practice||state.reduceMotion)queueLift=0;
+      else{
+        const sn=sin(yaw),cs=cos(yaw);
+        let rise=0;
+        function clearance(v){
+          if(v===car||abs(v.x-p.x)>16||abs(v.z-p.z)>16||abs(v.y-p.y)>1.83)return;
+          const x=v.x-p.x,z=v.z-p.z;
+          const along=z*cs-x*sn,across=abs(x*cs+z*sn-offset);
+          if(along<1.23||along>distance+4||across>2.72)return;
+          const margin=ease01((2.72-across)/1.32)*ease01((distance+4-along)/3.12);
+          rise=max(rise,margin*clamp((v.kind==='suv'?2.19:1.76)+v.y-p.y,.28,2.45));
+        }
+        for(const v of roster)clearance(v);
+        for(const v of pursuit)clearance(v);
+        queueLift=!cameraTarget?rise:approach(queueLift,rise,rise>queueLift?9.4:4.1,dt);
+      }
+    }
     let view=0;
     if(boat&&state.rescue&&!photo&&!hood&&!behind&&state.looking<=0&&abs(state.offset)<.05){
       const r=state.rescue;
@@ -1028,6 +1049,10 @@ function game(city,sound,notify,profile=driverHistory()){
     cameraTarget=p;
     let x=p.x+cos(yaw)*side,z=p.z+sin(yaw)*side,y=camHeight;
     let pitch=aim+tilt;
+    if(!photo&&queueLift>.002){
+      const before=Math.atan2(y-target,distance);
+      y+=queueLift;pitch-=Math.atan2(y-target,distance)-before;
+    }
     if(!hood){
       const extension=distance*cos(tilt);
       const lift=-sin(tilt)*distance*(photo?1.:.91);

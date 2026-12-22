@@ -4,7 +4,7 @@ Local checks on December 22, 2026. These figures describe this project and the p
 
 ## Playability
 
-The 127 feature tests passed. They include 17 activity entrances and returns, route protection, flight, wave timing, collision, traffic signals, controller inputs, unlocked paints, interiors, camera placement, tuning and sound reflection. The seven earlier scripts also passed, including the 600-second traffic test with 1,543 signal entries and a longest observed wait of 37.6 seconds. A simulated driver completed all four legacy timed courses.
+The 128 feature tests passed. They include 17 activity entrances and returns, route protection, flight, wave timing, collision, traffic signals, controller inputs, unlocked paints, interiors, camera placement, tuning and sound reflection. The seven earlier scripts also passed, including the 600-second traffic test with 1,543 signal entries and a longest observed wait of 37.6 seconds. A simulated driver completed all four legacy timed courses.
 
 Additional development runs covered 45 simulated minutes per weather condition. The three runs counted 6,832, 7,259 and 6,806 signal entries. The longest waits were 62.8, 49.8 and 64.8 seconds. These are measurements in scripted traffic. A player blocking the street or causing a pileup can change those results.
 
@@ -26,7 +26,7 @@ The garage suite checks 5 models × 4 tires × 3 final drives × 3 spring choice
 
 Chrome used a temporary profile on an Apple M5 Mac. Browser tests blocked external requests. The unmodified offline build reached the starting view with WebGL 2. Scripted tests used an instrumented test copy for reproducible camera views. At 1440 × 900 the median frame interval was 16.7 ms in four short samples. The 95th percentile ranged from 17.0 to 18.1 ms. The samples covered downtown at two quality settings, an aerial view and street level on Ocean Drive. This measures browser frame timing on one machine. It does not predict performance on other hardware.
 
-The comparison showed all eight scenes. The gallery decoded all 61 pictures, contained 17 distinct guide destinations and opened the helicopter card. The browser test then boarded the aircraft. Small viewport checks included 360 × 640, 390 × 844 and 667 × 375 layouts. Controller input was simulated. Physical phones, controllers and Safari remain untested.
+The comparison showed all eight scenes. The gallery decoded all 61 pictures. The browser launched all 17 guide destinations, including boarding the helicopter. After a simulated loss of the graphics context, the game restored the scene and resumed driving. With WebGL disabled, a separate test drove, opened the guide and entered the diner using the basic canvas renderer. A close-following SUV raised the chase camera, and moving it to the next lane let the view settle. Small viewport checks included 360 × 640, 390 × 844 and 667 × 375 layouts. Controller input was simulated. Physical phones, controllers and Safari remain untested.
 
 The sound test used synthesized signals in an offline audio context. The side of the reflected signal reversed with a half-turn of the camera. Mute produced zero output. No microphone or system audio was used.
 

@@ -127,3 +127,21 @@ test('Every garage car reaches the practice kicker on its own power and returns 
     close(c.x,start.x,.001);close(c.z,start.z,.001);
   }
 });
+
+test('a car close behind lifts chase view without moving cockpit or responding to an adjacent lane',()=>{
+  const sim=game(city,{},()=>{}),s=sim.state,p=sim.player();
+  const view=()=>sim.camera(1/60,16/9);
+  const first=view(),other=s.roster.find(o=>o!==p);
+  for(const v of s.roster)if(v!==p)Object.assign(v,{x:-165,z:210});
+  const at=(back,side)=>Object.assign(other,{x:p.x-Math.sin(first.yaw)*back+Math.cos(first.yaw)*side,
+    z:p.z+Math.cos(first.yaw)*back+Math.sin(first.yaw)*side,y:p.y});
+  const settle=()=>{for(let i=0;i<100;i++)view();return view()};
+  at(6,3.4);const clear=settle();
+  at(6,0);const high=settle();
+  assert.ok(high.pos[1]>clear.pos[1]+1.4);
+  assert.ok(high.pitch<clear.pitch-.15);
+  s.mode=3;const cabin=view();
+  assert.ok(cabin.cockpit&&cabin.pos[1]<clear.pos[1]);
+  s.mode=0;at(15,0);const open=settle();
+  close(open.pos[1],clear.pos[1],.01);
+});
