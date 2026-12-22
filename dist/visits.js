@@ -1,8 +1,9 @@
 'use strict';
 // Walk-up activities own the actor and camera for the length of a visit.
 // A route, car pin and the time of day survive entry and exit.
-function localVisits(state,city,physics,sound,notify){
-  const locations=[lightTour(state,sound,notify),mirageClub(state,city,sound,notify)];
+function localVisits(state,city,physics,sound,notify,closest){
+  const locations=[lightTour(state,sound,notify),mirageClub(state,city,sound,notify),
+    takeSeat(state,city,physics,sound,closest)];
   let place;
   function near(){
     const p=state.ped;
@@ -24,9 +25,10 @@ function localVisits(state,city,physics,sound,notify){
     place=null;
   }
   function step(dt,input){place.step(state.visit,state.ped,dt,input)}
+  function interact(){return place.interact?.(state.visit,state.ped)}
   function action(key){return place.action(state.visit,state.ped,key)}
   function camera(p,aspect,photo,k){return place.camera(state.visit,p,aspect,photo,k)}
-  return {near,start,leave,step,action,camera};
+  return {near,start,leave,step,interact,action,camera};
 }
 
 const lookouts=[

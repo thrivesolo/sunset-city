@@ -271,6 +271,15 @@ function createSound() {
       voice(out,now,'sine',1083,.086,.295,.001,126);
     }
   }
+  function drink(kind){
+    if(!audible())return;
+    const now=ctx.currentTime;
+    if(kind==='glass'){
+      for(const note of [1198,1957,3021])
+        voice(uiBus,now,'sine',note,.023,.187+.107*random(),.002);
+    }else for(let i=0;i<9;i++)
+      voice(uiBus,now+i*.038,'sine',423+random()*454,.011,.043,.012,829+random()*413);
+  }
   function cue(id){
     if(!audible())return;
     const now=ctx.currentTime;
@@ -427,5 +436,5 @@ function createSound() {
     if(patrol.pan)glide(patrol.pan,state.patrolPan||0,.113);
     schedule(vehicle&&(state.station===1||state.station===2)?state.station:0,now);
   }
-  return {unlock,update,horn,hail,impact,indicator,parking,roadKnock,door,step:footstep,reel,cue,buoy};
+  return {unlock,update,horn,hail,impact,indicator,parking,roadKnock,door,step:footstep,reel,cue,buoy,drink};
 }

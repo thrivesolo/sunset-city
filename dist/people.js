@@ -8,7 +8,8 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
   const coupeSeat=action==='coupeSeat',coupe=action==='pilot'||action==='rider';
   const jump=action==='jump',land=action==='land',swim=action==='swim'||action==='help',seat=action==='seat'||coupeSeat;
   const impact=action==='impact',stumble=action==='stumble',dodge=action==='dodge';
-  const rest=action==='rest',dine=action==='dine'||action==='observe',passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
+  const sipping=action==='sip';
+  const rest=action==='rest',dine=action==='dine'||action==='observe'||sipping,passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
   const random=rng(seed+127);
   const pick=list=>list[(floor(random()*1048576)%list.length)];
   const style=hero?0:officer?2:pick([1,2,3,4,5,6]),slim=style%2===1;
@@ -37,6 +38,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
   function ease(u){u=clamp(u);return u*u*(3-2*u)}
   const ramp=(a,b)=>ease((t-a)/(b-a));
   const peak=(a,b,c)=>ramp(a,b)*(1-ramp(b,c));
+  const tasting=sipping?ramp(.092,.381)*(1-ramp(.631,.938)):0;
   const lerp=(a,b,f)=>[mix(a[0],b[0],f),mix(a[1],b[1],f),mix(a[2],b[2],f)];
   const walk=action==='walk'||crouch?clamp(pace):0,run=action==='walk'?clamp(pace-1):0;
   const swing=walk*cos(phase),step=walk*sin(phase);
@@ -60,7 +62,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     .017+.072*brace+.036*recoil+.117*rise+.045*duck+(crouch?.106:0)];
   const lean=.034+.061*walk+.21*run+(crouch?.516:0)+.427*duck+.498*brace+.199*leap
     -.193*recoil*(1-flat)+.308*catchStep-1.565*flat+.7*rise+.723*reach-(seated&&!coupe?.112:0)-.221*bucket+(dine?.11:0)+(angler?.081-.193*windup:0);
-  const turn=-walk*cos(phase-.123)*(.172+.104*run)+.084*sin(phase+seed)*(idle||dine)+.144*rise+.23*duck+.342*pace*reach-(angler?.135+.19*windup:0);
+  const turn=-walk*cos(phase-.123)*(.172+.104*run)+.084*sin(phase+seed)*(idle||dine&&!sipping)+.144*rise+.23*duck+.342*pace*reach-(angler?.135+.19*windup:0);
   const bank=-.048*step+.034*sin(phase+seed)*idle-.061*flat+.144*rise-.18*duck+.094*catchStep-.163*pace*reach;
   const chestRise=.005*bob+.006*recoil;
   // Everything above the hips is oriented as a unit before the spine and
@@ -73,7 +75,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       hips[2]+dz*cos(pitch)-(a+chestRise*b)*sin(pitch)];
   }
   const neck=spine(0,hero?1.54:1.548,-.024);
-  const glance=swim&&pace?.914*peak(.213,.439,.621):idle||dine?.33*sin(phase+seed+.48):wave?.17*sin(phase):.5*duck+.24*rise+.037*swing+.414*pace*reach;
+  const glance=swim&&pace?.914*peak(.213,.439,.621):sipping?-.031:idle||dine?.33*sin(phase+seed+.48):wave?.17*sin(phase):.5*duck+.24*rise+.037*swing+.414*pace*reach;
   const nod=.046+.032*bob+.054*run+.062*leap+.09*brace+.08*duck+.13*rise+.023*walk*sin(phase*2-.25);
   const headPitch=-1.386*flat+.224*lean+(swim&&pace?.373:0)+nod+.117*reach;
   function head(x,y,z){
@@ -602,6 +604,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     }else if(dine){
       const gesturing=action==='dine'&&seed%3===0&&s<0;
       wrist=action==='observe'?[s*.129,1.048,-.311]:gesturing?[s*.158,1.309,-.331]:[s*.159,.941+.275/sy,-.414];
+      if(sipping&&s>0)wrist=lerp([.196,1.278,-.416],[.081,1.448,-.309],tasting);
       elbow=joint(shoulder,wrist,[s*.31,-1,.054],.309,.267);
     }
     if(impact){elbow[1]=max(.072,elbow[1]);wrist[1]=max(.079,wrist[1])}
@@ -636,7 +639,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     // Rotate the thumb and fingertips with the forearm. Fingers close into a
     // loose fist with effort, then open for a fall or a catch.
     const stop=officer&&idle&&s>0;
-    const curl=stop?.055:clamp(.403+.51*run+.271*leap+.494*max(+seated,bucket)-.327*(duck+recoil+down+wave)-.281*reach);
+    const curl=stop?.055:sipping&&s>0?.831:clamp(.403+.51*run+.271*leap+.494*max(+seated,bucket)-.327*(duck+recoil+down+wave)-.281*reach);
     const fingers=stop?norm([.034,1,-.117]):norm(sub(wrist,elbow));
     const across=stop?norm([1,-.034,0]):norm([0,-fingers[2],fingers[1]]);
     const palm=norm(cross(fingers,across));
@@ -644,6 +647,18 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       const p=wrist.map((v,j)=>v+fingers[j]*a+across[j]*b-palm[j]*c*s);
       if(impact)p[1]=max(hero?.016:.043,p[1]);
       return p;
+    }
+    if(sipping&&s>0){
+      // The cup and the straw follow the hand, with a slight tip at the lip.
+      const center=hand(.074,0,.045);
+      const cup=(x,y,z)=>[center[0]+x-.018*tasting,center[1]+y-.027*tasting,
+        center[2]+z+y*.379*tasting];
+      const rim=(height,r)=>loop(10,(x,z)=>cup(x*r,height,r*z));
+      loft([rim(-.102,.044),rim(-.093,.048),rim(.029,.058),rim(.061,.062),
+        rim(.074,.066),rim(.087,.064)],['#f3ede1','#e49326','#ffbf45','#f8f0c9','#ee8b37'],true);
+      strap(cup(0,.079,.018),cup(-.041,.177,.072),.005,.005,'#ea6b70',6);
+      strap(cup(-.041,.177,.072),cup(-.049,.173,.119),.005,.005,'#fff8db',6);
+      strap(cup(.04,.081,-.012),cup(.045,.081,-.015),.039,.039,'#91cb48',10);
     }
     if(near){
       const palmRows=[[0,.028,.031],[.035,.029,.042],[.066,.026,.043],[.085,.022,.041],[.098,.019,.038]];

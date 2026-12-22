@@ -252,9 +252,10 @@ function worldData(){
  oceanDrive(objects,place,geo,furniture,guests);
  lightStation(objects,place,geo,furniture,guests);
  const rooftop=roofDistrict(objects,place,geo,furniture,guests);
+ const seats=citySeats(objects,furniture,guests);
  accountForRoofs(objects,furniture);
  finishScenery(objects);
- return {objects,bounds,ramps,mapFootprints,boats,furniture,guests,rooftop}
+ return {objects,bounds,ramps,mapFootprints,boats,furniture,guests,rooftop,seats}
 }
 function pierDeck(x,z,r=0){
  const lateral=abs(z+76);

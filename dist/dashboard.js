@@ -299,9 +299,12 @@ function createDashboard(sim,atlas,options){
       bars.style.transform='scaleX('+clamp(s.pinned>.4?s.pinned/4.5:s.heatTime/(16+3*s.heat))+')';
     }
     const ride=s.ride||sim.rideAvailable(),destination=sim.visits.near();
-    root.classList.toggle('onDeck',mode==='pool'&&s.visit.phase==='deck');
-    $('station').hidden=mode!=='light'&&mode!=='pool';$('scope').hidden=!s.visit?.scope;
-    if(mode==='pool'){
+    root.classList.toggle('onDeck',mode==='pool'&&s.visit.phase==='deck'||mode==='seat');
+    $('station').hidden=mode!=='light'&&mode!=='pool'&&mode!=='seat';$('scope').hidden=!s.visit?.scope;
+    if(s.visit?.seat){
+      exit.hidden=true;
+      seatedDisplay(s.visit,touch,pad,slide,crouch,sprint,s.hour);
+    }else if(mode==='pool'){
       exit.hidden=true;
       swimDisplay(s.visit,p,touch,pad,slide,crouch,sprint);
     }
@@ -334,7 +337,7 @@ function createDashboard(sim,atlas,options){
     if(p.swim)uiText(exit,disc?.ready?'Take':'Board');
     if(p.swim)exit.hidden=!disc?.ready&&!sim.closest();
     if(mode==='walk'||mode==='fishing'){
-      uiText(exit,destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
+      uiText(exit,destination?.kind==='seat'?'Sit':destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
       exit.hidden=!!s.fishing;
     }
     const ready=s.visit||destination||disc?.ready||rescue?.ready||valve||fishing||ride||sim.closest();
@@ -482,4 +485,17 @@ function swimDisplay(v,p,touch,pad,slide,crouch,sprint){
   slide.hidden=deck&&p.pool;uiText(slide,deck?'Jump':done?'Swim':'Pull');
   crouch.hidden=false;uiText(crouch,deck?'50 m':done?'Retry':'Stop');
   sprint.hidden=!deck;uiText(sprint,p.pool?'Fast':'Run');
+}
+
+function seatedDisplay(v,touch,pad,slide,crouch,sprint,hour){
+  const time=touch?'Wait':pad?'A':'Space',sip=touch?'Sip':pad?'B':'X',look=touch?'Camera':pad?'RB':'C';
+  const drink=v.seat.drink;
+  uiText($('watchName'),v.seat.name);
+  uiText($('watchCount'),v.skip?'Time lapse':v.sip?'Fresh citrus':v.first?'First person':'Seated');
+  uiText($('watchCue'),'Hold '+time+' to pass time');
+  uiText($('watchHelp'),drink?sip+' to sip  ·  '+look+' for view':look+' for view  ·  '+(touch?'Drag':pad?'Stick':'A / D')+' to look');
+  $('station').querySelector('em').style.transform='scaleX('+(v.sip||hour/24)+')';
+  slide.hidden=false;uiText(slide,'Wait');
+  crouch.hidden=!drink;uiText(crouch,'Sip');
+  sprint.hidden=true;
 }

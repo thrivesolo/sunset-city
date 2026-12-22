@@ -346,6 +346,7 @@ function oceanDrive(objects,place,geo,furniture,guests){
   }
 
   function terrace(g,{color,ink,light},occupied){
+    g.dining='terrace';
     // Two bentwood chairs, with splayed legs and curved woven backs. Both
     // hip centres are 365 mm behind the lip of the table in the dine pose.
     const cane='w#b27236',linen='#fff4ca';

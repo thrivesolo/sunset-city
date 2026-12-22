@@ -5,7 +5,7 @@
 function characterRenderer(getG,elevation=ground){
   const buffers=[],sampleCache=new Map();
   let index=0,x=0,z=0,time=0;
-  const once=new Set(['jump','land','seat','coupeSeat','cast','dodge','impact','stumble']);
+  const once=new Set(['jump','land','seat','coupeSeat','cast','sip','dodge','impact','stumble']);
   function begin(camera,t){
     index=0;x=camera[0];z=camera[2];time=t;
   }
@@ -58,6 +58,9 @@ function characterRenderer(getG,elevation=ground){
       layer('walk',phase,2,standing*gait*run);
       layer('crouch',idle,0,low*(1-gait)*(1-landing));
       layer('crouch',phase,1,low*gait*(1-landing));
+    }else if(!seed&&c.settling!=null){
+      layer('idle',idle,0,1-c.settling);
+      layer(action,phase,pace,c.settling);
     }else layer(action,phase,pace,1);
     const first=keys[0].g;
     if(!near||keys.some(k=>k.g.n!==first.n))return first;

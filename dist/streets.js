@@ -165,6 +165,7 @@ function dune(g,seed){
   }
 }
 function cafe(g,seed){
+  g.dining='street';
   const red=seed%2?'#af4932':'#158278';
   const steel=',#344650',wood='#be9262';
   g.rod([0,0,0],[0,.791,0],.091,.066,steel,8);

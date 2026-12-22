@@ -6,6 +6,10 @@ function mirageClub(s,city,sound,notify){
   const physics=createCollisionWorld({bounds:city.rooftop.boxes,ramps:[]});
   const lens=createCollisionWorld({bounds:city.rooftop.boxes.filter(b=>!b.rail),ramps:[]});
   const lap=50/3,entry=1.032;
+  lens.elevation=()=>floorY;
+  const rest=seatedRest(s,lens,sound);
+  const stools=[-2,0,1].map(k=>({x:-40.244,y:q.deck+.384,z:58.092-k*1.468,yaw:-PI/2,
+    kind:'bar',name:'Palma Juice',drink:true,pose:'dine'}));
   const near=p=>abs(p.x-q.door)<2.141&&abs(p.z-q.z)<1.903;
   const edge=p=>min(t.w/2-abs(t.x-p.x),t.d/2-abs(t.z-p.z));
   physics.elevation=(x,z)=>floorY+.227*ease01((edge({x,z})+.683)*3.921);
@@ -36,7 +40,7 @@ function mirageClub(s,city,sound,notify){
     sound.door?.();
   }
   function race(v,p){
-    resetWalker(p);s.offset=s.tilt=0;s.slow=false;
+    resetWalker(p);s.offset=s.tilt=0;s.slow=false;v.nearSeat=null;v.leaveLabel='Leave hotel';
     Object.assign(p,{x:t.x,z:t.z+lap*.5,y:afloat(),yaw:0,pool:true,swim:false});
     Object.assign(v,{phase:'set',count:2.42,clock:0,stroke:0,speed:0,power:0,wall:0,
       hand:0,turn:0,held:false,mark:0,turns:0,strokes:0,covered:0,leg:0,call:'',feedback:0,
@@ -47,7 +51,20 @@ function mirageClub(s,city,sound,notify){
     Object.assign(v,{phase:'deck',yaw:p.yaw,held:true,first:false});
     s.offset=s.tilt=0;resetWalker(p);p.heldJump=true;
   }
+  function stand(v,p){
+    rest.leave(v,p);
+    v.justStood=true;
+    v.seat=v.nearSeat=null;v.leaveLabel='Leave hotel';v.name='Mirage pool';v.exit='Ocean Drive';
+    free(v,p);
+  }
+  function interact(v,p){
+    if(v.seat){stand(v,p);return true}
+    if(v.phase!=='deck'||!v.nearSeat)return false;
+    Object.assign(v,rest.start(v.nearSeat,p));
+    return true;
+  }
   function action(v,p,key){
+    if(v.seat){rest.action(v,p,key);return}
     if(key==='KeyX'){
       if(v.phase==='deck'||v.phase==='finish')race(v,p);
       else free(v,p);
@@ -143,12 +160,18 @@ function mirageClub(s,city,sound,notify){
     }
   }
   function step(v,p,dt,input){
+    if(v.seat){rest.step(v,p,dt,input);return}
     if(v.phase!=='deck'){tick(v,p,dt,input);return}
     p.swim=p.pool;
     stepWalker(p,dt,input,v.yaw+s.offset,world);
     p.swim=false;
+    v.nearSeat=nearestSeat(stools,lens,p,1.593);
+    if(!v.nearSeat)v.justStood=false;
+    if(v.justStood)v.nearSeat=null;
+    v.leaveLabel=v.nearSeat?'Sit at Palma Juice':'Leave hotel';
   }
   function camera(v,p,aspect,photo){
+    if(v.seat)return rest.camera(v,p,aspect,photo);
     const wide=clamp((1.428-aspect)*.787),race=v.phase!=='deck';
     const first=v.first&&!photo&&!race;
     // A side-on tracking shot keeps the lane ends on screen. Reversing
@@ -170,5 +193,5 @@ function mirageClub(s,city,sound,notify){
     return {pos,yaw,pitch:clamp(-Math.atan(dy)+(hidden?.021:.043),-1.212,.881),fov:photo?photo.fov:1.036+wide*.218,
       subject,speed:0,hideSubject:hidden};
   }
-  return {near,start,leave,step,camera,action,kind:'pool',name:'Mirage pool',label:'Mirage rooftop pool'};
+  return {near,start,leave,step,camera,action,interact,kind:'pool',name:'Mirage pool',label:'Mirage rooftop pool'};
 }

@@ -39,7 +39,7 @@ function game(city,sound,notify,profile=driverHistory()){
   const flying=flightDynamics(plane,physics,state,sound,notify,bump,reset);
   const dive=diving(state,fx,sound,notify);
   const fishing=pierFishing(state,fx,sound,notify);
-  const visits=localVisits(state,city,physics,sound,notify);
+  const visits=localVisits(state,city,physics,sound,notify,closest);
   const marker=baseObject(getG('Bell buoy',bellBuoy),bell.x,bell.z,0,-.42,5,267);
   marker.sub=true;marker.motion=new Float32Array(4);
   const rescue=coastWatch(state,navigation,setWaypoint,sound,notify,fx);
@@ -350,7 +350,7 @@ function game(city,sound,notify,profile=driverHistory()){
     if(state.vehicle?.overturned){notify('Reset to right the car');return}
     if(state.race){notify('Finish or leave the run first');return}
     if(state.ride){dismount();return}
-    if(state.visit){leaveVisit();return}
+    if(state.visit){if(!visits.interact())leaveVisit();return}
     const destination=visits.near();
     if(destination){
       changeSeat=cameraTarget=null;
@@ -1213,7 +1213,8 @@ function game(city,sound,notify,profile=driverHistory()){
      if(coupe||move>.035||car.kind==='classic')human(personAt,0,yaw,move*TAU,side,
        car.y-(coupe?.52:.49)*(1-ease01((move-.21)/.56)),coupe?'coupeSeat':'seat');
    }else if(state.visit){
-     if(!hidden&&state.visit.kind==='pool'){
+     if(!hidden&&state.visit.seat)seatedModel(state.visit,p,human,renderTime(k));
+     else if(!hidden&&state.visit.kind==='pool'){
        if(p.pool)human(p,0,p.yaw,p.pace?p.phase:state.elapsed*1.32,p.pace,p.y,'swim');
        else walker(p,0);
      }else if(!hidden)human({...p,perch:true},0,p.yaw,0,0,p.y,'idle');
