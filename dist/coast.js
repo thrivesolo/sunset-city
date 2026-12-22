@@ -1,26 +1,4 @@
 'use strict';
-// The extents of the old ocean remain unchanged. Only the surf is tessellated.
-// Adjacent patches meet on the same world-space wave, with zero displacement
-// at the four edges adjoining the low-detail water.
-function openSea(g){
-  const water='~#28abbc';
-  for(const [left,right,top,bottom] of [[-2900,49,-2600,2600],[97,2300,-2600,2600],
-     [49,97,-2600,-432],[49,97,432,2600]]){
-    g.plane((left+right)/2,(top+bottom)/2,right-left,bottom-top,-.42,water);
-  }
-}
-function shorePatch(g){
-  g.shore=true;
-  for(let i=-28;i<28;i++)for(let j=-24;j<24;j++)
-    g.plane((i+.5)*48/56,(j+.5)*2,48/56,2,0,'~#28abbc');
-}
-function swell(x,z,t){
-  const ease=v=>{const u=clamp(v);return u*u*(3-2*u)};
-  const k=ease((x-49)/5)*ease((97-x)/19)*ease((432-abs(z))/14);
-  return k*(.172*sin(x*.822+t*1.707+.53*sin(z*.143))+
-    .056*sin(x*1.649+t*3.414+z*.161)+.061*sin(x*.315+t*1.12-z*.111));
-}
-
 // A surfboard is built from tapered sections with a pair of centre stripes.
 function board(g,x,z,lean,paint,height=0){
   const left='#f8e9c9';
@@ -96,8 +74,7 @@ function sandDetails(g,seed){
   }
 }
 function seaside(objects,place,geo,stand,props){
-  const patch=geo(shorePatch);
-  for(let i=-4;i<=4;i++)place(patch,73,i*96,0,-.42,55,485).flat=true;
+  waterTiles(place,geo);
   const towels=Array.from({length:5},(_,i)=>geo(picnic,i));
   const surf=geo(boardRentals),r=rng(1420);
   for(let z of [-233,-49,78,214,339])stand(surf,27.977,z,-PI/2,-.063,4,128,5.12,1.72,2.971);
@@ -132,7 +109,7 @@ function seaside(objects,place,geo,stand,props){
 
 // Each runner makes a long loop along the waterline, turning away from the
 // crowd in a separate lane. The pier divides the beach into two stretches.
-function coastalVisitors(p,time,guests,boats,human){
+function coastalVisitors(p,time,guests,boats,human,rain){
   if(p.x<-39||p.x>140)return;
   for(const guest of guests)if(range2D(p,guest)<71){
     human(guest,guest.seed,guest.yaw,guest.pose==='idle'?time*1.1%TAU:guest.pose==='dine'?time*.91%TAU:0,0,guest.y,guest.pose);
@@ -155,6 +132,6 @@ function coastalVisitors(p,time,guests,boats,human){
     const at={x:54.44+cos(t)*1.25,z};
     if(boats.some(b=>range2D(at,b)<6.8)||range2D(at,p)>69)continue;
     human(at,6+abs(i)%3,atan2(-1.25*sin(t),-21.4*cos(t)),(time*4.61+abs(i))%TAU,1,
-      -1.739+swell(at.x,z,time),'swim');
+      -1.739+swell(at.x,z,time,rain),'swim');
   }
 }

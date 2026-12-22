@@ -47,7 +47,7 @@ function createCluster(canvas){
   return function draw(car,metric){
     const speed=round(roadSpeed(car)*(metric?3.6:2.23694)),boat=car.kind==='boat';
     const gear=car.speed<-.13?'R':abs(car.speed)<.13?'N':boat?'D':String(max(1,car.gear||1));
-    const rpm=boat?max(.095,abs(car.speed)/34):clamp((car.rpm||876)/7600);
+    const rpm=boat?clamp(car.rpm/car.spec.redline):clamp((car.rpm||876)/7600);
     const damaged=!!car.damage?.engine;
     const status=damaged?'Low power':car.cruise||(car.burnout>.21?'Burnout':
       car.absPulse>.5?'ABS':car.slip>.31?'Sliding':car.surface==='sand'?'Sand':car.surface==='grass'?'Grass':'');
@@ -85,7 +85,7 @@ function createCluster(canvas){
       c.beginPath();c.moveTo(x,y);c.lineTo(x+2.5,y);c.lineTo(x+2.5+h*.23,y-h);c.lineTo(x+h*.23,y-h);c.closePath();
       c.fillStyle=high?lit?'#ff4737':'#ff604fab':lit?(i>=34?'#ffc65b':'#fff'):'#f6fbff63';c.fill();
     }
-    text(204,108,carTitles[car.kind].toUpperCase(),11.4,'#fff','right',true);
+    text(204,108,vesselName(car).toUpperCase(),11.4,'#fff','right',true);
     if(status)text(26,108,status.toUpperCase(),11.4,car.cruise?'#80ffde':'#ffb452','left',true);
     else{c.fillStyle='#fff9';c.fillRect(26,103,car.kind==='boat'?93:101,1)}
     c.save();c.translate(15,103);c.transform(1,0,-.62,1,0,0);c.fillStyle='#ffbc60';c.fillRect(-.5,-3,3.5,7);c.fillRect(5,-3,3.5,7);c.restore();
@@ -265,7 +265,7 @@ function createDashboard(sim,atlas,options){
     if(ready){
       uiText($('feet').querySelector('kbd'),pad?'Y':touch?'Tap':'F');
       uiText($('feet').querySelector('span'),valve?'Shut off water':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
-        (ready.kind==='boat'?'Board ':'Enter ')+carTitles[ready.kind]);
+        (ready.kind==='boat'?'Board ':'Enter ')+vesselName(ready));
     }
     hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7);
   }

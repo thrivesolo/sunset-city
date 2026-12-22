@@ -134,9 +134,9 @@ function start(){
         relative=abs(p.speed-other.speed*cos(p.yaw-other.yaw));nearest=d;
       }
     }
-    audio.update({speed:roadSpeed(p),throttle:p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
+    audio.update({speed:roadSpeed(p),throttle:p.kind==='boat'||p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
       distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
-      spray:sim.fixtures.soundLevel,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
+      spray:sim.fixtures.soundLevel,runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
       time:s.elapsed,day:s.hour>6.25&&s.hour<18.75,cabin:!!s.camera.cockpit,reduceMotion:s.reduceMotion,
       hidden:document.hidden||blurred});
@@ -205,7 +205,7 @@ function start(){
     show();
   }
   function pauseDetails(){
-    const p=sim.player(),name=s.ride?'Sundial Wheel':carTitles[p.kind]|| (p.swim?'Swimming':'On foot');
+    const p=sim.player(),name=s.ride?'Sundial Wheel':vesselName(p)|| (p.swim?'Swimming':'On foot');
     uiText($('where').querySelector('b'),s.race?.course.name||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
     set('dispatchName',s.trip?'Current trip':'Bay Rides');

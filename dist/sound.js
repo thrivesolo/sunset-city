@@ -344,8 +344,8 @@ function createSound() {
     const speed=bound(state.speed||0,0,60);
     const power=bound(Number(state.throttle)||0,0,1),wanted=bound(state.police||0,0,5);
     const boat=vehicle==='boat',cabin=state.cabin,wet=state.wet||0;
-    const rev=boat?speed/34:bound(((state.rpm||876)-876)/6494,0,1);
-    const factor=boat?.77:vehicle==='classic'?.872:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
+    const rev=boat?bound(((state.rpm||795)-795)/(state.runabout?5475:3955),0,1):bound(((state.rpm||876)-876)/6494,0,1);
+    const factor=boat?(state.runabout?1.241:.772):vehicle==='classic'?.872:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
     const pitch=factor*(27.1+rev*87.3+power*1.41+.43*Math.sin(now*21.6)+.23*Math.sin(now*13.8));
     const shore=bound(1-(state.distanceToSea??300)/138,0,1);
     edgeSounds(now,state,shore,rev);
@@ -358,8 +358,8 @@ function createSound() {
     glide(intake.gain,vehicle&&!boat?rev*.055+power*.061:0);
     const rough=state.surface==='sand'||state.surface==='grass';
     const slip=boat?0:bound(state.slip||0,0,1);
-    glide(contact.frequency,rough?459:boat?2457:855+speed*15+wet*884,.17);
-    glide(tires.gain,vehicle?Math.min(1,speed/35)*(boat?.24:rough?.198:.084+wet*.075)*(cabin?.56:1):0);
+    glide(contact.frequency,rough?459:boat?1459+speed*34+state.slam*549:855+speed*15+wet*884,.17);
+    glide(tires.gain,vehicle?Math.min(1,speed/35)*(boat?.24+state.slam*.161:rough?.198:.084+wet*.075)*(cabin?.56:1):0);
     glide(wind.gain,Math.pow(speed/60,1.75)*(cabin?.071:.133),.143);
     glide(squeal.gain,vehicle&&!rough?slip*.174*bound(speed/8+(state.burnout||0),0,1):0,.036);
     glide(skidBand.frequency,1560+Math.sin(now*22)*118-slip*328,.041);

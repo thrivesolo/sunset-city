@@ -180,8 +180,10 @@ function worldData(){
    stripes(-480,z,PI/2,174);
    place(geo(bayBridge,z),-480,z,0,0,85);
  }
+ const runabouts=[{}, {'%#0f6170':'%#22385c','%#ff7b43':'%#ebbd69','#c67145':'#bc9d70'},
+   {'%#0f6170':'%#a53532','%#ff7b43':'%#ecce9c','#c67145':'#792c33'}].map(paint=>geo(kestrel,paint));
  function berth(...args){let hull=place(...args);boats.push(hull);return hull}
- for(let k=0;k<16;k++)berth(geo(yacht,k),-420-random()*98,-296+k*39+(k%2)*12+(k===7?-22:k===8?15:0),random()*TAU,-.43,9,260);
+ for(let k=0;k<16;k++)berth(k%3===1?runabouts[k%4%3]:geo(yacht,k),-420-random()*98,-296+k*39+(k%2)*12+(k===7?-22:k===8?15:0),random()*TAU,-.43,9,260);
  for(let z=-370;z<384;z+=12){
    if(abs(z+76)<10)continue;
    let r=random(),x=10.64+r*.89;
@@ -197,7 +199,7 @@ function worldData(){
    if(abs(z+76)<17)continue;
    if(z%5===0){place(geo(lifeguard,z),31,z,PI/2,-.066,7,240);obstacle(31,z,5.5,5.5)}
    else{place(umbrellas[abs(z)%6],31+random()*7,z,PI*.6,-.065,4,165);place(umbrellas[abs(z+3)%6],42,z+5,PI*.57,-.064,4,165)}
-   if(random()<.3)berth(geo(yacht,z),79+random()*120,z,random()*TAU,-.43,9,365);
+   if(random()<.3)berth((z+390)%38===0?runabouts[abs(z)%3]:geo(yacht,z),79+random()*120,z,random()*TAU,-.43,9,365);
  }
  for(let z of [-245,8,168,278]){
   place(geo(kiosk,z),20,z,-PI/2,.09);obstacle(20,z,4,5);
@@ -209,7 +211,7 @@ function worldData(){
  place(pier,63,-76,0,0,46);
  place(geo(ferris),82,-76,-.43,.16,31);obstacle(82,-76,27,15,42);
  berth(geo(yacht,44),59,58,2.77,-.43,9,315);
- berth(geo(yacht,13),61,-48,PI/2,-.43,9,315);
+ berth(runabouts[0],56,-48,PI/2,-.43,5,315);
  for(let [id,transform] of Object.entries(globalThis.SC_PLACEMENTS||{})){
    let o=objects[id]; if(!o)continue;
    const {x,y,z,a,bound,footprint}=transform;

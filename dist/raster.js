@@ -40,7 +40,8 @@ function softwareRenderer(canvas,mirrorPass=false){
      const angle=kind===1?(o.wheels?.[hubIndex]??motion?.[0]??0):kind===2||kind===3?time*.081:
        kind===7?.016+(motion?.[0]||0)*.693*(1-cos(time*5.09)):
        kind===12?(x*o.vehicle?.[3]>0?-Math.sign(x)*o.vehicle[2]*1.041:0):
-       kind===13?0:
+       kind===13?0:kind===14||kind===15?steer:kind===16||kind===20?steer*1.14:
+       kind===17?motion[0]*4.49:kind===18?min(1,.115+.899*motion[0])*4.49:kind===19?(.38-pitch*2.3)*4.49:
        kind===10?time*38:kind===11?time*1.93:-steer;
      const ca=cos(angle),sa=sin(angle);
      const spring=hub?o.car?.travel?.[(z<0?0:2)+(x<0?0:1)]||0:0;
@@ -52,10 +53,12 @@ function softwareRenderer(canvas,mirrorPass=false){
          w[i]=x+u*cl-q*sl;w[i+1]=y+v*ca-t*sa+spring;w[i+2]=z+u*sl+q*cl;
        }else if(kind===3){
          w[i]=u+x*ca-y*sa;w[i+1]=v+x*sa+y*ca;
+       }else if(kind===14||kind===15){
+         w[i]=u*ca-(src[i+2]+3.42)*sa;w[i+2]=-3.42+u*sa+(src[i+2]+3.42)*ca;
        }else if(kind===11||kind===12){
          w[i]=x+u*ca-t*sa;w[i+2]=z+u*sa+t*ca;
        }else{
-         const f=kind===6?.71*soft(.151,.322,-src[i+2]):kind===9?soft(.03,.226,-src[i+2]):1;
+         const f=kind===20?soft(-.464,-.187,src[i+2]):kind===6?.71*soft(.151,.322,-src[i+2]):kind===9?soft(.03,.226,-src[i+2]):1;
          const c=f===1?ca:cos(angle*f),r=f===1?sa:sin(angle*f);
          const q=u*r+v*c;
          w[i]=x+u*c-v*r;
@@ -196,7 +199,7 @@ function softwareRenderer(canvas,mirrorPass=false){
    }
    const frustum=W*.5/lens*(1+abs(f[1])*.7),bound=sqrt(1+frustum*frustum);
    for(let o of objects){
-     if(o.transparent||mirrorPass&&(o.cabin||o.self||o.decal))continue;
+     if(o.g.shore||o.transparent||mirrorPass&&(o.cabin||o.self||o.decal))continue;
      const ex=o.x-eye[0],ey=o.y-eye[1],ez=o.z-eye[2],dist=sqrt(ex*ex+ez*ez);
      const radius=o.r||5,far=min(o.far||380,radius<4?105:radius<7?155:radius<18?200:485);
      if(dist>far+radius||mirrorPass&&dist>radius+92)continue;

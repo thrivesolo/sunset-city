@@ -2,12 +2,12 @@
 // The local front is -Z. A full gait cycle begins at the left heel strike.
 // One-shot actions use the same phase range but sample the endpoint as well.
 function person(g,seed,phase=0,pace=0,action='walk',detail=false){
-  const hero=seed===0,near=hero||detail,officer=seed>=80&&seed<=83;
+  const helm=action==='helm',hero=seed===0,near=hero||detail,officer=seed>=80&&seed<=83;
   const idle=action==='idle',wave=action==='wave',crouch=action==='crouch';
   const coupeSeat=action==='coupeSeat',coupe=action==='pilot'||action==='rider';
   const jump=action==='jump',land=action==='land',swim=action==='swim',seat=action==='seat'||coupeSeat;
   const impact=action==='impact',stumble=action==='stumble',dodge=action==='dodge';
-  const rest=action==='rest',dine=action==='dine',passenger=action==='passenger'||action==='rider'||rest,seated=action==='drive'||passenger||coupe;
+  const rest=action==='rest',dine=action==='dine',passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
   const random=rng(seed+127);
   const pick=list=>list[(floor(random()*1048576)%list.length)];
   const style=hero?0:officer?2:pick([1,2,3,4,5,6]),slim=style%2===1;
@@ -213,8 +213,9 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
     ankle[1]=max(hip[1]-reachY,ankle[1]);
     const knee=joint(hip,ankle,[s*(.107+.159*rise+.361*reach),.239*(fold+bucket),-1],femur,shin);
     if(seated&&!coupe){
-      knee.splice(0,3,s*.132,rest?.976:1.04,rest?-.442:-.362);
-      ankle.splice(0,3,s*.127,rest?.914:.813,rest?-.835:-.69);
+      knee.splice(0,3,s*.132,rest?.976:helm?.912:1.04,rest?-.442:-.362);
+      ankle.splice(0,3,s*.127,rest?.914:helm?.412:.813,rest?-.835:helm?-.346:-.69);
+      if(helm)g.ball(ankle[0],.365,-.411,.071,.073,.137,white,7,4);
       strap(hip,knee,.101,.076,pants);strap(knee,ankle,.077,.049,shorts?skin:pants);
       if(rest)g.ball(ankle[0],ankle[1]+.048,ankle[2]-.024,.071,.133,.063,white,7,4);
       continue;
@@ -526,6 +527,8 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
       // Radio at the left shoulder and the right palm held up to signal stop.
       wrist=s<0?spine(-.138,1.328,-.216):spine(.247,1.337+.041*sin(phase),-.516);
       elbow=joint(shoulder,wrist,[.371*s,-1,.128],.309,.267);
+    }else if(helm){
+      wrist=[s*.186,1.146,-.356];elbow=joint(shoulder,wrist,[s*.25,-1,.116],.309,.267);
     }else if(coupe||coupeSeat){
       // The wrist is behind the rim by one palm length. Keep both hands
       // on the wheel until the driver reaches for the door with the outer arm.
@@ -626,9 +629,11 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
     }else strap(wrist,hand(.147,0,.032*curl),.038,.026,skin,5);
     if(rig)region('hand',s);
   }
-  if(seated&&!passenger)(g.parts??=[]).push([armsBegin,g.n/9,9,-.401,coupe?.824:.827,-.22]);
+  if(helm)(g.parts??=[]).push([armsBegin,g.n/9,20,-.536,1.171,-.13]);
+  else if(seated&&!passenger)(g.parts??=[]).push([armsBegin,g.n/9,9,-.401,coupe?.824:.827,-.22]);
 
   const headStart=g.n;
+  if(helm)g.helmTorso=headStart;
   if(near){
     g.headStart=g.n;
     g.headPivot=[neck[0]*sx,neck[1]*sy,neck[2]];
@@ -824,7 +829,11 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
   for(let i=start;i<g.n;i+=9){
     const x=raw[i]*sx,y=raw[i+1]*sy,z=raw[i+2];
     raw[i]=x;raw[i+1]=y;
-    if(dine){
+    if(helm){
+      // Boat coordinates use +Z as the bow, with a higher driving position.
+      raw[i]=-.536-x;raw[i+1]=y+.062;raw[i+2]=-.559-z;
+      if(raw[i+7]>8){raw[i+7]=20-raw[i+7];raw[i+8]-=6*Math.sign(raw[i+8])}
+    }else if(dine){
       raw[i+1]=.55+(y-.941*sy);raw[i+2]-=.017;
     }else if(rest){
       const v=(y-.947)*.72;

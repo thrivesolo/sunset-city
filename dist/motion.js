@@ -125,7 +125,7 @@ function stepWalker(p,dt,control,view,world){
   if(water){
     const depth=abs(p.z)<419&&abs(p.z+76)>7.1?clamp((p.x-49)/2.967):1;
     p.wading=p.x>49&&depth<.787;
-    const level=-1.783+.039*sin(time*3.6)+swell(p.x,p.z,time);
+    const level=-1.783+.039*sin(time*3.6)+swell(p.x,p.z,time,world.rain);
     p.y=p.x>49?mix(-.06,level,depth):level;
     p.vy=0;p.airborne=false;p.perch=null;p.jumpBuffer=p.grace=0;
     return;

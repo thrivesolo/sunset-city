@@ -109,8 +109,8 @@ function roadEffects(){
     stamps.push(o);
     if(stamps.length>124)stamps.shift();
   }
-  function particle(x,y,z,vx,vy,vz,gravity,radius,ttl,color){
-    if(particles.length<145)particles.push({x,y,z,vx,vy,vz,gravity,radius,ttl,life:ttl,color});
+  function particle(x,y,z,vx,vy,vz,gravity,radius,ttl,color,limit=145){
+    if(particles.length<limit)particles.push({x,y,z,vx,vy,vz,gravity,radius,ttl,life:ttl,color});
   }
   function hit(c,force,landed=false,contact=null,other=null){
     const sn=sin(c.yaw),cs=cos(c.yaw);
@@ -240,6 +240,33 @@ function roadEffects(){
     }
     emit-=dt;
     if(emit>0||s<.54&&!(p.burnout>.18)||!onGround)return;
+    if(!walk&&water){
+      // Throw the bow fan in the direction of the moving hull. Whitewater
+      // keeps a fraction of its momentum, then drops behind the transom.
+      emit=.0108;
+      const {length,beam}=p.spec,drive=clamp((s-.4)/21),fast=clamp((s-7)/25);
+      if(p.airTime>.119)return;
+      for(const sign of [-1,1]){
+        const level=clamp(drive-sign*p.roll*.711+p.slam*.65);
+        const spray=(distance,u,rise,forward,side,size,alpha,ttl)=>{
+          const x=p.x+sn*distance+cs*sign*u,z=p.z-cs*distance+sn*sign*u;
+          const y=p.y+.124-p.pitch*distance-p.roll*sign*u*.263;
+          particle(x,y,z,sn*forward+cs*sign*side,rise,-cs*forward+sn*sign*side,-9.81,
+            size,ttl,[.947,.989,1,alpha*level],465);
+        };
+        const nose=length*(.31+.13*random())*Math.sign(p.speed);
+        const fan=(2.961+1.48*random())*level;
+        spray(nose,beam*.957,fan*.63,p.speed*(.47+random()*.29),fan,.41+random()*.476,.43,.26+random()*.234);
+        if(fast>.051){
+          spray(nose,beam*(.806+random()*.237),fan*(.54+.47*random()),p.speed*.622,fan*(.82+.78*random()),
+            .046+random()*.111,.86,.361+random()*.33);
+          spray(-length*.771,beam*.847,1.61+fast*random()*1.68,p.speed*.373,fan*.873,
+            .647+random()*.4,.273,.469);
+          if(random()<.78)spray(-length*.936,.117,fan*(.45+random()*.375),p.speed*.051,fan*.394,.538,.378,.414);
+        }
+      }
+      return;
+    }
     const spray=water||wet&&s>12;
     if(!walk&&!spray&&!slide&&p.surface!=='sand')return;
     if(walk&&!water)return;
@@ -254,8 +281,8 @@ function roadEffects(){
       const x=p.x-sn*t+cs*shift,z=p.z+cs*t+sn*shift;
       const v=sign*(.41+random()*(water?3.4:1.44));
       if(spray){
-        particle(x,water?-.31:p.y+.13,z,cs*v-sn*s*.074,random()*(walk?.89:2.16),sn*v+cs*s*.074,-3.1,
-          (walk?.13:water?.69:.38)+random()*.276,.32+random()*.34,[.669,.772,.793,water?(walk?.17:.32):.18]);
+        particle(x,water?-.353+swell(x,z,state.elapsed,state.rain):p.y+.13,z,cs*v-sn*s*.074,random()*(walk?1.48:2.16),sn*v+cs*s*.074,-4.93,
+          (walk?.166:.38)+random()*.276,.32+random()*.34,[.749,.826,.879,water?.37:.18]);
       }else if(slide||p.surface==='sand'){
         particle(x,p.y+.088,z,cs*v,random()*.994+.56,sn*v,-.271,.76+random()*.683,
           .651+random()*.58,p.surface==='sand'?[.793,.569,.316,.36]:[.518,.55,.61,.32]);
@@ -287,7 +314,7 @@ function wakeTrail(){
   const samples=new Float32Array(13*4);
   let owner=null,age=0;
   function bow(p){
-    const lead=p.kind==='boat'?(p.speed<-.35?-6.8:5.05):.21;
+    const lead=p.kind==='boat'?(p.speed<-.35?-.88:.693)*p.spec.length:.21;
     return [p.x+lead*sin(p.yaw),p.z-lead*cos(p.yaw)];
   }
   function record(p,dt){
@@ -312,7 +339,7 @@ function wakeTrail(){
     const [x,z]=bow(p);
     const trail=samples.slice();
     trail[0]=x;trail[1]=z;
-    return {trail,kind:p.swim?2:1};
+    return {trail,kind:p.swim?2:p.body.g.kestrel?3:1};
   }
   return {record,view,clear(){owner=null}};
 }

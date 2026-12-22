@@ -268,7 +268,12 @@ function renderer(canvas){
          lamp(0,22.95,front*4.14,14.,1,.33,.079,.677);
        }
      }
-     if(o.g.yacht&&night>.01){
+     if(o.g.kestrel&&night>.01&&o.self){
+       const sn=sin(o.a),cs=cos(o.a);
+       sources.push([o.x-2*sn,o.y+2.19,o.z-2*cs,2.529,.944*night,.592*night,.277*night]);
+       sources.push([o.x-3.77*sn,o.y+.42,o.z-3.77*cs,2.226,.12*night,.56*night,.874*night]);
+     }
+     if(o.g.yacht&&!o.g.kestrel&&night>.01){
        const sn=sin(o.a),cs=cos(o.a);
        const at=(x,y,z,r,R,G,B,a)=>dot(o.x+cs*x+sn*z,o.y+y,o.z+cs*z-sn*x,r,R,G,B,a*night);
        at(0,5.41,-1.94,1.92,1.,.862,.61,.91);
