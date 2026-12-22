@@ -121,11 +121,12 @@ function createDashboard(sim,atlas,options){
       uiText($('move'),noun);uiText($('moveKey'),pad?(car?'RT':'L'):'WASD');
       uiText($('brakeKey'),pad?(p.swim?'LB':'A'):p.swim?'Shift':'Space');
       uiText($('brake'),boat?'Slow':car?'Handbrake':p.swim?'Swim fast':'Jump');
-      uiText($('enterKey'),pad?'Y':'F');uiText($('enter'),car?'Exit':'Enter');
+      uiText($('enterKey'),p.swim?pad?'A':'Space':pad?'Y':'F');
+      uiText($('enter'),p.swim?'Dive':car?'Exit':'Enter');
       uiText($('runKey'),pad?'D-Pad ↓':'J');
-      uiText(exit,car?'Exit':'Enter');uiText(slide,boat?'Slow':car?'Slide':'Jump');
+      uiText(exit,car?'Exit':'Enter');uiText(slide,boat?'Slow':car?'Slide':p.swim?'Dive':'Jump');
       uiText(sprint,car?'Cruise':p.swim?'Fast':'Run');
-      sprint.hidden=boat;slide.hidden=!!p.swim;
+      sprint.hidden=boat;slide.hidden=false;
       $('runKey').parentElement.hidden=!car||boat;
       $('rescueHint').hidden=!boat;uiText($('rescueHint').querySelector('kbd'),pad?'B':'X');
       $('duckHint').hidden=mode!=='walk';
@@ -276,11 +277,27 @@ function createDashboard(sim,atlas,options){
     }
     const ride=s.ride||sim.rideAvailable();
     const valve=sim.fixtures.valve(s.ped);
-    const ready=rescue?.ready||valve||ride||sim.closest();
+    const disc=sim.dive.nearest(s.ped);
+    const breath=$('breath');
+    breath.hidden=!p.swim||!!s.heat||p.wading||(!disc&&p.dive<.2);
+    if(!breath.hidden){
+      const dive=touch?'Dive':pad?'A':'Space';
+      const depth=p.dive*(options.metric?1:3.28084);
+      uiText(breath.querySelector('b'),p.dive>.26?depth.toFixed(1)+(options.metric?' m':' ft')+' deep':'Hold '+dive+' to dive');
+      uiText(breath.querySelector('span'),p.breath<.995?Math.ceil(p.breath*100)+'% air':'');
+      const note=p.tired?'Release '+dive+' to recover':p.breath<.267?'Release '+dive+' to surface':
+        disc&&disc.range<68?disc.site.name+'  ·  '+distance(disc.range)+'  '+direction(headingTo(p,disc.site)):
+        p.dive>.26?'Release '+dive+' to surface':'Look for red flags';
+      uiText(breath.querySelector('small'),note);
+      breath.classList.toggle('low',p.breath<.267);breath.querySelector('em').style.transform='scaleX('+p.breath+')';
+    }
+    if(p.swim)uiText(exit,disc?.ready?'Take':'Board');
+    if(p.swim)exit.hidden=!disc?.ready&&!sim.closest();
+    const ready=disc?.ready||rescue?.ready||valve||ride||sim.closest();
     $('feet').hidden=!ready;
     if(ready){
       uiText($('feet').querySelector('kbd'),pad?'Y':touch?'Tap':'F');
-      uiText($('feet').querySelector('span'),rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
+      uiText($('feet').querySelector('span'),disc?.ready?'Collect sun disc':rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
         (ready.kind==='boat'?'Board ':'Enter ')+vesselName(ready));
     }
     hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7);

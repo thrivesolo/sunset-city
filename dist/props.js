@@ -186,7 +186,15 @@ function yacht(g,seed) {
   for(const s of [-1,1]) for(let i=0;i<ribs.length-1;i++) {
     const a=row(i,s), b=row(i+1,s), c=row(i,-s), d=row(i+1,-s);
     for(let j=0;j<4;j++) g.quad(a[j],b[j],b[j+1],a[j+1],[trim,'#ffc963',pearl,white][j]);
-    if(s===1)g.quad(a[4],b[4],d[4],c[4],i<2?'w#b8825a':white);
+    if(s===1){
+      g.quad(a[4],b[4],d[4],c[4],i<2?'w#b8825a':white);
+      // Close the keel so a diver cannot see through the sole of the boat.
+      const peak=(left,right)=>[0,-.58,(left[2]+right[2])*.5];
+      const f=peak(a[0],c[0]),k=peak(b[0],d[0]);
+      g.quad(a[0],b[0],k,f,trim);g.quad(d[0],c[0],f,k,trim);
+      if(!i)g.tri(c[0],a[0],f,trim);
+      if(i===ribs.length-2){g.tri(d[0],b[0],k,trim);for(let j=0;j<4;j++)g.quad(b[j],d[j],d[j+1],b[j+1],white)}
+    }
     if(i===0) {
       for(let j=0;j<4;j++)if(s===1)g.quad(a[j],c[j],c[j+1],a[j+1],j===0?trim:white);
     } else {

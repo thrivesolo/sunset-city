@@ -1,6 +1,7 @@
 'use strict';
 const PI=Math.PI, TAU=2*PI, {sin,cos,abs,floor,round,min,max,sqrt,hypot,atan2,pow}=Math;
 const clamp=(x,a=0,b=1)=>min(b,max(a,x)), mix=(x,y,t)=>x+(y-x)*t, nearAngle=(x,y)=>atan2(sin(y-x),cos(y-x));
+const ease01=x=>{x=clamp(x);return x*x*(3-2*x)};
 const rng=seed=>()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
 const sub=(a,b)=>a.map((p,i)=>p-b[i]), norm=a=>{let m=hypot(...a)||1;return a.map(p=>p/m)},cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x],dot=([a,b,c],[x,y,z])=>a*x+b*y+c*z;
 const labelList=[], labelIDs=new Map(),colors=new Map();
@@ -28,6 +29,9 @@ const materialCodes=Object.freeze({
   'f':-19,'g':-20,'y':-21, // foliage, red and yellow blossom
   'j':-22, // fountain jets
   'h':-23, // transparent safety glass
+  'l':-27, // sea floor
+  'a':-28, // eelgrass
+  'c':-29, // live coral
   'u':-26, // aerated water at a broken main
   'r':-24,'t':-25 // reversing lights and turn indicators
 });

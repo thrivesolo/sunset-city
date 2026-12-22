@@ -53,6 +53,12 @@ function softwareRenderer(canvas,mirrorPass=false){
          w[i]=x+u*cl-q*sl;w[i+1]=y+v*ca-t*sa+spring;w[i+2]=z+u*sl+q*cl;
        }else if(kind===3){
          w[i]=u+x*ca-y*sa;w[i+1]=v+x*sa+y*ca;
+       }else if(kind===21){
+         w[i]+=soft(-.124,.209,z+t)*.056*sin(motion[0]-16*t);
+       }else if(kind===22){
+         w[i+1]+=soft(-.29,1.42,z+t)*.287*sin(motion[0]-(z+t)*2.51);
+       }else if(kind===23){
+         w[i+1]+=(abs(u)-.221)*.681*sin(motion[0]);
        }else if(kind===14||kind===15){
          w[i]=u*ca-(src[i+2]+3.42)*sa;w[i+2]=-3.42+u*sa+(src[i+2]+3.42)*ca;
        }else if(kind===11||kind===12){
@@ -199,7 +205,7 @@ function softwareRenderer(canvas,mirrorPass=false){
    }
    const frustum=W*.5/lens*(1+abs(f[1])*.7),bound=sqrt(1+frustum*frustum);
    for(let o of objects){
-     if(o.g.shore||o.transparent||mirrorPass&&(o.cabin||o.self||o.decal))continue;
+     if(cam.submerged&&!o.sub&&!o.g.shore&&!o.g.yacht||!cam.submerged&&o.g.shore||o.transparent||mirrorPass&&(o.cabin||o.self||o.decal))continue;
      const ex=o.x-eye[0],ey=o.y-eye[1],ez=o.z-eye[2],dist=sqrt(ex*ex+ez*ez);
      const radius=o.r||5,far=min(o.far||380,radius<4?105:radius<7?155:radius<18?200:485);
      if(dist>far+radius||mirrorPass&&dist>radius+92)continue;

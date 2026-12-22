@@ -2,7 +2,7 @@
 function createSound() {
   const random=rng(566236);
   let intake,throat,contact,wind,squeal,skidTone,skidBand,passing,passGain,passNote;
-  let rainfall,roof,patrol,uiBus;
+  let rainfall,roof,patrol,uiBus,waterFilter;
   let nextRain=0,nextBird=7,lastBlade=-1,lastStep=-1;
   let ctx, out, motor, rumble, tires, ocean, gust, siren, alarm, overtone, noise;
   let enabled = true, paused = false, vehicle = null, lastMix = -1, radio = null;
@@ -53,7 +53,8 @@ function createSound() {
     limiter.threshold.value=-10;limiter.knee.value=8;limiter.ratio.value=4.75;
     limiter.attack.value=.004;limiter.release.value=.16;
     limiter.connect(ctx.destination);
-    out = gain(limiter);uiBus=gain(limiter,.45);
+    waterFilter=filter(limiter,'lowpass',20600);
+    out = gain(waterFilter);uiBus=gain(limiter,.45);
     noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
     const samples = noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = 2 * random() - 1;
@@ -350,6 +351,7 @@ function createSound() {
     }
     if (suspended || now - lastMix < .024) return;
     lastMix = now;
+    glide(waterFilter.frequency,state.submerged?326+90*Math.sin(now*1.36):20600,.116);
     const speed=bound(state.speed||0,0,60);
     const power=bound(Number(state.throttle)||0,0,1),wanted=bound(state.police||0,0,5);
     const boat=vehicle==='boat',cabin=state.cabin,wet=state.wet||0;

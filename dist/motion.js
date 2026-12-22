@@ -2,13 +2,12 @@
 
 // A foot rig uses metres, metres per second and the same 90 Hz clock as cars.
 // One complete gait cycle is two foot strikes, even while changing speed.
-const ease01=x=>{x=clamp(x);return x*x*(3-2*x)};
 const roadSpeed=c=>hypot(c.speed,c.lateral||0);
 const strideLength=(run,low=false)=>low?1.02:mix(1.52,3.12,run);
 function resetWalker(p){
   Object.assign(p,{vx:0,vz:0,vy:0,speed:0,pace:0,gait:0,run:0,phase:0,
     lean:0,bank:0,look:0,crouch:false,low:0,landTime:0,jumpBuffer:0,jumpTime:0,
-    grace:0,airborne:false,reaction:null,immune:0,perch:null,wading:false});
+    grace:0,airborne:false,reaction:null,immune:0,perch:null,wading:false,dive:0,breath:1,tired:false,sinkRate:0,glide:0});
 }
 
 // Rounded pedestrian capsule against the actual heading of each vehicle.
@@ -57,7 +56,7 @@ function stepWalker(p,dt,control,view,world){
   const desired=view+atan2(steer,forward);
   const prevYaw=p.yaw,oldSpeed=p.speed,oldX=p.x,oldZ=p.z;
   const surface=roadSurface(p.x,p.z);
-  const cap=p.swim?(fast?4.15:p.wading?2.39:1.88):p.crouch?1.45:fast?6.74:2.54;
+  const cap=p.swim?(p.dive>.52?(fast?4.573:2.504):fast?4.15:p.wading?2.39:1.88):p.crouch?1.45:fast?6.74:2.54;
   const target=active?cap*clamp(total)*(surface==='sand'&&!p.swim?.96:1):0;
   // A deliberate change of direction first plants the leading foot. Clamp
   // the change in the horizontal velocity vector, including when airborne.
@@ -105,8 +104,21 @@ function stepWalker(p,dt,control,view,world){
   };
   for(const c of roster)checkCar(c);
   for(const c of pursuit)checkCar(c);
-  if(underPier(p.x,p.z)||boats.some(b=>abs(b.y-p.y)<3.24&&overlapsHull(b,p.x,p.z,.312))){
-    p.x=oldX;p.z=oldZ;
+  if(underPier(p.x,p.z)){p.x=oldX;p.z=oldZ}
+  // Side contact takes out only the normal component, so a swimmer can
+  // keep making progress along a hull while holding a diagonal input.
+  if(p.dive<1.83)for(const b of boats){
+    if(abs(b.y-p.y)>3.31||!overlapsHull(b,p.x,p.z,.372))continue;
+    if(overlapsHull(b,oldX,oldZ,.372))continue; // resolved in surfaceClearance
+    const dx=p.x-oldX,dz=p.z-oldZ;
+    const u=dx*sin(b.yaw)-dz*cos(b.yaw);
+    const v=dx*cos(b.yaw)+dz*sin(b.yaw);
+    const x=oldX+sin(b.yaw)*u,z=oldZ-cos(b.yaw)*u;
+    if(!overlapsHull(b,x,z,.372)){p.x=x;p.z=z}
+    else{
+      p.x=oldX+cos(b.yaw)*v;p.z=oldZ+sin(b.yaw)*v;
+      if(overlapsHull(b,p.x,p.z,.372)){p.x=oldX;p.z=oldZ}
+    }
   }
   const moved=hypot(p.x-oldX,p.z-oldZ);
   if(abs(p.x-oldX)<.00001)p.vx=0;
@@ -120,17 +132,17 @@ function stepWalker(p,dt,control,view,world){
   p.pace=p.speed<.05?0:p.speed>3.89?2:1;
   if(!p.airborne)p.phase=(p.phase+moved*(p.swim?2.86:TAU/strideLength(p.run,p.crouch)))%TAU;
   const water=!land(p.x,p.z)||underSpan(p);
-  if(water&&!p.swim){notify('Swim close to a boat to board');sound.step?.('swim',true)}
+  if(water&&!p.swim){notify('Swim to a boat or dive by a flag');sound.step?.('swim',true)}
   p.swim=water;
   if(water){
     const depth=abs(p.z)<419&&abs(p.z+76)>7.1?clamp((p.x-49)/2.967):1;
     p.wading=p.x>49&&depth<.787;
-    const level=-1.783+.039*sin(time*3.6)+swell(p.x,p.z,time,world.rain);
+    const level=diveMotion(p,dt,world,handbrake,fast);
     p.y=p.x>49?mix(-.06,level,depth):level;
     p.vy=0;p.airborne=false;p.perch=null;p.jumpBuffer=p.grace=0;
     return;
   }
-  p.wading=false;
+  p.wading=false;p.dive=p.sinkRate=p.glide=0;p.tired=false;p.breath=1;
   if(!p.airborne&&p.y-y>.214){p.airborne=true;p.jumpTime=.39}
   p.perch=perch;
   if(p.airborne){

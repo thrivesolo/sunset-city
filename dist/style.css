@@ -492,3 +492,15 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
 #hud.riding #feet {bottom:var(--bottom)}
 #paceLabel {position:absolute;top:calc(var(--top) + 54px);right:var(--right);font-size:11px;font-weight:750;letter-spacing:.08em;color:#fff6d5;background:#101923d9;border-radius:5px;padding:8px 11px;pointer-events:none}
 @media(max-width:1050px){#hints #stuntHint+button {display:none}}
+
+#breath {position:absolute;top:calc(var(--top) + 66px);left:var(--left);width:212px;padding:11px 14px;background:#071a2dd9;color:#f7fbff;border-radius:6px;font-size:13px;pointer-events:none}
+#breath div {display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+#breath span {font-size:11px;color:var(--tide);font-variant-numeric:tabular-nums}
+#breath i {display:block;height:3px;border-radius:2px;margin:6px 0;background:#fff3}
+#breath em {display:block;height:100%;background:var(--tide);transform-origin:left}
+#breath.low em {background:#ff9163}
+#breath small {font-size:11px;color:#c5e5ef;white-space:nowrap}
+@media (max-width:760px),(max-height:490px){
+  #breath {top:calc(var(--top) + 43px);width:180px;padding:7px 10px;font-size:11px}
+  #breath small {font-size:10px}
+}

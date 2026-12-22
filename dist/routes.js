@@ -190,11 +190,17 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
       const closest=sea.point(target);
       if(!sea.path(player,closest))return null;
       const nearLand=!inWater(target.x,target.z,4.25);
+      if(site?.shore)return {...closest,name:site.name,marine:true,diveSite:site};
       const label=site?site.name+' shore':nearLand?'Shoreline':zone(closest.x,closest.z);
       return {...closest,name:label,marine:true};
     }
     // Leave stunt areas drivable right up to the marker. The remaining
     // off-street landmarks include a short, marked walk from the curb.
+    if(site?.shore){
+      const {x,z}=site.shore;
+      const land=destination(x,z,site.shore,player);
+      return {...land,diveSite:site};
+    }
     const plaza=site===poi[5]||site===poi[6];
     if(site&&!plaza){
       const door=entrance(site);

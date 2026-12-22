@@ -38,9 +38,12 @@ function launchCraft(o){
 }
 function overlapsHull(b,x,z,r){
   const dx=x-b.x,dz=z-b.z;
-  if(abs(dx)>b.spec.length+r||abs(dz)>b.spec.length+r)return false;
+  const reach=b.spec.length+r+.38;
+  if(abs(dx)>reach||abs(dz)>reach)return false;
   const u=dx*sin(b.yaw)-dz*cos(b.yaw);
   const v=dx*cos(b.yaw)+dz*sin(b.yaw);
+  // The swim platform has square outside corners behind the rounded hull.
+  if(b.spec===craftSpecs.marlin&&u< -5.922&&u>=-7.988-r&&abs(v)<1.82+r)return true;
   return b.spec.rings.some(([f,w])=>(u-f)**2+v*v<(w+r)**2);
 }
 // Resolve the deepest contact first. A glancing touch keeps tangential

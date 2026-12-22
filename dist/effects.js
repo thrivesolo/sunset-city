@@ -110,7 +110,7 @@ function roadEffects(){
     if(stamps.length>124)stamps.shift();
   }
   function particle(x,y,z,vx,vy,vz,gravity,radius,ttl,color,limit=145){
-    if(particles.length<limit)particles.push({x,y,z,vx,vy,vz,gravity,radius,ttl,life:ttl,color});
+    if(particles.length<limit)particles.push({x,y,z,vx,vy,vz,gravity,radius,ttl,life:ttl,color,sub:y<-.61&&gravity>0});
   }
   function hit(c,force,landed=false,contact=null,other=null){
     const sn=sin(c.yaw),cs=cos(c.yaw);
@@ -209,7 +209,7 @@ function roadEffects(){
       const q=particles[i];
       q.life-=dt;q.x+=q.vx*dt;q.z+=q.vz*dt;
       q.vy+=q.gravity*dt;q.y+=q.vy*dt;
-      if(q.life<0||q.y<-.6)particles.splice(i,1);
+      if(q.life<0||(q.sub?q.y>-.42:q.y<-.6))particles.splice(i,1);
     }
     const walk=!p.kind,water=!!(p.swim||p.kind==='boat'),onGround=!p.airborne;
     const slide=(p.slip||0)>.19&&onGround,wet=max(state.wet||0,p.wetPatch||0)>.36;
@@ -227,6 +227,7 @@ function roadEffects(){
       }
     }
     tracks.step(dt,p,wet);
+    if(walk&&p.dive>.248)return;
     if(walk&&p.pace&&onGround){
       const stride=floor(p.phase/PI);
       if(lastStep!==stride){
@@ -318,7 +319,7 @@ function wakeTrail(){
     return [p.x+lead*sin(p.yaw),p.z-lead*cos(p.yaw)];
   }
   function record(p,dt){
-    if(!p.swim&&p.kind!=='boat'){owner=null;return}
+    if(p.dive>.281||!p.swim&&p.kind!=='boat'){owner=null;return}
     const [x,z]=bow(p);
     if(owner!==p||hypot(x-samples[0],z-samples[1])>7){
       owner=p;age=0;

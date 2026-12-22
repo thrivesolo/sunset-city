@@ -188,6 +188,18 @@ function createAtlas(city,sim,onPin){
         }
       });
     }
+    if(!course&&!run&&!s.practice&&(full||p.swim||p.kind==='boat')){
+      for(const d of sunDiscs){
+        if(s.profile.discs&d.mask||small&&range2D(d,p)*k<8)continue;
+        mark(d,()=>{
+          const r=small?5.2:clamp(k*9.62,5.1,10);
+          fillCircle(r+1.45,'#101f2d');fillCircle(r,'#ef4939');
+          c.beginPath();c.lineWidth=r*.421;c.moveTo(-r*.701,-r*.701);c.lineTo(r*.701,r*.701);
+          c.strokeStyle='#fff9d7';c.stroke();
+          if(full&&k>1.09)label(d.name,r+5,0,11.5,'left','#ffebb8');
+        });
+      }
+    }
     if(!course&&!run&&s.parked&&s.waypoint!==s.parked&&range2D(s.parked,p)*k>17){
       mark(s.parked,()=>{
         const radius=small?9:12;
@@ -303,6 +315,7 @@ function createAtlas(city,sim,onPin){
     if(e.type!=='pointerup'||pan||s.race||s.trip||s.rescue)return;
     const q=local(e),x=map.x+q.x/scale,z=map.z+q.z/scale;
     const site=s.parked&&hypot(x-s.parked.x,z-s.parked.z)*scale<13?s.parked:
+      sunDiscs.find(v=>!(s.profile.discs&v.mask)&&hypot(x-v.x,z-v.z)*scale<10)||
       poi.find(v=>hypot(x-v.x,z-v.z)*scale<17);
     onPin(x,z,site);
   };

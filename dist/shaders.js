@@ -9,8 +9,8 @@ void main(){
 }`;
 
 const atmosphereGL=`
-uniform float time, day, dusk, rain, wet;
-uniform vec3 sun, light, eye;
+uniform float time, day, dusk, rain, wet, immersion;
+uniform vec3 sun, light, eye, subject;
 uniform mat3 basis;
 uniform vec2 lens;
 uniform sampler2D surface;
@@ -30,6 +30,16 @@ vec3 horizon(vec3 d){
   vec3 rgb=mix(vec3(.061,.118,.177),duskCol,day);
   rgb+=twilight()*mix(vec3(-.035,.025,.176),vec3(.361,.082,.097),pow(facing,4.));
   return mix(rgb,mix(vec3(.069,.085,.118),vec3(.559,.63,.69),day),rain*.84);
+}
+// Sky, underside of the wave mesh and the seabed must agree on the
+// colour of a long water column, even when the camera grazes the waves.
+vec3 seaFog(vec3 d){
+  float up=smoothstep(-.338,.68,d.y);
+  float edge=smoothstep(-.12,.34,d.y);
+  float facing=sat(dot(d,normalize(sun+vec3(.001,.68,.001))));
+  vec3 base=mix(vec3(.014,.158,.276),vec3(.12,.634,.673),up);
+  base+=vec3(.029,.087,.071)*edge*pow(facing,4.);
+  return base*(.227+.773*day)*(.6+.4*exp(-immersion*.058))*(1.-.126*rain);
 }
 vec3 skyTint(vec3 d){
   float h=max(d.y,.0), disk=distance(d,sun);
@@ -93,6 +103,9 @@ out vec4 frag;
 `+atmosphereGL+`
 void main(){
   vec3 d=normalize(basis*vec3((uv*2.-1.)*lens,1.));
+  if(immersion>.0){
+    frag=vec4(seaFog(d)*.69,0.);return;
+  }
   float l=distance(sun,d);
   vec3 rgb=cloudLayer(skyTint(d),d);
   float r=mix(.016,.022,day*dusk);
@@ -221,6 +234,20 @@ void main(){
         curved=true;
       }
     }
+    if(extra.w==21.){
+      float a=smoothstep(-.124,.209,v.z);
+      v.x+=a*.056*sin(motion.x-16.*v.z);
+      v*=motion.y;
+    }else if(extra.w==22.){
+      float a=smoothstep(-.29,1.42,v.z);
+      v.y+=a*.287*sin(motion.x-v.z*2.51);
+      v.yz=rotate(-.14*a*cos(motion.x-2.9))*(v.yz-vec2(-.047,1.12))+vec2(-.047,1.12);
+    }else if(extra.w==23.){
+      vec2 pivot=vec2(sign(v.x)*.221,extra.y);
+      float beat=.164+.679*sin(motion.x)+.116*sin(2.*motion.x);
+      v.xy=rotate(beat*sign(v.x))*(v.xy-pivot)+pivot;
+      v.z+=.107*cos(motion.x)*smoothstep(.23,.83,abs(v.x));
+    }
     if(extra.w>=14.&&extra.w<=20.){
       // Runabout steering leg, propeller, inclined rim, gauges and hands.
       vec3 d=v-extra.xyz;
@@ -255,6 +282,8 @@ void main(){
     vec2 n=vec2(uv.x-10.,uv.y-3.*sign(uv.y));
     vec3 h=vec3(n,sqrt(max(0.,1.-dot(n,n)))*sign(uv.y));
     if(extra.w==14.||extra.w==15.)h.xz=rotate(motion.y)*h.xz;
+    if(extra.w==23.)h.xy=rotate((.164+.679*sin(motion.x)+.116*sin(2.*motion.x))*sign(pos.x))*h.xy;
+    if(extra.w==21.)h.xz=rotate(.519*cos(motion.x-16.*pos.z)*smoothstep(-.124,.209,pos.z))*h.xz;
     h.yz=rotate(motion.z)*h.yz;
     h.xy=rotate(motion.w)*h.xy;
     normalHint=vec3(dot(h.xz,pose.zw),h.y,dot(h.zx,vec2(pose.z,-pose.w)));
@@ -268,6 +297,10 @@ void main(){
       normalHint=vec3(waves.x,1.,waves.z);
       wear=vec4(waves,seaDistance(world.xz));
     }
+  }
+  if(color.a==-28.){
+    world.x+=max(0.,pos.y)*.183*sin(1.823*time+1.379*world.z+.532*world.x);
+    world.z+=max(0.,pos.y)*.113*cos(2.127*time+.484*world.z);
   }
   if(color.a==-3.||color.a==-4.){
     world.x+=smoothstep(1.,11.,v.y)*.128*sin(time*1.42+pose.x*.32+pose.y*.13);
@@ -779,6 +812,65 @@ void main(){
   float mode=floor(tint.a+.5);
   vec3 albedo=tint.rgb, rgb=albedo;
   float emission=0.;
+  if(immersion>.0){
+    float depth=max(0.,-world.y-.42);
+    vec3 fog=seaFog(dir);
+    vec2 coords=world.xz+vec2(.59,.38)*world.y;
+    vec2 grit=texture(surface,coords*.122+time*vec2(-.017,.029)).rg-.5;
+    vec2 uv=coords+grit*.496+time*vec2(.251,-.16)-sun.xz*world.y*.47;
+    float j=texture(surface,uv*.126+vec2(.001,.018)*time).g;
+    float h=texture(surface,uv.yx*vec2(.172,.149)-vec2(.014,.023)*time).r;
+    float ridge=abs(j*.58+h*.42-.499);
+    float caustic=pow(1.-smoothstep(.001,.088,ridge),2.);
+    float near=1.-smoothstep(9.,25.,dist);
+    if(mode==4.){
+      // Refracted sky inside the cone. Outside it, grazing rays see the dark
+      // underside of the surface, with rippled highlights and the hull above.
+      vec3 lensN=normalize(vec3(normalHint.x+.26*grit.x,1.,normalHint.z+.26*grit.y));
+      float through=smoothstep(.557,.748,dot(dir,lensN));
+      vec3 ray=normalize(dir+lensN*.29);
+      float sunspot=pow(sat(dot(ray,sun)),239.)*day*(1.-rain);
+      rgb=mix(fog*(1.097+grit.r*.361),skyTint(ray)*vec3(.498,.839,.941),through);
+      rgb+=vec3(.914,.988,.971)*(sunspot*2.34+caustic*.136*through);
+      emission=sunspot;
+    }else{
+      if(mode==-27.){
+        vec3 detail=texture(surface,world.xz*.661).rgb;
+        float sand=sin(world.x*12.041+world.z*6.391+sin(world.z*.784)*2.9+j*1.241);
+        rgb=mix(albedo,vec3(.278,.456,.313),smoothstep(.467,.82,grit.x+.423));
+        rgb*=.813+.302*detail.r+.054*sand;
+        // Close sand carries a softened contact shadow below the swimmer.
+        vec2 shade=world.xz-subject.xz+sun.xz*.246;
+        rgb*=1.-.43*exp(-dot(shade,shade)*1.58)*near;
+      }
+      float ndl=.378+.625*sat(dot(n,normalize(vec3(sun.x*.46,.827,sun.z*.46))));
+      vec3 direct=mix(vec3(.173,.288,.392),vec3(1.206,1.137,1.113),day);
+      // A warm, narrow shoulder lamp recovers colour near the diver,
+      // particularly after dusk. Far objects still lose reds first.
+      float cone=smoothstep(.735,.978,dot(dir,basis[2]))*exp(-dist*.127);
+      float front=.36+.64*sat(dot(n,-dir));
+      float lamp=(1.-.717*day)*cone*(.67+front*.538);
+      vec3 water=vec3(.177,.574,.647);
+      vec3 diffuse=vec3(.163,.312,.342)*(.48+.52*day);
+      diffuse+=direct*ndl*(.666+caustic*near*.487)*(1.-.306*rain);
+      diffuse+=lamp*vec3(1.429,1.198,1.003);
+      vec3 color=rgb*diffuse;
+      if(mode==-29.){
+        float speckles=texture(surface,world.xz*3.695+world.y*1.29).g;
+        color*=.857+.422*speckles;
+        color+=albedo*vec3(.447,.218,.119)*(.418+.582*day);
+      }
+      if(mode==-15.)color+=vec3(.87,.717,.391)*pow(sat(dot(reflect(dir,n),sun)),22.);
+      if(mode==1.||mode==8.){color=albedo*1.47;emission=.82;}
+      vec3 atten=exp(-vec3(.083,.034,.021)*(dist+.28*depth));
+      rgb=mix(fog,color,atten);
+      rgb+=.071*water*pow(sat(1.-abs(dot(n,dir))),3.)*near;
+    }
+    float haze=1.-exp(-dist*(.031+rain*.029));
+    vec3 filtered=mix(rgb,fog,haze);
+    filtered=mix(filtered,fog,smoothstep(16.,32.,dist));
+    frag=vec4(max(filtered,vec3(0.))*.69,emission);return;
+  }
   if(mode==-26.){
     float f=1.-sat(abs(dot(n,dir)));
     float a=texture(surface,world.xz*.714+vec2(world.y*.21-time*1.574,time*.5)).g;
@@ -903,7 +995,7 @@ void main(){
     // grazing angles. Keep the darker tint on the lower body panels.
     if(enamel&&trim.x>.5){
       float u=smoothstep(.07,.873,1.-sat(-dot(n,dir))+.124*dot(n,light));
-      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):vec3(1.,.786,.189);
+      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):trim.x<4.5?vec3(1.,.786,.189):vec3(.078,.872,.693);
       float v=clamp(max(albedo.r,max(albedo.g,albedo.b))*1.628,.13,1.);
       albedo=mix(albedo*1.13,side*v,u);
       float flake=texture(surface,world.xz*1.82+world.y*vec2(.97,1.17)).b;
@@ -1258,7 +1350,21 @@ void main(){
     vec3 lensFlare=vec3(1.,.526,.183)*(halo+line*.25)+vec3(.105,.337,.391)*ghost*.168;
     c+=inFrame*day*visibility*lensFlare*(1.-rain)*(.55+.46*dusk);
   }
-  if(rain>.01){
+  if(immersion>.0){
+    vec3 ray=normalize(basis*vec3((uv*2.-1.)*lens,1.));
+    vec2 direction=ray.xz-sun.xz*ray.y*.521;
+    float light=0.;
+    // Sample the water column towards the surface for broad light shafts.
+    for(int i=0;i<5;i++){
+      float d=(float(i)+.38)*1.57;
+      vec2 cell=(eye.xz+direction*d+vec2(.219,.129)*time)*.059;
+      light+=smoothstep(.411,.82,textureLod(surface,cell,1.3).g)*smoothstep(d-.89,d+1.,z);
+    }
+    float scatter=(.59+.41*ray.y)*day*(1.-.87*rain);
+    c+=vec3(.074,.203,.185)*light*.172*scatter;
+    c*=vec3(.97,1.035,1.042)-dot(p,p)*.111;
+  }
+  if(rain>.01&&immersion<=.0){
     float streak=streaks(p,4.)+streaks(p*1.53,18.);
     c+=rain*streak*(.16+.098*day)*smoothstep(1.,7.,z);
   }
@@ -1303,6 +1409,12 @@ out vec4 frag;
 void main(){
   vec2 p=gl_PointCoord-.5;
   float rad=dot(p,p);
+  if(mist>.5&&tint.b>1.071){
+    float rim=exp(-abs(rad-.137)*61.);
+    float glint=exp(-dot(p+vec2(.142,.215),p+vec2(.142,.215))*307.);
+    float alpha=(.14*max(0.,1.-rad*6.)+.86*rim+glint)*tint.a;
+    frag=vec4(tint.rgb*(.33+.36*day)*alpha,alpha*.68);return;
+  }
   if(mist>.5){
     float body=1.-smoothstep(.0,.239,rad);
     float vapor=clamp(body*body*tint.a,0.,.54);

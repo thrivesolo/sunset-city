@@ -390,8 +390,8 @@ function renderer(canvas){
    }
    function common(camera=eye,b=axes,field=lens){
      gl.uniform1f(u.time,time);gl.uniform1f(u.day,day);gl.uniform1f(u.dusk,dusk);
-     gl.uniform1f(u.rain,rain);gl.uniform1f(u.wet,wet);
-     gl.uniform3fv(u.sun,sun);gl.uniform3fv(u.eye,camera);gl.uniform3fv(u.light,light);
+     gl.uniform1f(u.rain,rain);gl.uniform1f(u.wet,wet);gl.uniform1f(u.immersion,cam.submerged||0);
+     gl.uniform3fv(u.subject,focus);gl.uniform3fv(u.sun,sun);gl.uniform3fv(u.eye,camera);gl.uniform3fv(u.light,light);
      gl.uniform2fv(u.lens,field);gl.uniformMatrix3fv(u.basis,false,b.flat());
      sampler('atlas',0,atlas);sampler('surface',1,surface);sampler('irradiance',2,irradiance);
    }
@@ -407,7 +407,7 @@ function renderer(canvas){
    const visible=[],decals=[],casters=[],surroundings=[],planar=[];
    let ghost=null;
    for(const o of objects){
-     if(!o.g.n)continue;
+     if(!o.g.n||cam.submerged&&!o.sub&&!o.g.shore&&!o.g.yacht)continue;
      const dx=o.x-eye[0],dz=o.z-eye[2],ds=dx*dx+dz*dz,r=o.r;
      // The view from the wheel can see past the nearest block. Retain
      // entire facades instead of leaving gaps behind the hotel roofs.
@@ -455,7 +455,7 @@ function renderer(canvas){
      for(let o of items)draw(o);
      return matrix;
    }
-   if(instant||quality>0||frame%3===0){
+   if(!cam.submerged&&(instant||quality>0||frame%3===0)){
      select(probe);
      for(let i=0;i<(instant?6:quality===2?2:1);i++){
        gl.framebufferTexture2D(F,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+face,probe.tex,0);
@@ -468,7 +468,7 @@ function renderer(canvas){
    }
    const mirrorPlane=cam.wake||!cam.headlamp&&eye[0]>41?-.42:wet>.1||night>.01?-.034:-.42;
    const waterInView=eye[0]>-70||eye[0]<-342||abs(eye[2])>292;
-   const mirrorEnabled=quality>0&&(waterInView||wet>.01||night>.01||cam.pools?.[3]>0);
+   const mirrorEnabled=!cam.submerged&&quality>0&&(waterInView||wet>.01||night>.01||cam.pools?.[3]>0);
    let mirrorVP=view;
    if(mirrorEnabled){
      select(plane);
