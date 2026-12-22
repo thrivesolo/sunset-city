@@ -17,6 +17,9 @@ function citySeats(objects,props,guests){
       const b=bases.get(id);
       const area=abs(o.z-144)<21&&abs(o.x+144)<21?'Lagoon Park':o.x>18?'Promenade':street(o.x,o.z);
       place(o,0,.046,.081,PI,'bench',area,'observe',{fixture:b});
+    }else if(o.g.room){
+      const r=o.g.room;
+      for(const q of r.seats)place(o,q.x,q.z,q.y,q.yaw,q.kind,r.title,'dine',{side:q.side,drink:true,inside:r.kind});
     }else if(o.g.parasol){
       for(const s of [-1,1])place(o,s*1.03,.017,.04,PI,'lounge','Coral Beach','rest');
     }else if(o.g.dining){
@@ -43,6 +46,7 @@ function nearestSeat(seats,physics,p,radius=1.703){
   for(const q of seats){
     if(abs(p.x-q.x)>radius||abs(p.z-q.z)>radius||abs(p.y-q.y)>1.01)continue;
     if(q.fixture&&!physics.active(q.fixture))continue;
+    if(q.inside&&!physics.inside?.(p,q.inside))continue;
     const d=range2D(p,q);
     if(d<radius){radius=d;best=q}
   }
@@ -95,6 +99,15 @@ function seatedRest(s,physics,sound){
       return true;
     };
     let {x,z}=v.origin;
+    // After sliding off a high stool the resting heel can be a few
+    // millimetres inside the standing clearance. Back up into the aisle.
+    if(q.inside&&!clear(x,z)){
+      const angle=atan2(x-q.x,z-q.z);
+      for(let i=1;i<=5;i++){
+        const u=x+sin(angle)*.064*i,w=z+cos(angle)*.064*i;
+        if(clear(u,w)){x=u;z=w;break}
+      }
+    }
     if(!clear(x,z))search:for(let d of [1.13,1.61,2.381,3.454,4.953]){
       for(let j=0;j<16;j++){
         const a=q.yaw+TAU*j/16,u=q.x+d*sin(a),w=q.z-d*cos(a);
@@ -129,16 +142,16 @@ function takeSeat(s,city,physics,sound,vehicle){
   const service=seatedRest(s,physics,sound);
   let seat;
   function near(p){
-    seat=nearestSeat(city.seats,physics,p);
+    seat=nearestSeat(city.seats,physics,p,s.inside?.kind==='diner'?2.049:1.703);
     if(!seat||vehicle())return false;
-    destination.label=seat.drink?'Sit at table':seat.pose==='rest'?'Use lounger':'Sit on bench';
+    destination.label=seat.kind==='counter'?'Take a stool':seat.kind==='booth'?'Take a booth':seat.drink?'Sit at table':seat.pose==='rest'?'Use lounger':'Sit on bench';
     return true;
   }
   const destination={...service,near,kind:'seat',start:p=>service.start(seat,p)};
   return destination;
 }
 function seatedModel(v,p,human,time){
-  const pose=v.sip?'sip':v.seat.pose;
+  const pose=v.sip?(v.seat.inside==='diner'?'malt':'sip'):v.seat.pose;
   const phase=v.sip?v.sip*TAU:pose==='rest'?0:time*.831;
   if(v.age<.587&&!v.sip&&pose!=='rest'){
     const k=ease01(v.age/.587),a=v.origin;

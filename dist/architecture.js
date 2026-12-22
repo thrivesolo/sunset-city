@@ -73,9 +73,13 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
     return displays[key%displays.length];
   }
   // Recessed storefronts and shadowed foundation.
-  if(shop)box(0,base/2,-.916,w-inset*2,base,d-inset*2-1.832,'#1d394b');
+  g.room=walkInSite(site,w,d,base);
+  if(g.room||shop){
+    const cut=g.room?g.room.depth-inset:1.832;
+    box(0,base/2,-cut/2,w-inset*2,base,d-inset*2-cut,'#1d394b');
+  }
   else course(base/2,base,-inset,'#1d394b');
-  course(.19,.38,-.39,ink);
+  if(!g.room)course(.19,.38,-.39,ink);
   course(base-.20,.40,-.25,ink);
   faces.forEach(({L,slab,panel},i) => {
     const n = 2*Math.floor(L/(shop?9.8:11.6))+1;
@@ -83,6 +87,10 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
     for (let j=0;j<n;j++) {
       const x = (j-(n-1)*.5)*pitch, y=.38+H/2, b=pitch-.20;
       const door = i===0 && j===Math.floor(n/2);
+      if(g.room&&door){
+        random(); // Preserve the remaining window pattern for this site.
+        openEntrance(g,front,pitch,base,ink,trim);continue;
+      }
       if(shop&&i===0&&!door){
         shopWindow(g,front,x,b,base,d,roomFor(i,j,n),j,j<n/2?-1:1,n);
         continue;

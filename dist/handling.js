@@ -212,7 +212,8 @@ function createCollisionWorld(city){
     }
     return len;
   }
-  return {clear,near,footprints,translate,elevation,landingHeight,cameraDistance,active,disable};
+  const inside=(p,kind)=>roomAt(city,p.x,p.y,p.z)?.kind===kind;
+  return {clear,near,footprints,translate,elevation,landingHeight,cameraDistance,active,disable,inside};
 }
 
 // Longitudinal velocity and lateral velocity are stored in the car's own

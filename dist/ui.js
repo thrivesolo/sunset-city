@@ -135,6 +135,7 @@ function start(){
       }
     }
     audio.update({speed:roadSpeed(p),throttle:p.kind==='boat'||p.cruise?p.throttle:c.gas,burnout:p.burnout||0,vehicle:s.vehicle?.kind||null,police:s.heat,
+      indoor:s.camera.indoor,record:s.inside?.kind==='diner'?s.jukebox:0,
       submerged:s.camera.submerged,distanceToSea:shore,paused:!!layer||document.hidden||blurred||graphicsLost,enabled:s.enabled,station:s.station,
       spray:sim.fixtures.soundLevel,plane:!!p.flight,aloft:!!(p.flight&&p.airborne),runabout:!!p.body?.g.kestrel,slam:p.slam||0,weather:s.weather,rain:s.rain,wet:s.wet,gear:p.gear||0,rpm:p.rpm||0,slip:p.slip||0,
       shift:p.shiftTime||0,surface:p.surface,nearest,pan,relative,closing,patrolPan,patrolDistance,
@@ -206,7 +207,7 @@ function start(){
   }
   function pauseDetails(){
     const p=sim.player(),name=s.visit?.name|| (s.fishing?'Pier fishing':s.ride?'Sundial Wheel':vesselName(p)|| (p.swim?'Swimming':'On foot'));
-    uiText($('where').querySelector('b'),s.race?.course.name||street(p.x,p.z));
+    uiText($('where').querySelector('b'),s.race?.course.name||s.inside?.title||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
     set('dispatchName',p.flight?'Sky Trail':p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
     $('abandon').hidden=!s.race;

@@ -25,11 +25,18 @@ function shopWindow(g,front,x,w,base,d,room,i,side,n){
   const out=-.184,back=-2.266;
   // Face windows use a physical bay in front of the parallax room. This
   // puts tables, stock, lighting and customers behind the reflective pane.
-  panel(x,center,back,w,bay,'}'+window);
-  const group=2*(64+room+(i%2)*16);
-  for(let k=g.n-54;k<g.n;k+=9)g.raw[k+7]+=group;
-  slab(x,sill/2,-1.091,w+.068,sill,2.292,ink);
-  slab(x,sill-.047,-1.096,w+.072,.108,2.53,ivory);
+  if(!g.room){
+    panel(x,center,back,w,bay,'}'+window);
+    const group=2*(64+room+(i%2)*16);
+    for(let k=g.n-54;k<g.n;k+=9)g.raw[k+7]+=group;
+  }
+  if(g.room){
+    slab(x,sill/2,-.126,w+.068,sill,.384,ink);
+    slab(x,sill-.047,-.136,w+.072,.108,.466,ivory);
+  }else{
+    slab(x,sill/2,-1.091,w+.068,sill,2.292,ink);
+    slab(x,sill-.047,-1.096,w+.072,.108,2.53,ivory);
+  }
   slab(x,sill+.051,-.104,w+.034,.096,.285,steel);
   slab(x,sill*.461,.054,w-.111,.077,.054,type==='streamline'?steel:ivory);
   slab(x,(top+base)/2,-1.11,w+.15,base-top,2.355,ink);
@@ -125,7 +132,8 @@ function retail(g,site,{w,d,h,name,seed,variant,base,wall,trim,ink,faces,course}
       for(let j of [-1,1]){
         f.slab(j*(f.L/2-.73),y,.144,.54,h-base-.33,.308,steel);
         f.slab(j*(f.L/2-.73),y,.307,.159,h-base-.39,.061,edge);
-        for(let k=0;k<4;k++)f.slab(0,.071+k*.121,.157,f.L-.488,.057,.105,steel);
+        if(!g.room||f!==front)
+          for(let k=0;k<4;k++)f.slab(0,.071+k*.121,.157,f.L-.488,.057,.105,steel);
       }
     }
     const marquee=10.847;
@@ -446,7 +454,7 @@ function tradingDistrict(objects,place,geo,guests){
     const point=(x,y,z)=>({x:o.x+c*x+s*z,y:o.y+y,z:o.z+c*z-s*x});
     const panes=place(b.glazing,o.x,o.z,o.a,o.y,23,122);
     panes.decal=panes.transparent=true;
-    const display=panes.display={sn:s,cs:c};
+    const display=panes.display=b.room?null:{sn:s,cs:c};
     for(const sign of b.shopSigns){
       const g=cached(sign.model,sculpture,shopSigns[sign.model]);
       const pos=point(sign.x,sign.y,sign.z);

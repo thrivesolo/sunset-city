@@ -155,6 +155,7 @@ function createDashboard(sim,atlas,options){
     uiText($('paceLabel'),[s.slow?'¼ SPEED':'',s.practice?(touch?'STUNT PRACTICE  ·  MENU TO RETURN':'STUNT PRACTICE  ·  T RETRY  ·  U EXIT'):
       p.overturned?'T  ·  RECOVER':''].filter(Boolean).join('  /  '));
     if(mode==='walk'){
+      uiText($('enter'),s.inside?'Interact':'Enter');
       uiText(crouch,p.crouch?'Stand':'Crouch');
       uiText($('duckHint').querySelector('span'),p.crouch?'Stand':'Crouch');
     }
@@ -268,7 +269,7 @@ function createDashboard(sim,atlas,options){
     $('audio').setAttribute('aria-pressed',String(s.enabled));
     $('radioLine').hidden=!s.station||!car||!s.enabled||!!r;
     if(!$('radioLine').hidden)uiText($('radioLine').querySelector('span'),stationNames[s.station]);
-    let district=zone(p.x,p.z),road=street(p.x,p.z);
+    let district=zone(p.x,p.z),road=s.inside?.title||street(p.x,p.z);
     if(district===road)district=district==='Ocean Drive'?'Coral Beach':'Coral Bay';
     uiText($('district'),district);uiText($('street'),road);
     uiText($('heading'),direction(car?p.yaw:s.camera.yaw));
@@ -337,8 +338,8 @@ function createDashboard(sim,atlas,options){
     if(p.swim)uiText(exit,disc?.ready?'Take':'Board');
     if(p.swim)exit.hidden=!disc?.ready&&!sim.closest();
     if(mode==='walk'||mode==='fishing'){
-      uiText(exit,destination?.kind==='seat'?'Sit':destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
-      exit.hidden=!!s.fishing;
+      uiText(exit,destination?.kind==='seat'?'Sit':destination?.kind==='jukebox'?'Record':destination?'Visit':s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
+      exit.hidden=!!s.fishing||!!s.inside&&!destination;
     }
     const ready=s.visit||destination||disc?.ready||rescue?.ready||valve||fishing||ride||sim.closest();
     $('feet').hidden=!ready;
@@ -491,7 +492,7 @@ function seatedDisplay(v,touch,pad,slide,crouch,sprint,hour){
   const time=touch?'Wait':pad?'A':'Space',sip=touch?'Sip':pad?'B':'X',look=touch?'Camera':pad?'RB':'C';
   const drink=v.seat.drink;
   uiText($('watchName'),v.seat.name);
-  uiText($('watchCount'),v.skip?'Time lapse':v.sip?'Fresh citrus':v.first?'First person':'Seated');
+  uiText($('watchCount'),v.skip?'Time lapse':v.sip?(v.seat.inside==='diner'?'Strawberry malt':'Fresh citrus'):v.first?'First person':'Seated');
   uiText($('watchCue'),'Hold '+time+' to pass time');
   uiText($('watchHelp'),drink?sip+' to sip  ·  '+look+' for view':look+' for view  ·  '+(touch?'Drag':pad?'Stick':'A / D')+' to look');
   $('station').querySelector('em').style.transform='scaleX('+(v.sip||hour/24)+')';

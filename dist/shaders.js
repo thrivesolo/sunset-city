@@ -364,6 +364,7 @@ void main(){
 const meshInputs=leafMaskGL+`
 in vec3 world,normalHint;
 uniform sampler2D atlas,irradiance;
+uniform vec4 dinerRoom;
 uniform vec4 vehicle;       // brake, active lights, siren, directional signal phase
 uniform float signalPhase;
 out vec4 frag;
@@ -1045,6 +1046,18 @@ void main(){
   ambient+=rain*day*vec3(.082,.09,.099);
   vec3 sunlight=mix(vec3(.123,.159,.222),direct,day)*(1.-rain*.8);
   vec3 lit=ambient+sunlight*incidence*shadow;
+  // The counter lamps are on at noon as well as at night. The shell casts
+  // a real shadow. A row of low warm lights models the short throw inside.
+  vec2 room=world.xz-dinerRoom.xy;
+  if(world.y>.134&&world.y<3.506&&all(lessThan(abs(room),dinerRoom.zw))){
+    vec3 pendant=vec3(2.314*round(room.x/2.314)-room.x,2.392-world.y,-2.17-room.y);
+    float illumination=max(0.,dot(n,normalize(pendant+vec3(.001))));
+    float spots=(1.-smoothstep(.7,3.1,length(pendant)))*(.28+.68*illumination);
+    float rail=exp(-1.52*abs(room.y+2.273));
+    float wall=smoothstep(4.,6.12,-room.y)+smoothstep(10.7,14.,abs(room.x));
+    lit=ambient*.52+vec3(1.,.787,.582)*(.431+spots*.59+.128*wall+.106*height)
+       +vec3(.091,.017,.009)*rail+sunlight*incidence*shadow*.571;
+  }
   float occlusion=lightMap.a*(1.-smoothstep(.13,1.28,world.y))*.45;
   float night=nightfall();
   vec3 ref=reflect(dir,n);

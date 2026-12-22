@@ -8,7 +8,7 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
   const coupeSeat=action==='coupeSeat',coupe=action==='pilot'||action==='rider';
   const jump=action==='jump',land=action==='land',swim=action==='swim'||action==='help',seat=action==='seat'||coupeSeat;
   const impact=action==='impact',stumble=action==='stumble',dodge=action==='dodge';
-  const sipping=action==='sip';
+  const malt=action==='malt',sipping=action==='sip'||malt;
   const rest=action==='rest',dine=action==='dine'||action==='observe'||sipping,passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
   const random=rng(seed+127);
   const pick=list=>list[(floor(random()*1048576)%list.length)];
@@ -604,7 +604,8 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     }else if(dine){
       const gesturing=action==='dine'&&seed%3===0&&s<0;
       wrist=action==='observe'?[s*.129,1.048,-.311]:gesturing?[s*.158,1.309,-.331]:[s*.159,.941+.275/sy,-.414];
-      if(sipping&&s>0)wrist=lerp([.196,1.278,-.416],[.081,1.448,-.309],tasting);
+      if(sipping&&s>0)wrist=lerp(malt?[.225,1.172,-.515]:[.196,1.278,-.416],
+        malt?[.084,1.414,-.309]:[.081,1.448,-.309],tasting);
       elbow=joint(shoulder,wrist,[s*.31,-1,.054],.309,.267);
     }
     if(impact){elbow[1]=max(.072,elbow[1]);wrist[1]=max(.079,wrist[1])}
@@ -654,11 +655,16 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       const cup=(x,y,z)=>[center[0]+x-.018*tasting,center[1]+y-.027*tasting,
         center[2]+z+y*.379*tasting];
       const rim=(height,r)=>loop(10,(x,z)=>cup(x*r,height,r*z));
-      loft([rim(-.102,.044),rim(-.093,.048),rim(.029,.058),rim(.061,.062),
+      if(malt){
+        loft([rim(-.113,.057),rim(-.104,.058),rim(-.096,.031),rim(-.081,.035),rim(.042,.058),
+          rim(.069,.072),rim(.081,.069),rim(.091,.057),rim(.121,.039),rim(.132,.012)],
+          ['#e6f7fc','#bed2da','#eaf2f5','#ec8694','#ffbca7','#fff6da','#e9e1cb','#fff4dd','#fff8f1'],true);
+        strap(cup(.029,.112,.008),cup(.032,.137,.004),.021,.018,'#c32832',8);
+      }else loft([rim(-.102,.044),rim(-.093,.048),rim(.029,.058),rim(.061,.062),
         rim(.074,.066),rim(.087,.064)],['#f3ede1','#e49326','#ffbf45','#f8f0c9','#ee8b37'],true);
       strap(cup(0,.079,.018),cup(-.041,.177,.072),.005,.005,'#ea6b70',6);
-      strap(cup(-.041,.177,.072),cup(-.049,.173,.119),.005,.005,'#fff8db',6);
-      strap(cup(.04,.081,-.012),cup(.045,.081,-.015),.039,.039,'#91cb48',10);
+      strap(cup(-.041,.177,.072),cup(-.049,malt?.207:.173,.119),.005,.005,'#fff8db',6);
+      if(!malt)strap(cup(.04,.081,-.012),cup(.045,.081,-.015),.039,.039,'#91cb48',10);
     }
     if(near){
       const palmRows=[[0,.028,.031],[.035,.029,.042],[.066,.026,.043],[.085,.022,.041],[.098,.019,.038]];

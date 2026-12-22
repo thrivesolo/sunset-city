@@ -19,6 +19,7 @@ function game(city,sound,notify,profile=driverHistory()){
   // and steering uniforms belong to the current simulation only.
   const moored=new Map(city.boats.map(o=>[o,{...o}]));
   const optic={...city.objects.find(o=>o.g.optic)};
+  const shifts=restaurantStaff(city.rooms);
   const objects=city.objects.map(o=>moored.get(o)||(o.g.optic?optic:o));
   const network=makeRoadNetwork(),physics=createCollisionWorld(city);
   const boats=Array.from(moored.values(),launchCraft),shipping=localShipping(boats,sound);
@@ -28,7 +29,7 @@ function game(city,sound,notify,profile=driverHistory()){
   const fx=roadEffects(),wake=wakeTrail(),wheel=wheelRide(objects);
   const state={
     profile,plane,tour:null,skill:stunts.meter,trip:null,rescue:null,receipt:null,departure:null,boats,hour:timePresets[2],wet:.57,rain:0,weather:0,elapsed:0,vehicle:null,ped:null,roster,crowd,pursuit,
-    practice:null,slow:false,mode:0,assist:1,parked:null,heat:0,heatTime:0,pinned:0,station:0,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
+    practice:null,slow:false,mode:0,assist:1,parked:null,heat:0,heatTime:0,pinned:0,station:0,jukebox:1,enabled:true,camera:{},waypoint:null,route:null,dayCycle:true,
     looking:0,offset:0,tilt:0,started:false,shake:0,horn:0,odometer:0,reduceMotion:false,worldTime:0,
     visit:null,fishing:null,analog:{throttle:0,brake:0,x:0,y:0},race:null,ride:null,showGhost:true
   };
@@ -353,6 +354,7 @@ function game(city,sound,notify,profile=driverHistory()){
     if(state.visit){if(!visits.interact())leaveVisit();return}
     const destination=visits.near();
     if(destination){
+      if(destination.quick){destination.quick();return}
       changeSeat=cameraTarget=null;
       align(state.ped.yaw);visits.start(destination);
       return;
@@ -409,6 +411,7 @@ function game(city,sound,notify,profile=driverHistory()){
       notify('Find space to exit');return;
     }
     car=closest();
+    if(!car&&state.inside){notify(state.inside.hint);return}
     if(!car){notify(state.ped.swim?'Swim closer to a boat':'Move closer to a stopped car');return}
     if(car.route){heat(1);traffic.unlock(car)}
     changeSeat=null;
@@ -671,6 +674,12 @@ function game(city,sound,notify,profile=driverHistory()){
     state.shake*=Math.exp(-8.81*dt);spring(dt);
     if(state.started&&state.dayCycle&&!state.race)state.hour=(state.hour+dt/62)%24;
     const p=player(),control=controls();
+    const room=state.ped&&roomAt(city,p.x,p.y,p.z);
+    if(room!==state.inside){
+      if(room?.kind==='diner')sound.cue?.('arrive');
+      state.inside=room;
+    }
+    shifts.step(p,dt,state.elapsed,state.visit);
     context.wet=state.wet;context.assist=state.assist;
     if(state.vehicle&&p.kind!=='boat')cruiseControl(p,control,state,network,physics);
     // The brake holds a parked car inside the pickup zone. A short tap of
@@ -788,6 +797,7 @@ function game(city,sound,notify,profile=driverHistory()){
     }
     if(state.visit){
       state.camera=visits.camera(pose(state.ped,k),aspect,photo,k);
+      if(roomAt(city,...state.camera.pos))state.camera.indoor=true;
       return state.camera;
     }
     if(state.fishing&&!photo){
@@ -972,6 +982,7 @@ function game(city,sound,notify,profile=driverHistory()){
       cam.pitch=mix(from.pitch,cam.pitch,k);
     }
     if(photo){arm=oldArm;camHeight=oldHeight;cameraTarget=oldTarget}
+    cam.indoor=!!roomAt(city,...cam.pos);
     state.camera=cam;return cam;
   }
 
@@ -984,6 +995,7 @@ function game(city,sound,notify,profile=driverHistory()){
    marker.motion[2]=.104*sin(waterTime*1.362)*(.433+state.rain);
    marker.motion[3]=.127*sin(waterTime*1.907+.913)*(.54+state.rain);
    out.push(marker);
+   visibleDoors(out,city.rooms,p,state.camera.pos);
    fixtures.draw(out,p);trail.draw(out,getG);
    for(const b of boats){
      const t=pose(b,k);
@@ -1234,6 +1246,7 @@ function game(city,sound,notify,profile=driverHistory()){
    if(!closed){
      const time=renderTime(k);
      coastalVisitors(p,time,city.guests,boats,human,state.rain);
+     shifts.draw(p,human,time);
      pierVisitors(p,time,human,state.rain);
      wheel.occupants(p,time,state.ride,human);
    }

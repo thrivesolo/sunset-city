@@ -72,6 +72,7 @@ function renderer(canvas){
  gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeInteriors());
  gl.generateMipmap(T);anisotropy(interiors,4);
  let irradiance,written=0;
+ const interiorsLit=new Map();
  const sheet=document.createElement('canvas');
  const signScale=gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096?1:.5;
  sheet.width=2048*signScale;sheet.height=4096*signScale;
@@ -397,7 +398,10 @@ function renderer(canvas){
    const light=norm([sun[0],max(.39,sun[1]*1.29),sun[2]]);
    const focus=cam.subject||[eye[0]+forward[0]*6,1.22,eye[2]+forward[2]*6];
    const night=max(1-day,rain*.31);
-   if(!irradiance)irradiance=fillTexture(1024,streetIrradiance(objects));
+   if(!irradiance){
+     irradiance=fillTexture(1024,streetIrradiance(objects));
+     for(const {g} of objects)if(g.lighting)interiorsLit.set(g.lighting.kind,g.lighting.bounds);
+   }
    updateAtlas();
    main.resize(w,h);
    const probeSize=[96,160,256][quality];
@@ -530,6 +534,7 @@ function renderer(canvas){
    sampler('nearMap',3,closeShadow.tex);sampler('farMap',4,farShadow.tex);
    sampler('probe',5,probe.tex,C);sampler('mirrorTex',6,plane.tex);sampler('interiors',7,interiors);
    sampler('rearView',8,rear.tex);sampler('display',9,displayTexture);
+   gl.uniform4fv(u.dinerRoom,interiorsLit.get('diner')||still);
    gl.uniform4fv(u.tailLight,cam.tailLight||still);
    gl.uniform4fv(u.playerLights,cam.damage?.lamps||intact);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);
@@ -571,6 +576,7 @@ function renderer(canvas){
      gl.uniform2f(u.axis,i%2?0:1.06/t.w,i%2?1.06/t.h:0);quad();
    }
    select(null);use(finish);common();
+   if(cam.indoor)gl.uniform1f(u.rain,0);
    sampler('frameTex',0,main.tex);sampler('depthTex',1,main.z);
    sampler('bloomTex',2,blurred[1].tex);sampler('veilTex',3,blurred[3].tex);
    gl.uniform2f(u.pixel,1/w,1/h);

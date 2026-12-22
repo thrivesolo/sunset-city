@@ -403,7 +403,7 @@ function createSound() {
     const rev=boat?bound(((state.rpm||795)-795)/(state.plane?2045:state.runabout?5475:3955),0,1):bound(((state.rpm||876)-876)/6494,0,1);
     const factor=boat?(state.plane?1.133:state.runabout?1.241:.772):vehicle==='classic'?.872:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
     const pitch=factor*(27.1+rev*87.3+power*1.41+.43*Math.sin(now*21.6)+.23*Math.sin(now*13.8));
-    const shore=bound(1-(state.distanceToSea??300)/138,0,1);
+    const shore=bound(1-(state.distanceToSea??300)/138,0,1)*(state.indoor?.16:1);
     edgeSounds(now,state,shore,rev);
     const shifting=state.shift>0||now-shiftAt<.09;
     const ratios=state.plane?[.526,1,1.501,2.991,4.52]:[1,1.004,2.002,3.01,8.003];
@@ -427,14 +427,14 @@ function createSound() {
     const wave=Math.sin(now*.79)*.32+Math.sin(now*1.18)*.13;
     glide(gust.frequency,1020+760*wave,.19);
     glide(ocean.gain,shore*(.7+wave)*(vehicle?.068:.159)*(cabin?.39:1),.25);
-    glide(rainfall.gain,((state.rain||0)+(state.spray||0)*2.33)*(cabin?.024:.054),.28);
+    glide(rainfall.gain,((state.rain||0)+(state.spray||0)*2.33)*(state.indoor?.008:cabin?.024:.054),.28);
     glide(roof.frequency,cabin?621:1770,.22);
     const wail=756+252*Math.sin(now*(wanted>2?5.6:3.3));
     glide(alarm.frequency,wail,.025);glide(overtone.frequency,wail*2,.025);
     const closeness=bound(1-(state.patrolDistance??90)/113,0,1);
     glide(siren.gain,wanted?(.006+.039*closeness)*(cabin?.68:1):0,.2);
     if(patrol.pan)glide(patrol.pan,state.patrolPan||0,.113);
-    schedule(vehicle&&(state.station===1||state.station===2)?state.station:0,now);
+    schedule(state.record||(vehicle&&(state.station===1||state.station===2)?state.station:0),now);
   }
   return {unlock,update,horn,hail,impact,indicator,parking,roadKnock,door,step:footstep,reel,cue,buoy,drink};
 }
