@@ -386,6 +386,34 @@ function ferris(g) {
   // Splayed frames leave the full wheel and suspended cars free to rotate.
   g.box(0,.3,0,23,.6,11.8,teal);
   g.box(0,.65,0,23.11,.18,11.98,white);
+  g.box(0,.739,0,22.98,.017,11.58,'w#c99971');
+  for(let s of [-1,1]){
+    const z=s*5.849;
+    for(let x of [-7.1,7.1]){
+      g.box(x,.811,z,8.6,.13,.225,'#166377');
+      for(let y of [1.172,1.665])g.box(x,y,z,8.6,.055,.064,white);
+      for(let k=-3;k<=3;k++)g.box(x+1.384*k,1.29,z,.076,1.08,.078,teal);
+    }
+    // Embarkation stairs on both sides, with yellow nosings.
+    for(let i=0;i<5;i++){
+      const d=5.89+i*.328;
+      g.box(0,.382-i*.074,s*d,5.811,.747-i*.148,.369,teal);
+      g.box(0,.761-i*.148,s*d,5.842,.034,.366,white);
+      g.box(0,.782-i*.148,s*(d+.121),5.842,.014,.094,'#e89d1c');
+    }
+    for(let x of [-2.822,2.822]){
+      g.rod([x,1.673,z],[x,.967,z+1.432*s],.064,.064,teal,7);
+      for(let i of [0,1])g.box(x,1.265-.7*i,z+i*1.422*s,.072,1.09,.087,teal);
+    }
+    // An enamel sun dial between inlaid concentric circles.
+    for(let i=0;i<24;i++){
+      const c=i%3===0?'*#ffcf6a':white;
+      g.tri(p(2*i-.58,1.875,s*3.995),p(2*i,2.34,s*3.995),p(2*i+.58,1.875,s*3.995),c);
+    }
+    g.rod([0,h,s*4.003],[0,h,s*4.056],1.362,1.362,'#16415d',32);
+    g.rod([0,h,s*4.042],[0,h,s*4.083],1.203,1.203,'!#ff9954',32);
+    for(let i=0;i<4;i++)g.box(0,h-.693+.215*i,s*4.107,2.16+.096*i,.057,.037,'#16415d');
+  }
   for(const side of [-1,1]) {
     for(const foot of [-1,1]) {
       g.box(foot*9.6,1.33,side*4.9,2.26,1.44,2,white);
@@ -400,18 +428,24 @@ function ferris(g) {
       const col=lights[Math.floor(i/4)%3];
       g.quad(p(i,18.68,z),p(i+1,18.68,z),p(i+1,18.26,z),p(i,18.26,z),white);
       g.quad(p(i,18.62,z*1.012),p(i+1,18.62,z*1.012),p(i+1,18.47,z*1.012),p(i,18.47,z*1.012),col);
-      g.quad(p(i,16.64,z),p(i+1,16.64,z),p(i+1,16.43,z),p(i,16.43,z),teal);
-      g.quad(p(i,i%2?16.55:18.42,z),p(i,i%2?16.69:18.58,z),p(i+1,i%2?18.59:16.71,z),p(i+1,i%2?18.45:16.57,z),white);
+      // Anchor the spoke pairs midway between gondolas. The cross braces
+      // meet the inner rim below the car, clear of the passengers' sightline.
       const rim=z*1.058;
-      g.quad(p(i,16.61,rim),p(i+1,16.61,rim),p(i+1,16.452,rim),p(i,16.452,rim),'*#81f2ff');
-      if(i%2===0) {
+      g.quad(p(i,15.43,z),p(i+1,15.43,z),p(i+1,15.19,z),p(i,15.19,z),teal);
+      g.quad(p(i,15.365,rim),p(i+1,15.365,rim),p(i+1,15.221,rim),p(i,15.221,rim),'*#81f2ff');
+      g.quad(p(i,i%2?15.26:13.32,z),p(i,i%2?15.41:13.436,z),p(i+1,i%2?13.446:15.41,z),p(i+1,i%2?13.33:15.26,z),white);
+      if(i%2){
         for(let j=0;j<4;j++){
-          const l=2.6+j*3.76,u=l+3.64;
-          const v=lights[(i/2+floor(j/2))%3].slice(1);
+          const l=2.6+j*3.182,u=l+3.06;
+          const v=lights[(floor(i/2)+floor(j/2))%3].slice(1);
           g.quad(p(i-.37/l,l,rim),p(i+.37/l,l,rim),p(i+.37/u,u,rim),p(i-.37/u,u,rim),'*'+v);
         }
         g.quad(p(i-.043,18.49,z),p(i+.043,18.49,z),p(i+.42,1.26,z*.69),p(i-.42,1.26,z*.69),white);
-        g.quad(p(i+1.945,16.43,z),p(i+2.055,16.43,z),p(i+.37,2.89,z*.73),p(i-.37,2.89,z*.73),steel);
+        g.quad(p(i+1.945,15.23,z),p(i+2.055,15.23,z),p(i+.37,2.89,z*.73),p(i-.37,2.89,z*.73),steel);
+        for(let a of [-1,1])g.rod(p(i,17.12,z),p(i+.467*a,18.38,z),.039,.054,teal,5);
+      }else{
+        g.rod(p(i,18.45,z),p(i,18.45,z*1.155),.244,.213,teal,10);
+        g.rod(p(i,18.45,z*1.154),p(i,18.45,z*1.181),.134,.132,'*#fff0b6',9);
       }
     }
     });
@@ -432,8 +466,17 @@ function ferris(g) {
     g.box(x,y,0,.24,.22,3.52,white);
     g.box(x,y-.25,0,.22,.48,.26,steel);
     g.box(x,y-.54,0,2.58,.21,2.85,col);
-    g.box(x,y-1.19,0,2.23,1.16,2.54,'+#24566e');
-    g.box(x,y-1.84,0,2.33,.21,2.63,'*#ffe0a3');
+    g.box(x,y-2.121,0,2.185,.164,2.41,'#353b4e');
+    g.box(x,y-1.842,0,1.985,.346,.593,'#24566e');
+    g.box(x,y-1.646,0,2.047,.108,.694,'#e6a851');
+    for(let j of [-1,1]){
+      g.box(x+1.083*j,y-1.973,0,.093,.245,2.492,'#2a6470');
+      g.box(x,y-1.978,1.206*j,2.207,.266,.08,'#2a6470');
+    }
+    for(const j of [-1,1]){
+      g.box(x,y-1.811,j*1.258,2.331,.09,.069,'*#ffe0a3');
+      g.box(x+1.106*j,y-1.811,0,.074,.09,2.528,'*#ffe0a3');
+    }
     g.box(x,y-.632,0,2.41,.061,2.76,'*#ffdfaf');
     for(const s of [-1,1]){
       const z=s*1.261;
@@ -444,7 +487,10 @@ function ferris(g) {
       }
     }
     g.box(x,y-2.19,0,2.24,.59,2.52,col);
-    for(const s of [-1,1])g.box(x,y-1.17,s*1.284,.12,1.17,.08,white);
+    for(const s of [-1,1]){
+      for(const k of [-1,1])g.box(x+k*.861,y-1.17,s*1.284,.058,1.17,.073,white);
+      g.box(x,y-2.221,s*1.274,1.493,.184,.059,white);
+    }
     });
   }
 }

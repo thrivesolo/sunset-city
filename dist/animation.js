@@ -5,7 +5,7 @@
 function characterRenderer(getG,elevation=ground){
   const buffers=[],sampleCache=new Map();
   let index=0,x=0,z=0,time=0;
-  const once=new Set(['jump','land','seat','coupeSeat','dodge','impact','stumble']);
+  const once=new Set(['jump','land','seat','coupeSeat','cast','dodge','impact','stumble']);
   function begin(camera,t){
     index=0;x=camera[0];z=camera[2];time=t;
   }

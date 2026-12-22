@@ -73,11 +73,13 @@ function renderer(canvas){
  gl.generateMipmap(T);anisotropy(interiors,4);
  let irradiance,written=0;
  const sheet=document.createElement('canvas');
- sheet.width=sheet.height=2048;
+ const signScale=gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096?1:.5;
+ sheet.width=2048*signScale;sheet.height=4096*signScale;
  function updateAtlas(){
    if(written===labelList.length)return;
-   if(labelList.length>256)throw Error('Sign atlas capacity exceeded');
+   if(labelList.length>512)throw Error('Sign atlas capacity exceeded');
    const b=sheet.getContext('2d');
+   b.setTransform(signScale,0,0,signScale,0,0);
    b.textAlign='center';b.textBaseline='middle';
    for(;written<labelList.length;written++){
      const [text,fg,bg,style]=labelList[written],x=written%8*256,y=floor(written/8)*64;

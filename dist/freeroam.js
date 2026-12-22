@@ -2,11 +2,12 @@
 // Distance in metres. The profile contains only local play statistics.
 // Select known keys so older or malformed saves cannot change game logic.
 function driverHistory(saved){
-  const data={bestChain:0,bestDrift:0,bestJump:0,drive:0,walk:0,sail:0,fares:0,tips:0,rescues:0,rescuePay:0,cleanRescues:0,discs:0,deepest:0,flight:0,peakHeight:0,landings:0,softLandings:0,flyby:0};
+  const data={bestChain:0,bestDrift:0,bestJump:0,drive:0,walk:0,sail:0,fares:0,tips:0,rescues:0,rescuePay:0,cleanRescues:0,discs:0,deepest:0,flight:0,peakHeight:0,landings:0,softLandings:0,flyby:0,catches:0,species:0,bestFish:0};
   for(let k of Object.keys(data)){
     const n=saved?.[k];
     if(Number.isFinite(n)&&n>=0&&n<=1e9)data[k]=n;
   }
+  data.species=floor(data.species)&15;
   data.discs=floor(data.discs)&allDiscs;
   return data;
 }

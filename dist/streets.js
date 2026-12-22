@@ -318,5 +318,6 @@ function dressCity(objects,place,geo,bounds){
   landscape(stand,geo,props,bounds);
   maritimeDistrict(stand,geo,props);
   const guests=seaside(objects,place,geo,stand,props);
+  sundial(stand,geo,props,guests);
   return {furniture:props,guests};
 }

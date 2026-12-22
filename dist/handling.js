@@ -45,7 +45,7 @@ function drivetrain(c,dt){
 }
 function roadSurface(x,z){
   if(onSpan(x,z))return 'asphalt';
-  if(x>23.6)return abs(z+76)>7.44?'sand':'timber';
+  if(x>23.6)return pierDeck(x,z)?'timber':'sand';
   if(x>9)return 'paving';
   if(abs(x+48)<36.5&&abs(z-240)<36.5||x< -588&&x> -758&&z>107&&z<277)return 'asphalt';
   if(ground(x,z)<.04)return 'asphalt';
@@ -80,6 +80,27 @@ function crestSpeed(c,wet,reaction=0){
   const crest=42.4-4.36*wet;
   return sqrt(crest*crest+2*distance*min(roadGrip(cfg,'asphalt',wet),cfg.braking)*.808);
 }
+// Broad-phase boxes are axis aligned. For a turned platform or wall, resolve
+// contact against its actual faces so a walker can get right up to the trim.
+function orientBounds(b,a,w,d){
+  const cs=cos(a),sn=sin(a);
+  b.axes={cs,sn,w:w/2,d:d/2};
+  b.w=(abs(cs)*w+abs(sn)*d)/2;b.d=(abs(sn)*w+abs(cs)*d)/2;
+  return b;
+}
+function boxGap(b,x,z,point){
+  let dx=x-b.x,dz=z-b.z;
+  if(b.axes){
+    const {cs,sn,w,d}=b.axes;
+    const u=cs*dx-sn*dz,v=sn*dx+cs*dz;
+    const du=u-clamp(u,-w,w),dv=v-clamp(v,-d,d);
+    dx=du*cs+dv*sn;dz=dv*cs-du*sn;
+  }else{
+    dx-=clamp(dx,-b.w,b.w);dz-=clamp(dz,-b.d,b.d);
+  }
+  if(point){point.x=x-dx;point.z=z-dz}
+  return dx*dx+dz*dz;
+}
 function createCollisionWorld(city){
   const props=city.bounds.concat(city.furniture||[]),grid=new Map(),cell=16;
   // Each simulation owns its broken fixtures. Authored objects and the
@@ -101,9 +122,8 @@ function createCollisionWorld(city){
   function clear(x,z,r,y=.1,water=false){
     if(!water&&!land(x,z,r))return false;
     for(let b of near(x,z)){
-      if(y>=b.h||!active(b))continue;
-      const dx=max(0,abs(x-b.x)-b.w),dz=max(0,abs(z-b.z)-b.d);
-      if(dx*dx+dz*dz<r*r)return false;
+      if(y>=b.h||!active(b)||y<b.low||abs(x-b.x)>b.w+r||abs(z-b.z)>b.d+r)continue;
+      if(boxGap(b,x,z)<r*r)return false;
     }
     return true;
   }
@@ -137,12 +157,12 @@ function createCollisionWorld(city){
       // and the normal at a wall, the rounded corner of a lamp post, etc.
       const sn=sin(yaw),cs=cos(yaw);
       let depth=0;
+      const point={};
       for(const d of [axle,0,-axle]){
         const u=x+d*sn,v=z-d*cs;
         for(const b of near(u,v)){
-          if(p.y>=b.h||!active(b))continue;
-          const X=clamp(u,b.x-b.w,b.x+b.w),Z=clamp(v,b.z-b.d,b.z+b.d);
-          const dist=hypot(u-X,v-Z);
+          if(p.y>=b.h||!active(b)||p.y<b.low)continue;
+          const dist=sqrt(boxGap(b,u,v,point)),X=point.x,Z=point.z;
           if(dist>1e-6&&r-dist>depth){
             depth=r-dist;
             Object.assign(contact,{x:X,z:Z,nx:(u-X)/dist,nz:(v-Z)/dist,depth,box:b});
@@ -174,8 +194,7 @@ function createCollisionWorld(city){
       const x=c.x+d*sn,z=c.z-d*cs;
       for(const b of near(x,z)){
         if(b.h<=level||b.h>c.y||!active(b))continue;
-        const dx=max(0,abs(x-b.x)-b.w),dz=max(0,abs(z-b.z)-b.d);
-        if(dx*dx+dz*dz<radius*radius)level=b.h;
+        if(boxGap(b,x,z)<radius*radius)level=b.h;
       }
     }
     return level;
@@ -186,7 +205,8 @@ function createCollisionWorld(city){
     for(let k=.24;k<len;k+=.228){
       let X=x+dx*k,Z=z+dz*k,Y=y+dy*k;
       for(let b of near(X,Z)){
-        if(active(b)&&b.h>Y-.13&&b.w+b.d>.42&&abs(b.x-X)<b.w+.226&&abs(b.z-Z)<b.d+.226)return max(.26,k-.294);
+        if(!active(b)||b.h<=Y-.13||Y<b.low||b.w+b.d<=.42||abs(b.x-X)>b.w+.226||abs(b.z-Z)>b.d+.226)continue;
+        if(!b.axes||boxGap(b,X,Z)<.226**2)return max(.26,k-.294);
       }
     }
     return len;

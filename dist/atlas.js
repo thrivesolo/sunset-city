@@ -49,6 +49,7 @@ function cityChart(city,network){
 function createAtlas(city,sim,onPin){
   const s=sim.state,bg=cityChart(city,sim.network);
  const iconPaths={
+  fish:'M-10 -5L-10 5L-5 2Q3 9 10 0Q3 -9 -5 -2ZM-5 -2L-5 2M5 0L5.2 0',
   wheel:'M0 -10A9 9 0 1 1 -.01 -10 M0 -9V7 M-9 0H9 M-6 -7L6 6 M-6 6L6 -7 M-6 10L0 -1L6 10',
   palm:'M-4 10Q2 4 0 -4 Q-7 -1 -9 4Q-11 -4 0 -4 Q-6 -9 -11 -6Q-5 -12 0 -4 Q2 -12 9 -9Q4 -8 0 -4 Q10 -6 10 2Q6 -3 0 -4 Q6 -1 4 5Q3 1 0 -4',
   car:'M-10 5V-1L-7 -2L-5 -6H5L7 -2L10 -1V5ZM-7 -2H7M-9 5V7M9 5V7M-7 1H-5M7 1H5',
@@ -191,7 +192,7 @@ function createAtlas(city,sim,onPin){
           const edge=item.x< -670||item.x>0;
           const right=edge&&cx+(item.x-origin.x)*k+r+item.name.length*7.6+10>W;
           const playerOverlaps=edge&&abs(p.z-item.z)*k<16&&abs(p.x-item.x)*k<99;
-          const offset=playerOverlaps?(p.z>=item.z?-20:20):0;
+          const offset=item.symbol==='fish'?-25:item.symbol==='wheel'&&k<2?19:playerOverlaps?(p.z>=item.z?-20:20):0;
           label(item.name,right?-r-5:edge?r+5:0,edge?offset:r+10,clamp(k*17,11,13),right?'right':edge?'left':'center');
         }
       });

@@ -362,7 +362,7 @@ uniform float signalPhase;
 out vec4 frag;
 vec3 signColor(float mode){
   float i=mode-10.;
-  vec2 t=(vec2(mod(i,8.),floor(i/8.))+tex*vec2(.992,.97)+vec2(.004,.015))/vec2(8.,32.);
+  vec2 t=(vec2(mod(i,8.),floor(i/8.))+tex*vec2(.992,.97)+vec2(.004,.015))/vec2(8.,64.);
   return texture(atlas,t).rgb;
 }
 vec4 pools(vec3 p){
@@ -1025,7 +1025,7 @@ void main(){
     // grazing angles. Keep the darker tint on the lower body panels.
     if(enamel&&trim.x>.5){
       float u=smoothstep(.07,.873,1.-sat(-dot(n,dir))+.124*dot(n,light));
-      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):trim.x<4.5?vec3(1.,.786,.189):trim.x<5.5?vec3(.078,.872,.693):vec3(1.,.201,.097);
+      vec3 side=trim.x<1.5?vec3(.107,.164,.554):trim.x<2.5?vec3(1.,.479,.064):trim.x<3.5?vec3(.708,.087,.469):trim.x<4.5?vec3(1.,.786,.189):trim.x<5.5?vec3(.078,.872,.693):trim.x<6.5?vec3(1.,.201,.097):vec3(.169,.89,.896);
       float v=clamp(max(albedo.r,max(albedo.g,albedo.b))*1.628,.13,1.);
       albedo=mix(albedo*1.13,side*v,u);
       float flake=texture(surface,world.xz*1.82+world.y*vec2(.97,1.17)).b;

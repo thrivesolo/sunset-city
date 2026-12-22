@@ -84,7 +84,7 @@ function airspace(p,physics,boats){
     let level=land(x,z)?max(2.16,ground(x,z)+1.89):-1;
     for(const b of physics.near(x,z)){
       if(!physics.active(b)||abs(b.x-x)>b.w+r||abs(b.z-z)>b.d+r)continue;
-      level=max(level,b.h+(b.h>12?1.633:0));
+      if(!b.axes||boxGap(b,x,z)<=r*r)level=max(level,b.h+(b.h>12?1.633:0));
     }
     if(abs(x+480)<71&&abs(z)<9.851)level=max(level,deckLift(x+480)+2.06);
     if(level<7)for(const b of boats){

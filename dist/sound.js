@@ -235,6 +235,25 @@ function createSound() {
     voice(out,now+.006,'noise',f,v,soft?.261:.109,.002,null,cut);
     voice(out,now+(run?.041:.074),'noise',f*1.13,v*.473,.2,.003,null,cut*1.49);
   }
+  function reel(type){
+    if(!audible())return;
+    const now=ctx.currentTime;
+    if(type==='cast'){
+      voice(out,now,'noise',1.961,.197,.346,.035,null,2435);
+      voice(out,now+.037,'sine',408,.026,.33,.014,128);
+    }else if(type==='pull'){
+      const f=.94+.121*random();
+      voice(out,now,'noise',1.4,.063,.036,.001,null,4950);
+      voice(out,now,'sine',1745*f,.024,.032,.002,824*f);
+    }else if(type==='strike'){
+      footstep('swim',true);
+      voice(uiBus,now,'sine',864,.142,.43,.002,910);
+      voice(uiBus,now+.1,'sine',1153,.11,.511,.002,1238);
+    }else{
+      voice(out,now,'noise',.74,.121,.115,.002,null,3691);
+      voice(out,now,'sine',1083,.086,.295,.001,126);
+    }
+  }
   function cue(id){
     if(!audible())return;
     const now=ctx.currentTime;
@@ -391,5 +410,5 @@ function createSound() {
     if(patrol.pan)glide(patrol.pan,state.patrolPan||0,.113);
     schedule(vehicle&&(state.station===1||state.station===2)?state.station:0,now);
   }
-  return {unlock,update,horn,hail,impact,indicator,parking,roadKnock,door,step:footstep,cue};
+  return {unlock,update,horn,hail,impact,indicator,parking,roadKnock,door,step:footstep,reel,cue};
 }

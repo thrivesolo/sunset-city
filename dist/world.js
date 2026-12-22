@@ -30,6 +30,7 @@ const poi=[
 ];
 // Destinations on the visitor map can have their own walk-up entrances.
 const sights=poi.concat([
+ {x:100.58,z:-79.09,name:'Fishing rail',symbol:'fish',color:'#68e6d0'},
  {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'}
 ]);
 function zone(x,z){
@@ -49,7 +50,7 @@ function street(x,z){
  if(abs(x+48)<39&&abs(z-240)<39)return 'South Palms';
  if(!land(x,z))return x>10?'East Coast':'Open Water';
  const i=roadsX.reduce((a,b)=>abs(b-x)<abs(a-x)?b:a);
- if(abs(z+76)<9&&x>20)return 'Sundial Pier';
+ if(pierDeck(x,z))return 'Sundial Pier';
  if(x>22)return 'Beachfront';
  if(abs(i-x)<abs(z-N*round(z/N))||x>0)return ['Harbor Highway','Pilot Way','Azure Avenue','Bayshore Drive','8th Avenue','Orchid Avenue','Palm Boulevard','Ocean Drive'][roadsX.indexOf(i)];
  return ['Skyway','Bay Street','Neon Boulevard','Market Street','Sunset Causeway','Lagoon Street','Citrus Way','Surf Street','Beach Road'][clamp(round(z/N)+4,0,8)]
@@ -211,9 +212,11 @@ function worldData(){
  let pier=new Geometry();
  pier.box(0,-.11,0,79,.46,15,'w#c18a65');pier.box(17,-.1,0,38,.42,39,'w#aa7858');
  for(let i=-39;i<=39;i+=2)pier.box(i,.126,0,.033,.01,15,'#97615c');
- for(let i=-36;i<38;i+=6)for(let s of [-1,1])pier.box(i,-.05,s*7.4,.32,1.6,.32,'#58404f');
+ for(let i=-36;i<38;i+=6)for(let s of [-1,1])pier.box(i,-1.98,s*7.4,.32,4.1,.32,'#58404f');
  place(pier,63,-76,0,0,46);
- place(geo(ferris),82,-76,-.43,.16,31);obstacle(82,-76,27,15,42);
+ const wheel=place(geo(ferris),82,-76,-.43,.16,31);
+ obstacle(82,-76,27,15,42);
+ const platform=bounds[bounds.length-1];
  berth(geo(yacht,44),59,58,2.77,-.43,9,315);
  berth(runabouts[0],56,-48,PI/2,-.43,5,315);
  for(let [id,transform] of Object.entries(globalThis.SC_PLACEMENTS||{})){
@@ -230,19 +233,31 @@ function worldData(){
    }
    Object.assign(o,{x,y,z,a})
  }
+ orientBounds(platform,wheel.a,23.14,12).h=4.37;
+ // Suspended cabins rise away from the loading platform. Keep the path
+ // under the rim open, while flying and the follow camera see the wheel.
+ for(const [width,low,h] of [[39.41,12.62,33.1],[34.24,5.71,38.41],[24.94,3.96,42.39]])
+   bounds.push(orientBounds({x:wheel.x,z:wheel.z,h,low},wheel.a,width,4.09));
+ for(const side of [-1,1])bounds.push(orientBounds({
+   x:wheel.x+6.72*side*sin(wheel.a),z:wheel.z+6.72*side*cos(wheel.a),h:1.359
+ },wheel.a,5.88,1.51));
  const {furniture,guests}=dressCity(objects,place,geo,bounds);
  oceanDrive(objects,place,geo,furniture,guests);
  return {objects,bounds,ramps,mapFootprints,boats,furniture,guests}
+}
+function pierDeck(x,z,r=0){
+ const lateral=abs(z+76);
+ return x>22&&x<102.5-r&&lateral<7.5-r||x>61+r&&x<99-r&&lateral<19.5-r;
 }
 function land(x,z,r=0){
  if(x>=-407+r&&x<=49-r&&abs(z)<419-r)return true;
  if(x>=-801+r&&x<=-543-r&&abs(z)<321-r)return true;
  if(x>=-546&&x<=-403&&bridges.some(k=>abs(z-k)<=9.1-r))return true;
- return x>22&&x<102-r&&abs(z+76)<7.1-r
+ return pierDeck(x,z,r)
 }
 function ground(x,z){
  if(onSpan(x,z))return deckLift(x+480)-.031;
- if(x>23&&abs(z+76)<7.5)return .14;
+ if(pierDeck(x,z))return abs(z+76)<7.5?.14:.116;
  if(x>23.5)return -.06;if(x>9)return .08;
  let onRoad=roadsX.some(X=>abs(X-x)<=9)||abs(z-round(z/96)*96)<=9||x<-398&&x>-550;
  let outer=(x<-546&&(abs(z)>=288||x>=-576||x<=-768))||(x>=-407&&(x<=-384||abs(z)>=384));

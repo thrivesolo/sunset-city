@@ -111,12 +111,12 @@ function createDashboard(sim,atlas,options){
   const distance=m=>distanceLabel(m,options.metric);
   function instrument(now,device){
     const p=sim.player(),car=s.vehicle,boat=car?.kind==='boat',r=s.race;
-    const mode=s.ride?'ride':p.flight?'plane':boat?'boat':car?'car':p.swim?'swim':'walk',pad=device==='gamepad';
+    const mode=s.fishing?'fishing':s.ride?'ride':p.flight?'plane':boat?'boat':car?'car':p.swim?'swim':'walk',pad=device==='gamepad';
     const touch=options.touch===1||options.touch===0&&device==='touch';
     const reduced=options.lite;
     const intro=hintTime===Infinity;
     if(prevVehicle!==car||mode!==priorMode||device!==previousDevice){
-      root.classList.toggle('walk',!car);root.classList.toggle('riding',!!s.ride);
+      root.classList.toggle('walk',!car);root.classList.toggle('riding',!!s.ride);root.classList.toggle('fishing',!!s.fishing);
       const noun=p.flight?'Fly':boat?'Sail':car?'Drive':p.swim?'Swim':'Walk';
       uiText($('move'),noun);uiText($('moveKey'),pad?(car?'RT':'L'):'WASD');
       uiText($('brakeKey'),pad?(p.swim?'LB':'A'):p.swim?'Shift':'Space');
@@ -298,6 +298,12 @@ function createDashboard(sim,atlas,options){
       bars.style.transform='scaleX('+clamp(s.pinned>.4?s.pinned/4.5:s.heatTime/(16+3*s.heat))+')';
     }
     const ride=s.ride||sim.rideAvailable();
+    const fishing=s.fishing||sim.fishing.available(s.ped);
+    const angling=$('fishing');angling.hidden=!s.fishing;
+    if(s.fishing){
+      fishingDisplay(s.fishing,angling,options.metric,touch,pad,slide);
+      sprint.hidden=true;
+    }
     const valve=sim.fixtures.valve(s.ped);
     const disc=sim.dive.nearest(s.ped);
     const breath=$('breath');
@@ -315,14 +321,63 @@ function createDashboard(sim,atlas,options){
     }
     if(p.swim)uiText(exit,disc?.ready?'Take':'Board');
     if(p.swim)exit.hidden=!disc?.ready&&!sim.closest();
-    const ready=disc?.ready||rescue?.ready||valve||ride||sim.closest();
+    if(mode==='walk'||mode==='fishing'){
+      uiText(exit,s.fishing?'Leave':fishing?'Fish':ride?'Ride':valve?'Close':'Enter');
+      exit.hidden=!!s.fishing;
+    }
+    const ready=disc?.ready||rescue?.ready||valve||fishing||ride||sim.closest();
     $('feet').hidden=!ready;
     if(ready){
       uiText($('feet').querySelector('kbd'),pad?'Y':touch?'Tap':'F');
-      uiText($('feet').querySelector('span'),disc?.ready?'Collect sun disc':rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
+      uiText($('feet').querySelector('span'),disc?.ready?'Collect sun disc':rescue?.ready?(rescue.stage==='locate'?'Help swimmer':'Bring ashore'):valve?'Shut off water':fishing?s.fishing?'Leave rail':'Fish from pier':ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
         (ready.kind==='boat'?'Board ':'Enter ')+vesselName(ready));
     }
     hints.classList.toggle('out',!!s.practice||!!s.camera.rear||!!ready||now>hintTime||abs(p.speed)>5.7&&!p.flight);
   }
   return {instrument,refresh(){lastMap=-1000}};
+}
+
+function fishingDisplay(f,box,metric,touch,pad,button){
+  const fighting=f.phase==='play',reel=fighting||['bite','drift','flight'].includes(f.phase);
+  const key=touch?reel?'Reel':'Cast':pad?'A':'Space',lean=touch?'Stick':pad?'Left stick':'A / D';
+  const distance=k=>metric?k.toFixed(1)+' m':round(k*3.28084)+' ft';
+  const waiting=f.phase==='aim'||f.phase==='draw';
+  const alert=fighting&&(f.tension>.79||f.tension<.154);
+  const bite=f.phase==='bite';
+  let phase='Pier fishing',measure='',cue='',tip='',fill=0;
+  uiText(button,reel?'Reel':'Cast');button.hidden=f.phase==='land'||f.phase==='lost';
+  if(waiting){
+    phase=f.phase==='aim'?'Sundial Pier':'Cast power';
+    measure=distance(7.87+13.867*f.power);
+    cue=f.held?f.phase==='aim'?'Release '+key:'Release to cast':'Hold '+key+' to cast';
+    tip=lean+' to aim  ·  '+(f.power>.611?'Long cast':'Short cast');
+    fill=f.power;
+  }else if(f.phase==='flight'||f.phase==='drift'){
+    phase=f.phase==='flight'?'Casting':'Line out';measure=distance(f.range);
+    cue=f.held?'Release '+key:'Watch the float';
+    tip='Press '+key+' when a fish bites';
+    fill=f.phase==='flight'?clamp(f.time/f.travel):.15+f.tug*.31;
+  }else if(bite){
+    phase='Bite!';measure=distance(f.range);
+    cue=f.held?'Release, then press '+key:'Press '+key+' now';
+    tip='Set the hook';fill=clamp(1-f.time/2.211);
+  }else if(fighting){
+    phase='Line tension';measure=distance(f.length)+' left';
+    cue=f.tension>.71?'Release '+key+' to ease':f.tension<.372?'Hold '+key+' to reel':'Keep tension in the green';
+    tip=abs(f.turn)>.61?(f.braced>.4?'Good leverage':(f.turn>0?'Lean left':'Lean right')+' for leverage'):'Hold to reel  ·  Release to ease';
+    fill=f.tension;
+  }else if(f.phase==='land'){
+    phase=f.fish.name;measure=fishLength(f.size,metric);
+    cue=f.time>3.887?'Released':f.first?'New species':f.record?'Personal best':'Landed';
+    tip='Sundial Pier  ·  Catch & release';fill=clamp(1-f.time/4.636);
+  }else{
+    phase='Fish got away';cue=f.note;
+    tip=f.note==='Line snapped'?'Release earlier to ease tension':f.note==='Line went slack'?'Reel sooner to keep tension':'Try another cast';
+  }
+  uiText($('fishPhase'),phase);uiText($('fishMeasure'),measure);
+  uiText($('fishCue'),cue);uiText($('fishHint'),tip);
+  box.classList.toggle('tight',alert);box.classList.toggle('bite',bite);
+  box.classList.toggle('playing',fighting);
+  box.querySelector('em').style.transform='scaleX('+fill+')';
+  box.querySelector('u').style.left=(fill*100)+'%';
 }

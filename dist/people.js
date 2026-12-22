@@ -3,11 +3,12 @@
 // One-shot actions use the same phase range but sample the endpoint as well.
 function person(g,seed,phase=0,pace=0,action='walk',detail=false){
   const aviator=action==='aviator',helm=action==='helm'||aviator,hero=seed===0,near=hero||detail,officer=seed>=80&&seed<=83;
+  const angler=action==='fish'||action==='cast',windup=action==='cast'?ease01(phase/TAU):0;
   const idle=action==='idle',wave=action==='wave'||action==='help',crouch=action==='crouch';
   const coupeSeat=action==='coupeSeat',coupe=action==='pilot'||action==='rider';
   const jump=action==='jump',land=action==='land',swim=action==='swim'||action==='help',seat=action==='seat'||coupeSeat;
   const impact=action==='impact',stumble=action==='stumble',dodge=action==='dodge';
-  const rest=action==='rest',dine=action==='dine',passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
+  const rest=action==='rest',dine=action==='dine'||action==='observe',passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
   const random=rng(seed+127);
   const pick=list=>list[(floor(random()*1048576)%list.length)];
   const style=hero?0:officer?2:pick([1,2,3,4,5,6]),slim=style%2===1;
@@ -58,8 +59,8 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
       +.029*(impact?peak(.25,.293,.374):0),
     .017+.072*brace+.036*recoil+.117*rise+.045*duck+(crouch?.106:0)];
   const lean=.034+.061*walk+.21*run+(crouch?.516:0)+.427*duck+.498*brace+.199*leap
-    -.193*recoil*(1-flat)+.308*catchStep-1.565*flat+.7*rise+.723*reach-(seated&&!coupe?.112:0)-.221*bucket+(dine?.11:0);
-  const turn=-walk*cos(phase-.123)*(.172+.104*run)+.084*sin(phase+seed)*(idle||dine)+.144*rise+.23*duck+.342*pace*reach;
+    -.193*recoil*(1-flat)+.308*catchStep-1.565*flat+.7*rise+.723*reach-(seated&&!coupe?.112:0)-.221*bucket+(dine?.11:0)+(angler?.081-.193*windup:0);
+  const turn=-walk*cos(phase-.123)*(.172+.104*run)+.084*sin(phase+seed)*(idle||dine)+.144*rise+.23*duck+.342*pace*reach-(angler?.135+.19*windup:0);
   const bank=-.048*step+.034*sin(phase+seed)*idle-.061*flat+.144*rise-.18*duck+.094*catchStep-.163*pace*reach;
   const chestRise=.005*bob+.006*recoil;
   // Everything above the hips is oriented as a unit before the spine and
@@ -523,7 +524,13 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
       return [p[0]+s*l*sin(b),p[1]-l*cos(a)*cos(b),p[2]+l*sin(a)*cos(b)];
     }
     let elbow=along(shoulder,upper,spread,.309),wrist=along(elbow,lower,inward,.267);
-    if(officer&&idle){
+    if(angler){
+      const cycle=action==='fish'?phase:0;
+      const grip=s===1?[.106,1.157,-.392]:[-.045,1.116+.043*sin(cycle),-.402+.053*cos(cycle)];
+      const lift=s===1?[.122,1.637,-.245]:[-.058,1.575,-.289];
+      wrist=lerp(grip,lift,windup);
+      elbow=joint(shoulder,wrist,[s*.324,-1,.209],.309,.267);
+    }else if(officer&&idle){
       // Radio at the left shoulder and the right palm held up to signal stop.
       wrist=s<0?spine(-.138,1.328,-.216):spine(.247,1.337+.041*sin(phase),-.516);
       elbow=joint(shoulder,wrist,[.371*s,-1,.128],.309,.267);
@@ -552,8 +559,8 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false){
         elbow=lerp(elbow,joint(shoulder,handhold,[s*.45,-1,.22],.309,.267),blend);
       }
     }else if(dine){
-      const gesturing=seed%3===0&&s<0;
-      wrist=gesturing?[s*.158,1.309,-.331]:[s*.159,.941+.275/sy,-.414];
+      const gesturing=action==='dine'&&seed%3===0&&s<0;
+      wrist=action==='observe'?[s*.129,1.048,-.311]:gesturing?[s*.158,1.309,-.331]:[s*.159,.941+.275/sy,-.414];
       elbow=joint(shoulder,wrist,[s*.31,-1,.054],.309,.267);
     }
     if(impact){elbow[1]=max(.072,elbow[1]);wrist[1]=max(.079,wrist[1])}
