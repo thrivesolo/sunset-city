@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sunset Circuit · High Tide · {{older}} and {{newer}}</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--sun:#ffbc67;--mist:#b9f6eb;--bar:#0c1929ed;--cut:50%;--g:max(3.2vw,18px)}
+body{margin:0;font:15px Arial,sans-serif;color:#fffdf9;background:#111e2c;overflow:hidden;user-select:none}
+canvas,.shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.shade{background:linear-gradient(#0414269e,transparent 25%,transparent 55%,#08142252 70%,#05111dfc)}
+header,footer{position:fixed;left:max(var(--g),env(safe-area-inset-left));right:max(var(--g),env(safe-area-inset-right))}
+header{display:flex;align-items:center;justify-content:space-between;top:max(3.45vh,env(safe-area-inset-top),12px);gap:8px}
+strong{display:flex;align-items:center;gap:11px;text-transform:uppercase;font:bold italic clamp(18px,2.1vw,38px)/1 Arial,sans-serif;letter-spacing:-.06em;text-shadow:0 1px 6px #0013276b}
+em{width:1.4em;height:1.4em;border-radius:50%;background:linear-gradient(#ffda85,#ff7358);mask:linear-gradient(#000 53%,transparent 53% 57%,#000 57% 69%,transparent 69% 74%,#000 74% 82%,transparent 82% 88%,#000 88%)}
+button,input{cursor:pointer;touch-action:manipulation}button{border:0;font:inherit;background:none;border-radius:5px;font-weight:650;color:#fff;white-space:nowrap}
+button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:2px}button:hover{background:#fff2}
+#choices{padding:4px;border-radius:8px;background:var(--bar);display:flex;gap:2px}
+#choices button{font-size:15px;padding:10px 16px}
+#choices button[aria-pressed=true]{background:var(--sun);color:#091628}
+kbd{display:inline-block;border:1px solid currentColor;padding:1px 4px;border-radius:3px;font:700 10px/1.14 Arial;opacity:.74;vertical-align:2px;margin-left:6px}
+#swipe{position:fixed;inset:0;touch-action:none;cursor:ew-resize}
+#swipe:before{content:"";position:absolute;left:var(--cut);height:100%;width:2px;background:white;box-shadow:0 0 5px #0c2339b0;transform:translateX(-50%)}
+#thumb{position:absolute;top:32%;left:var(--cut);transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;background:#fcfbf6;color:#0c1929;display:grid;place-items:center;box-shadow:0 3px 22px #001d394d}
+#swipe:focus-visible #thumb{box-shadow:0 0 0 4px var(--sun)}
+#values{position:fixed;left:var(--g);right:var(--g);top:max(13%,74px);display:flex;justify-content:space-between;gap:4px;pointer-events:none}
+output{font-size:14px;font-weight:600;border-radius:4px;background:var(--bar);padding:10px 14px;font-variant-numeric:tabular-nums}
+output b{color:var(--sun);margin-right:10px}output:nth-child(2) b{color:var(--mist)}output:empty{visibility:hidden}
+footer{bottom:max(3.6%,env(safe-area-inset-bottom),12px)}
+h1{margin:0;font-size:clamp(22px,2.5vw,46px);letter-spacing:-.05em;font-weight:800}
+p{margin:6px 0 18px;font-weight:500;font-size:clamp(13px,1.14vw,19px);line-height:1.3;color:#eeedea}
+h1,p{text-shadow:0 1px 5px #000,0 2px 17px #020e17}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav button{background:var(--bar);padding:11px clamp(8px,1.07vw,20px);font-size:clamp(13px,1.13vw,19px);border-bottom:2px solid transparent}
+nav button[aria-pressed=true]{color:var(--sun);border-color:currentColor;background:#0c1b2afc}
+nav small{margin-right:8px;font:bold 10px Arial;opacity:.66}
+.controls{display:flex;align-items:center;gap:13px;margin-top:12px}
+.controls button{background:var(--bar);height:37px;min-width:37px;display:grid;place-items:center}
+.controls button:hover,nav button:hover{background:#263d50}.controls svg{width:19px;height:19px}
+#timer{font:13px ui-monospace,monospace}
+#progress{width:30px;flex:1;accent-color:var(--sun)}
+#rate{width:64px}#pause{font-size:19px}#error{position:fixed;inset:34% 10% auto;text-align:center}
+@media(max-width:1020px){nav small{display:none}nav button{flex:1}}
+@media(max-width:800px){#choices button{font-size:13px;padding:9px 12px}kbd{display:none}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}nav button{font-size:12px;padding:8px 3px}p{margin-bottom:10px}.controls{gap:6px;margin-top:6px}}
+@media(max-width:550px){strong{font-size:16px;gap:6px;max-width:90px}em{flex:none}#choices button{padding:10px 11px}#timer{font-size:10px}#rate{width:48px;font-size:12px}output{font-size:12px;padding:8px}output b{display:block;margin-bottom:3px}header{top:max(14px,env(safe-area-inset-top))}#values{top:max(74px,env(safe-area-inset-top))}#thumb{top:42%}p{min-height:2.55em}nav button{font-size:11px}}
+@media(max-height:510px){header{top:9px}footer{bottom:9px}h1{display:none}p{margin:0 0 6px}nav{display:flex;gap:2px}nav button{padding:7px;font-size:11px}#values{top:62px}output{padding:6px 9px;font-size:12px}.controls button{height:30px;min-width:30px}.controls{margin-top:4px}#thumb{width:32px;height:32px}}
+</style>
+<canvas hidden></canvas><canvas></canvas><div class="shade"></div>
+<div id="swipe" role="slider" aria-label="Comparison divider" tabindex="0" aria-valuemin="3" aria-valuemax="97" aria-valuenow="50" hidden>
+<div id="thumb"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></div>
+</div>
+<header><strong><em></em>Sunset Circuit</strong>
+<div id="choices" role="group" aria-label="Game version">
+<button aria-keyshortcuts="A">{{older}}<kbd>A</kbd></button>
+<button aria-keyshortcuts="S">Split<kbd>S</kbd></button>
+<button aria-keyshortcuts="B">{{newer}}<kbd>B</kbd></button>
+</div></header>
+<div id="values" aria-live="off"><output></output><output></output></div>
+<div id="error" role="status">Loading Coral Bay…</div>
+<footer><h1>Ocean Drive</h1><p id="about"></p>
+<nav aria-label="Scenes"><!-- SCENES --></nav>
+<div class="controls">
+<button id="pause" aria-label="Pause"><svg viewBox="0 0 16 16"><path fill="currentColor"/></svg></button>
+<button id="replay" aria-label="Restart clip"><svg viewBox="0 0 20 20"><path d="M3 3v5h5M3 8a7.4 7.4 0 1 1 .2 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<input id="progress" type="range" min="0" step="0.01" value="0" aria-label="Scene time">
+<span id="timer"></span><button id="rate" aria-label="Playback speed">1×</button>
+</div>
+</footer>
+<!-- ENGINE -->
+<script>
+const find=selector=>document.querySelector(selector),list=selector=>[...document.querySelectorAll(selector)];
+const canvases=list('canvas'),modes=list('#choices button'),clips=list('nav button'),meters=list('output');
+const ruler=find('#swipe'),seek=find('#progress'),toggle=find('#pause'),rate=find('#rate'),message=find('#error');
+const players=[],versions=['{{older}}','{{newer}}'];
+const details=[
+  ['Ocean Drive','Use Split and drag the line across the hotel balconies and neon signs.'],
+  ['Wet braking','Same Vela GT, full brakes from 60 mph on wet asphalt. No traffic or reaction delay.'],
+  ['Sunset Causeway','Both drivers aim for 53 mph across the channel. Watch the suspension over the crest.'],
+  ['Sundial Pier','Follow the fishing rail around the wheel and look for wind on the water.'],
+  ['The Starling','Look through the glass at the counter, booths and working jukebox.'],
+  ['Gannet Point','The headland, rocks, lighthouse and its rotating lantern at the north end of the beach.'],
+  ['Coral Bay','A pass over the hotel district toward the downtown skyline.'],
+  ['Pelican Parkway','A two-lane route across the southern bay, with a stop on Pelican Key.']
+];
+const lengths=clips.map(el=>Number(el.dataset.seconds)),prefersStill=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let mode=2,which=0,t=0,previous=0,speed=1,running=!prefersStill,dirty=true,divider=50;
+function split(value){
+  divider=Math.max(3,Math.min(97,value));
+  document.documentElement.style.setProperty('--cut',divider+'%');
+  ruler.setAttribute('aria-valuenow',Math.round(divider));
+  canvases[1].style.clipPath=mode===1?'inset(0 0 0 '+divider+'%)':'none';
+}
+function choose(){
+  modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===mode)));
+  clips.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===which)));
+  canvases.forEach((c,i)=>c.hidden=mode!==1&&mode!==i*2);
+  ruler.hidden=mode!==1;split(divider);seek.max=lengths[which];
+  find('h1').textContent=details[which][0];find('#about').textContent=details[which][1];
+  toggle.setAttribute('aria-label',running?'Pause':'Play');
+  toggle.querySelector('path').setAttribute('d',running?'M3 1H7V15H3ZM10 1H14V15H10Z':'M3 1L15 8L3 15Z');
+  rate.textContent=speed+'×';previous=0;dirty=true;
+}
+function startClip(i){
+  which=i;t=0;speed=Number(clips[i].dataset.rate);running=true;choose();
+  clips[i].scrollIntoView({block:'nearest',inline:'nearest'});
+}
+modes.forEach((b,i)=>b.onclick=()=>{mode=i;choose()});
+clips.forEach((b,i)=>b.onclick=()=>startClip(i));
+toggle.onclick=()=>{if(t>=lengths[which])t=0;running=!running;choose()};
+find('#replay').onclick=()=>{t=0;running=true;choose()};
+rate.onclick=()=>{speed=speed===1?.25:speed===.25?.5:1;choose()};
+seek.oninput=()=>{t=Number(seek.value);running=false;choose()};
+ruler.onpointerdown=e=>{ruler.setPointerCapture(e.pointerId);split(e.clientX*100/innerWidth)};
+ruler.onpointermove=e=>{if(ruler.hasPointerCapture(e.pointerId))split(e.clientX*100/innerWidth)};
+ruler.ondblclick=()=>split(50);
+ruler.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();split(divider+(e.key==='ArrowLeft'?-3:3))}};
+addEventListener('resize',choose);
+document.addEventListener('visibilitychange',()=>{previous=0;if(!document.hidden)dirty=true});
+addEventListener('keydown',e=>{
+  if(e.altKey||e.metaKey||e.ctrlKey||e.repeat)return;
+  const key=['KeyA','KeyS','KeyB'].indexOf(e.code);
+  if(key>=0)modes[key].click();
+  if(e.code==='Space'){e.preventDefault();toggle.click()}
+  if(e.code.startsWith('Digit'))clips[Number(e.code.slice(5))-1]?.click();
+});
+choose();
+function frame(now){
+  if((dirty||running)&&!document.hidden){
+    if(previous&&running)t=Math.min(lengths[which],t+speed*Math.min(.058,(now-previous)/1000));
+    if(t>=lengths[which]){running=false;choose()}
+    const scale=Math.min(devicePixelRatio||1,Math.sqrt((mode===1?1370000:2360000)/(innerWidth*innerHeight)));
+    const w=Math.max(1,Math.round(innerWidth*scale)),h=Math.max(1,Math.round(innerHeight*scale));
+    try{
+      for(let i=0;i<2;i++){
+        const c=canvases[i],output=meters[i];
+        if(c.hidden){output.replaceChildren();continue}
+        if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+        players[i]??=[build0,build1][i](c);
+        const report=players[i](which,t);
+        if(report||mode===1){
+          if(!output.firstChild){
+            const tag=document.createElement('b');tag.textContent=versions[i];output.append(tag,document.createTextNode(''));
+          }
+          output.lastChild.nodeValue=report;
+        }else output.replaceChildren();
+      }
+      message.hidden=true;
+    }catch(error){
+      console.error(error);running=false;choose();message.hidden=false;
+      message.textContent='Comparison needs WebGL 2. Use a desktop browser with hardware acceleration.';
+    }
+    seek.value=t;find('#timer').textContent=t.toFixed(2)+' / '+lengths[which].toFixed(2)+' s';
+    previous=now;dirty=false;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></html>
