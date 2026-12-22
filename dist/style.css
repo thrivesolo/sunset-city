@@ -483,3 +483,5 @@ body.still *,body.still *:before,body.still *:after {animation:none!important;tr
 #startLights.alert #restoreGate {margin:12px auto 0;background:#101923eb;color:white;padding:7px 11px;font-size:12px;border-radius:4px;pointer-events:auto}
 #hud.riding :is(#quick button:not([data-action="KeyC"]),#location,#stick,#hints) {display:none}
 #hud.riding #feet {bottom:var(--bottom)}
+#paceLabel {position:absolute;top:calc(var(--top) + 54px);right:var(--right);font-size:11px;font-weight:750;letter-spacing:.08em;color:#fff6d5;background:#101923d9;border-radius:5px;padding:8px 11px;pointer-events:none}
+@media(max-width:1050px){#hints #stuntHint+button {display:none}}

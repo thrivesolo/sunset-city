@@ -179,11 +179,13 @@ function renderer(canvas){
  }
  const still=new Float32Array(4),lampsOn=new Float32Array([0,1,0,0]);
  const intact=new Float32Array([1,1,1,1]);
- let lastMotion,lastVehicle,lastTrim,lastDamage,lastCabin,clock=0;
+ let lastTravel,lastMotion,lastVehicle,lastTrim,lastDamage,lastCabin,clock=0;
  function draw(o){
    const m=upload(o.g);
    gl.uniform4f(u.pose,o.x,o.z,cos(o.a),sin(o.a));
    gl.uniform1f(u.base,o.y);
+   const travel=o.car?.travel||still;
+   if(travel!==lastTravel){gl.uniform4fv(u.travel,travel);lastTravel=travel}
    let motion=o.motion||still;
    if(motion!==lastMotion){gl.uniform4fv(u.motion,motion);lastMotion=motion}
    // Keep damage out of the shared model cache. Every pass, including the
@@ -269,7 +271,7 @@ function renderer(canvas){
          sources.push([o.x-7.417*sn,o.y+1.33,o.z-7.417*cs,2.71,.14*night,.56*night,.871*night]);
        }
      }
-     if(!o.g.car)continue;
+     if(!o.g.car||o.car?.tumble||o.car?.overturned)continue;
      const cs=cos(o.a),sn=sin(o.a),car=o.car,brake=o.vehicle?.[0]||0;
      const power=car?.damage?.lamps||intact;
      const frontLevel=.5*(power[0]+power[1]),rearLevel=.5*(power[2]+power[3]);
@@ -378,7 +380,7 @@ function renderer(canvas){
      use(sky);common(camera,b,field);quad();gl.enable(gl.DEPTH_TEST);
    }
    function meshes(pr,matrix){
-     use(pr);lastMotion=null;lastVehicle=null;lastTrim=null;lastDamage=undefined;
+     use(pr);lastTravel=lastMotion=null;lastVehicle=null;lastTrim=null;lastDamage=undefined;
      sampler('leaves',10,leaves);
      gl.uniform1f(u.time,time);gl.uniformMatrix4fv(u.vp,false,matrix);
    }

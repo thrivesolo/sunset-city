@@ -41,7 +41,7 @@ function worldData(){
  function obstacle(x,z,w,d,h=4){bounds.push({x,z,w:w/2,d:d/2,h})}
  const palms=Array.from({length:13},(_,i)=>geo(palm,i+5,8+(i%6)*1.14));
  const umbrellas=Array.from({length:6},(_,i)=>geo(umbrella,i)),lamp=geo(streetlight),light=geo(signal);
- function tree(x,z,y=.12,n=floor(random()*palms.length)){place(palms[n],x,z,random()*TAU,y,5,225);obstacle(x,z,.5,.5,8)}
+ function tree(x,z,y=.12,n=floor(random()*palms.length),turn=0){place(palms[n],x,z,random()*TAU+turn,y,5,225);obstacle(x,z,.5,.5,8)}
  const floorG=new Geometry();
  openSea(floorG);
  floorG.plane(-197,0,420,838,-.034,'@#48494e'); // mainland
@@ -161,7 +161,11 @@ function worldData(){
  for(let z=-370;z<384;z+=12){
    if(abs(z+76)<10)continue;
    let r=random(),x=10.64+r*.89;
-   tree(x,z,.08,round(r*11));
+   // Keep the gateway visible from the parked car. The two palms that
+   // line up in that view still occupy the same slots in the scene.
+   if(z===38)tree(10.59,z,.08,round(r*11),PI);
+   else if(z===50)tree(18.8,45.65,.08,round(r*11));
+   else tree(x,z,.08,round(r*11));
    if(z%24===-10||z%24===14)tree(20,z===38?54:z+3,.09,4);
    if((z+370)%48===0)place(lamp,9.52,z+6,-PI/2,.09,6,180)
  }
@@ -197,6 +201,7 @@ function worldData(){
    Object.assign(o,{x,y,z,a})
  }
  const {furniture,guests}=dressCity(objects,place,geo,bounds);
+ oceanDrive(objects,place,geo,furniture,guests);
  return {objects,bounds,ramps,mapFootprints,boats,furniture,guests}
 }
 function land(x,z,r=0){

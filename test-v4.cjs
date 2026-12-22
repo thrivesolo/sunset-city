@@ -289,8 +289,8 @@ function localRecords(){
   d=load(storage);
   assert.equal(d.options.model,'classic');assert(d.options.metric);
   assert.equal(d.profile.fares,4);assert.equal(d.records.get('ocean').time,16);
-  values.set('sunset-circuit.v4.log','incomplete');
-  values.set('sunset-circuit.v4.trial.ocean','{"time":-7}');
+  values.set('sunset-circuit.v6.log','incomplete');
+  values.set('sunset-circuit.v6.trial.ocean','{"time":-7}');
   assert.equal(load(storage).records.size,0);
   assert.equal(load(storage).profile.fares,0);
   const blocked=()=>{throw Error('Unavailable')};

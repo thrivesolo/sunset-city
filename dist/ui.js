@@ -2,7 +2,7 @@
 // Preferences, play statistics and each best lap are stored on this device.
 // Blocked or full storage (including private file viewers) is safe to ignore.
 function localDriver(){
-  const prefsKey='sunset-circuit.v4.preferences';
+  const prefsKey='sunset-circuit.v6.preferences';
   const defaults={metric:false,lite:false,showGhost:true,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
     reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
   const records=new Map();
@@ -16,7 +16,7 @@ function localDriver(){
     try{localStorage.setItem(key,JSON.stringify(value));writable=true}
     catch(_){writable=false}
   }
-  const logKey='sunset-circuit.v4.log';
+  const logKey='sunset-circuit.v6.log';
   const profile=driverHistory(read(logKey));
   function storeLog(){write(logKey,profile)}
   const saved=read(prefsKey);
@@ -28,7 +28,7 @@ function localDriver(){
   if(paints.includes(saved?.paint))defaults.paint=saved.paint;
   if([-1,0,1,2].includes(saved?.quality))defaults.quality=saved.quality;
   if([0,1,2].includes(saved?.touch))defaults.touch=saved.touch;
-  const recordKey=id=>'sunset-circuit.v4.trial.'+id;
+  const recordKey=id=>'sunset-circuit.v6.trial.'+id;
   for(const course of runCatalog){
     const r=read(recordKey(course.id));
     if(r&&Number.isFinite(r.time)&&r.time>0&&Array.isArray(r.splits)&&r.splits.length===course.gates.length&&
@@ -85,7 +85,7 @@ function start(){
   }
   function resize(){
     const auto=options.quality===-1,quality=auto?autoTier:options.quality;
-    const pixels=software?176000:auto?2650000:[1240000,2750000,5184000][quality];
+    const pixels=software?176000:auto?1960000:[1240000,2750000,5184000][quality];
     const dpr=min(devicePixelRatio||1,quality===2?2.25:1.8,sqrt(pixels/max(1,innerWidth*innerHeight)));
     const factor=dpr*(auto&&!software?autoScale:1);
     const w=max(1,round(innerWidth*factor)),h=max(1,round(innerHeight*factor));
@@ -95,10 +95,10 @@ function start(){
     if(layer==='runs')atlas.course(selected);
   }
   function autoResolution(dt){
-    if(software||options.quality!==-1||s.elapsed<1.6)return;
+    if(software||options.quality!==-1||s.elapsed<.75)return;
     if(dt>.03){slow+=dt;stable=0}
     else{slow=max(0,slow-2*dt);stable=dt<.0202?stable+dt:0}
-    if(slow>1.4&&(autoScale>.68||autoTier>0)){
+    if(slow>.86&&(autoScale>.68||autoTier>0)){
       if(autoScale>.68)autoScale=max(.68,autoScale-.125);
       else autoTier=0;
       resize();slow=stable=0;
@@ -122,7 +122,7 @@ function start(){
       let d=range2D(p,unit);
       if(d<patrolDistance){patrolDistance=d;patrolPan=side(unit,d)}
     }
-    if(!s.race)for(let other of s.roster){
+    if(!s.race&&!s.practice)for(let other of s.roster){
       if(!other.route||other===p||abs(other.z-p.z)>26||abs(other.x-p.x)>26)continue;
       const d=range2D(p,other);
       if(d<nearest){
@@ -157,6 +157,8 @@ function start(){
     pause:'Paused',rides:'Bay Rides',history:'Driver log',map:'Coral Bay',runs:'Time trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
   };
   function show(name=''){
+    if(s.practice&&['garage','map','runs','rides'].includes(name)){notify('Leave stunt practice first');return}
+    if(name==='garage'&&(s.vehicle?.overturned||s.vehicle?.tumble)){notify('Reset your car first');return}
     if(name==='garage'&&(!s.vehicle||!garageModels.includes(s.vehicle.kind)||s.race||s.trip)){
       notify(s.trip?'Finish the trip to open the garage':s.race?'Leave the trial to open the garage':'Enter a civilian car to open the garage');return;
     }
@@ -206,8 +208,15 @@ function start(){
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
     set('dispatchName',s.trip?'Current trip':'Bay Rides');
     $('abandon').hidden=!s.race;
-    document.querySelector('nav [data-open=garage]').disabled=!!s.trip||!!s.race||!garageModels.includes(p.kind);
-    uiText($('respawn').querySelector('span'),s.race?'Last gate  (+3 s)':s.trip?'Reset and end trip':'Reset position');
+    $('practiceBtn').hidden=!!s.race||!!s.trip||!!s.heat||!s.vehicle||p.kind==='boat';
+    $('slowBtn').hidden=!!s.race;
+    uiText($('practiceBtn').querySelector('span'),s.practice?'Leave stunt practice':'Stunt practice');
+    uiText($('slowBtn').querySelector('span'),s.slow?'Normal speed':'Slow motion');
+    for(const page of ['runs','map','rides','garage']){
+      document.querySelector('nav [data-open='+page+']').disabled=!!s.practice||
+        page==='garage'&&(!!s.trip||!!s.race||!!p.overturned||!!p.tumble||!garageModels.includes(p.kind));
+    }
+    uiText($('respawn').querySelector('span'),s.race?'Last gate  (+3 s)':s.practice?'Retry stunt':s.trip?'Reset and end trip':'Reset position');
     $('respawn').disabled=!!s.race?.countdown;
   }
   function controls(type){
@@ -359,8 +368,8 @@ function start(){
       button.append(trial.name,badge,best);
       button.onclick=()=>selectTrial(trial);$('trials').append(button);
     }
-    const canStart=s.vehicle&&s.vehicle.kind!=='boat'&&!s.heat&&!s.trip;
-    set('raceHint',s.trip?'Finish your passenger trip first.':s.heat?'Lose the patrol before starting a trial.':!canStart?'Get in a road car to start.':
+    const canStart=s.vehicle&&s.vehicle.kind!=='boat'&&!s.heat&&!s.trip&&!s.vehicle.tumble&&!s.vehicle.overturned;
+    set('raceHint',s.vehicle?.tumble||s.vehicle?.overturned?'Reset your car first.':s.trip?'Finish your passenger trip first.':s.heat?'Lose the patrol before starting a trial.':!canStart?'Get in a road car to start.':
       'Closed roads. Use your current car. Free roam resumes where you left it.');
     $('raceBtn').disabled=!canStart;$('leave').hidden=!s.race;
   }
@@ -561,7 +570,7 @@ function start(){
       if(code==='KeyL')s.hour=timePresets[(periodOf(s.hour)+1)%timePresets.length];
       photoLabels();return;
     }
-    if(code==='KeyT'&&layer==='pause')show();
+    if(['KeyT','KeyN','KeyU'].includes(code)&&layer==='pause')show();
     if(!layer){
       if(code==='KeyG'&&s.race){notify('Weather is fixed during a trial');return}
       if(code==='KeyF')input.clear();
@@ -573,6 +582,8 @@ function start(){
   for(const id of ['atlas','radarBtn','guide'])$(id).onclick=()=>show('map');
   $('pauseBtn').onclick=$('backBtn').onclick=()=>show('pause');
   $('closeBtn').onclick=$('resume').onclick=back;
+  $('practiceBtn').onclick=()=>action('KeyU');
+  $('slowBtn').onclick=()=>action('KeyN');
   $('respawn').onclick=()=>action('KeyT');
   $('audio').onclick=()=>action('KeyB');$('time').onclick=()=>action('KeyL');
   function renderFrame(dt,capture=false){
@@ -604,7 +615,7 @@ function start(){
         if(!layer){
           // Step by a constant amount regardless of the refresh rate. Never
           // replay time accumulated while the tab was hidden or a menu open.
-          accumulator+=dt;
+          accumulator+=dt*(s.slow?.25:1);
           const step=1/90;
           while(accumulator>=step){
             if(accumulator<step*2)sim.snapshot();

@@ -5,6 +5,12 @@ function crossesWalk(route,column,junction,side){
   return route.b.x===column&&route.b.z===junction&&
     (Math.sign(route.a.x-column)===side||Math.sign(route.c.x-column)===side);
 }
+// A damaged car waiting at a light is still traffic. Only a settled wreck
+// outside the traffic stream, or one resting on its roof, is safe to pass.
+function stationaryWreck(c){
+  return (c.overturned||c.damage&&(!c.route||c.recovering))&&!c.airborne&&
+    abs(c.speed||0)+abs(c.lateral||0)+abs(c.spinRate||0)<.18;
+}
 function trafficSystem(network,roster,crowd,random){
   const lane=2.13,corner=9.45,locks=new Map();
   function laneInfo(a,b){
@@ -40,8 +46,57 @@ function trafficSystem(network,roster,crowd,random){
     const {x,z,dx,dz}=route.inlet;
     return {route,x:x+dx*route.along,z:z+dz*route.along,yaw:atan2(dx,-dz)};
   }
+  // Return the available braking distance, Infinity on a clear pass or
+  // null if this car does not obstruct the straight portion of our route.
+  function wreckClearance(c,wreck,ped,police){
+    const r=c.route,a=r.inlet;
+    // Project onto the straight road. The right-hand lane runs alongside
+    // this one, 4 metres further from the centre line. Never use oncoming
+    // traffic space, crosswalks or a junction as part of the manoeuvre.
+    const along=o=>(o.x-a.x)*a.dx+(o.z-a.z)*a.dz;
+    const across=o=>(o.z-a.z)*a.dx-(o.x-a.x)*a.dz;
+    const at=along(wreck),distance=at-r.along;
+    if(distance<=0||distance>27||r.along>=a.l-corner)return null;
+    const lateral=across(wreck);
+    const width=halfLength*abs(a.dx*cos(wreck.yaw)+a.dz*sin(wreck.yaw))+
+      chassis[wreck.kind].width*abs(a.dx*sin(wreck.yaw)-a.dz*cos(wreck.yaw));
+    if(abs(lateral)>width+chassis[c.kind].width+.16)return null;
+    const stop=max(0,distance-6.04);
+    if(distance<12.6||distance>22||r.along<14.8||at+18>a.l-16.2)return stop;
+    const offset=max(2.76,lateral+width+chassis[c.kind].width+.41);
+    const bend=min(12.5,distance-5.5);
+    if(offset>4.12||bend<offset*2.63)return stop;
+    const start=at-5.5-bend,end=at+18;
+    // Enclose the swept path including the rotated bumper at its greatest
+    // steering angle. Check both the passing lane and the merge back in.
+    const occupied=(o,margin,reach=margin)=>{
+      const t=along(o),side=across(o);
+      return t>start-2.65-margin&&t<end+2.65+margin&&side> -1.99-reach&&side<offset+1.99+reach;
+    };
+    const car=o=>o!==c&&o!==wreck&&occupied(o,2.56,
+      halfLength*abs(a.dx*cos(o.yaw)+a.dz*sin(o.yaw))+chassis[o.kind].width);
+    // Keep enough run-up for a safe turn if the adjacent lane clears.
+    if(roster.some(car)||police.some(car)||ped&&occupied(ped,.66)||crowd.some(w=>occupied(w,.66)))return max(0,distance-16.65);
+    r.pass={wreck,at,bend,offset,end};
+    return Infinity;
+  }
+  function passPose(r,t){
+    const {at,bend,offset}=r.pass,a=r.inlet;
+    const before=t<at,length=before?bend:12.5;
+    const u=clamp(1-(abs(t-at)-5.5)/length);
+    const side=offset*u*u*(3-2*u);
+    const slope=(before?1:-1)*offset*6*u*(1-u)/length;
+    return {x:a.x+a.dx*t-a.dz*side,z:a.z+a.dz*t+a.dx*side,
+      yaw:atan2(a.dx-a.dz*slope,-a.dz-a.dx*slope)};
+  }
   function pose(c){
     const r=c.route,{inlet:a,along:t,entry:p,control:q,end:k}=r;
+    if(r.pass){
+      if(t<r.pass.end){
+        Object.assign(c,passPose(r,t));c.y=ground(c.x,c.z);return;
+      }
+      r.pass=null;
+    }
     let dx,dz;
     if(t<a.l-corner){
       dx=a.dx;dz=a.dz;c.x=a.x+dx*t;c.z=a.z+dz*t;
@@ -63,10 +118,14 @@ function trafficSystem(network,roster,crowd,random){
     if(other?.has(c)&&(r.inlet.l-r.along<15.71||c.speed>1.47))return true;
     // Hold at the entry line, including when the occupied crosswalk is
     // around the bend at the far end of this car's turn.
-    // The outer edge of the second driving lane is 4.4 m from centre.
-    // Once the pedestrian is past it, a stopped car can start moving.
+    // A turn onto the near lane may start once the pedestrian is safely
+    // across that lane. The far lane remains reserved for the full walk.
     for(let w of crowd){
-      if(w.crossing&&(w.z-w.junction)*w.dir<4.4&&crossesWalk(r,w.column,w.junction,w.side))return false;
+      if(!(w.requestWalk||w.crossing)||!crossesWalk(r,w.column,w.junction,w.side))continue;
+      const exiting=r.turn&&r.a.x===w.column;
+      if(w.requestWalk&&exiting)return false;
+      const clearAt=exiting?(r.end.z-w.junction)*w.dir+2.31:4.4;
+      if(w.crossing&&(w.z-w.junction)*w.dir<clearAt)return false;
     }
     if(!other)locks.set(r.b,other=new Set());
     for(let car of other){
@@ -98,6 +157,13 @@ function trafficSystem(network,roster,crowd,random){
     }
     const avoid=other=>{
       if(other===c||abs(other.z-c.z)>29||abs(other.x-c.x)>29)return;
+      if(stationaryWreck(other)){
+        if(route.pass?.wreck===other)return;
+        if(!route.pass){
+          const clearance=wreckClearance(c,other,ped,police);
+          if(clearance!==null){gap=min(gap,clearance);return}
+        }
+      }
       const following=other.recovering?null:other.route;
       if(following?.a===route.a&&following.b===route.b&&following.along>route.along){
         const g=following.along-route.along;
@@ -115,6 +181,21 @@ function trafficSystem(network,roster,crowd,random){
     };
     for(const car of roster)avoid(car);
     for(const car of police)avoid(car);
+    if(route.pass){
+      limit=min(limit,5.62);
+      // A new obstacle can enter after commitment. Test the actual curve
+      // ahead even if the car is currently pointing away from it.
+      const blocked=o=>o!==c&&abs(o.x-check.x)<5.6&&abs(o.z-check.z)<5.6&&carContact(check,o);
+      const person=w=>abs(w.x-check.x)<3&&abs(w.z-check.z)<3&&range2D(w,check)<2.99;
+      let check;
+      for(let i=.35;i<5.7;i+=.35){
+        check=passPose(route,route.along+i);
+        check.kind=c.kind;check.y=c.y;
+        if(roster.some(blocked)||police.some(blocked)||crowd.some(person)||ped&&person(ped)){
+          gap=min(gap,i-.35);break;
+        }
+      }
+    }
     function pedestrian(w){
       const x=w.x-c.x,z=w.z-c.z,long=x*dx+z*dz;
       if(long<=0||long>=19.6)return;
@@ -166,6 +247,10 @@ function pedestrianSystem(crowd,roster,collision){
     return {w,column,peers,side:w.side};
   });
   return function moveCrowd(player,dt,time,horn){
+    const incidents=[];
+    for(const car of roster)if(stationaryWreck(car))incidents.push(car);
+    for(const person of crowd)if(person.reaction?.action==='impact')incidents.push(person);
+    if(player.reaction?.action==='impact')incidents.push(player);
     for(let {w,column,peers,side} of paths){
       if(w.reaction)continue;
       w.immune=max(0,(w.immune||0)-dt);
@@ -184,12 +269,28 @@ function pedestrianSystem(crowd,roster,collision){
       const crossing=abs(junction)<w.limit&&across<0&&across>-768&&(across<-576||across>-384||bridges.includes(junction));
       let stop=false;
       const atCurb=crossing&&offset>=9.72&&offset<10.94;
+      // Look once at a nearby crash or fall. People in a crosswalk finish
+      // crossing before they stop. Stagger each witness's response slightly.
+      let scene=null,nearest=9.4;
+      for(const incident of incidents){
+        const distance=range2D(w,incident);
+        if(distance<nearest){scene=incident;nearest=distance}
+      }
+      if(scene!==w.witnessed){
+        w.witnessed=scene;
+        w.attention=scene?2.18+.139*(w.seed%5):0;
+      }
+      w.attention=max(0,(w.attention||0)-dt);
+      w.requestWalk=false;
       if(atCurb&&!w.crossing){
         // Finish crossing before the perpendicular green. Never begin a
         // full street crossing on the last seconds of a walk phase.
         if(signal){
           const lamp={x:column,z:junction,axis:'z'};
           if(signalState(lamp,time)!==2||signalState(lamp,time+5.11)!==2)stop=true;
+          // Ask uncommitted turns to yield if the walker has already
+          // waited through a phase. Cars inside the junction finish first.
+          else if(w.curbWait>9)w.requestWalk=true;
         }
         for(const c of roster){
           const r=c.route;
@@ -197,9 +298,14 @@ function pedestrianSystem(crowd,roster,collision){
             const approach=r.inlet.l-r.along;
             if(approach<15.71||approach<22.55&&c.speed>1.47){stop=true;break}
           }
-          if(abs(c.z-junction)<8.86&&abs(c.x-w.x)<(abs(c.speed)>1.47?10:2.89)){stop=true;break}
+          // Release the crosswalk after a turning car's rear bumper clears
+          // it. Applying the full approach buffer to departing traffic can
+          // consume the whole walk phase even after the crossing is clear.
+          const passed=r&&!c.recovering&&(c.x-w.x)*side>3.04&&r.inlet.dx*side>.99;
+          if(!passed&&abs(c.z-junction)<8.86&&abs(c.x-w.x)<(abs(c.speed)>1.47?10:2.89)){stop=true;break}
         }
       }
+      w.curbWait=stop?(w.curbWait||0)+dt:0;
       // Predict a sweep through this pedestrian's path. A passing car on
       // the roadway should not send everybody on the sidewalk running.
       const car=player.kind&&player.kind!=='boat',nearCar=car&&d<4.1;
@@ -221,7 +327,10 @@ function pedestrianSystem(crowd,roster,collision){
       // Aim through the crosswalk itself. Staying on the sidewalk's center
       // line would take a pedestrian right through a waiting car's front bumper.
       const scale=crossing?clamp((20-abs(offset))/8.45):0;
-      const lane=mix(w.base,column+side*11.24,scale)-w.dir*.416;
+      // Both walking directions bend around the Mirage planters together.
+      // Independently sidestepping here can trap two groups head-on.
+      const beds=column===0&&side<0?min(abs(w.z-55.18),abs(w.z-74.82)):Infinity;
+      const lane=mix(w.base,column+side*11.24,scale)-w.dir*.416+.53*ease01(clamp((5.51-beds)/2.85));
       let vz=stop?0:w.dir*pace;
       let vx=clamp((lane-w.x)*2.13,-1.58,1.58);
       for(let other of peers){
@@ -239,18 +348,26 @@ function pedestrianSystem(crowd,roster,collision){
         }
       }
       if(nearCar&&!urgent&&roadSpeed(player)<3.25)vx=Math.sign(w.x-player.x||1)*1.68;
-      if(!stop&&!collision.clear(w.x+vx*dt,w.z+w.dir*.658,.29,.12)){
+      const clear=(x,z,r)=>{
+        if(!collision.clear(x,z,r,.12))return false;
+        if(!scene)return true;
+        // A toppled person occupies more space than a standing walker.
+        // Always allow a step away if the incident began right beside us.
+        const distance=hypot(x-scene.x,z-scene.z);
+        return distance>=nearest||distance>(scene.kind?2.87:1.19);
+      };
+      if(!stop&&!clear(w.x+vx*dt,w.z+w.dir*.658,.29)){
         // Keep the same side until fully past a planter or bench.
         if(!w.avoid){
-          w.avoid=collision.clear(w.x-.68,w.z+w.dir*.57,.276,.12)?-1:1;
+          w.avoid=clear(w.x-.68,w.z+w.dir*.57,.276)?-1:1;
         }
         vx=w.avoid*pace;vz=0;
-        if(!collision.clear(w.x+vx*dt,w.z,.294,.12)){
+        if(!clear(w.x+vx*dt,w.z,.294)){
           w.dir*=-1;w.avoid=0;
         }
       }else if(w.avoid){
         vx=0;
-        if(collision.clear(w.x-w.avoid*.65,w.z,.29,.12))w.avoid=0;
+        if(clear(w.x-w.avoid*.65,w.z,.29))w.avoid=0;
       }
       if(w.dodge>0){
         const scale=4.58*ease01((.55-w.dodge)/.14);
@@ -260,10 +377,25 @@ function pedestrianSystem(crowd,roster,collision){
         }
       }
       if(w.wait>0)vz=vx=0;
+      if(scene&&w.attention>1.84&&!w.crossing&&!inStreet&&!atCurb&&!urgent&&nearest>1.54){
+        vx=vz=0;
+        w.yaw=smoothTurn(w.yaw,headingTo(w,scene),5,dt);
+      }
       if(d<18&&!player.kind&&d<.97)vx=Math.sign(w.x-player.x||1)*1.7;
+      // A last-moment sidestep around a bench can override the normal
+      // following speed. Keep the tangential motion and trim only the
+      // component that would push this walker through a neighbour.
+      for(const other of peers){
+        const x=other.x-w.x,z=other.z-w.z;
+        if(abs(x)>.64||abs(z)>.64)continue;
+        const distance=hypot(x,z)||.001;
+        const closing=(x*vx+z*vz)/distance;
+        const excess=closing-max(0,distance-.454)/dt;
+        if(excess>0){vx-=x*excess/distance;vz-=z*excess/distance}
+      }
       const oldX=w.x,oldZ=w.z;
       if(abs(w.z+vz*dt)>max(w.limit,abs(w.z))){w.dir=-Math.sign(w.z);vz=0}
-      else if(collision.clear(w.x+vx*dt,w.z+vz*dt,.26,.12)){
+      else if(clear(w.x+vx*dt,w.z+vz*dt,.26)){
         w.x+=vx*dt;w.z+=vz*dt;
       }else if(abs(w.x-w.base)>2.1){
         w.dir=-w.dir;w.avoid=0;
@@ -280,7 +412,8 @@ function pedestrianSystem(crowd,roster,collision){
         w.motion+=TAU*travel/strideLength(w.run);
         w.yaw=smoothTurn(w.yaw,atan2(vx,-vz),w.dodge?15:8,dt);
       }
-      w.look=approach(w.look||0,d<4.8||w.startle?clamp(nearAngle(w.yaw,headingTo(w,player)),-.81,.81):0,7,dt);
+      const focus=urgent||w.startle?player:scene&&w.attention>0?scene:d<4.8?player:null;
+      w.look=approach(w.look||0,focus?clamp(nearAngle(w.yaw,headingTo(w,focus)),-.81,.81):0,7,dt);
     }
   };
 }

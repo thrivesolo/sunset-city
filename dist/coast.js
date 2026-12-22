@@ -135,7 +135,7 @@ function seaside(objects,place,geo,stand,props){
 function coastalVisitors(p,time,guests,boats,human){
   if(p.x<-39||p.x>140)return;
   for(const guest of guests)if(range2D(p,guest)<71){
-    human(guest,guest.seed,guest.yaw,guest.pose==='idle'?time*1.1%TAU:0,0,guest.y,guest.pose);
+    human(guest,guest.seed,guest.yaw,guest.pose==='idle'?time*1.1%TAU:guest.pose==='dine'?time*.91%TAU:0,0,guest.y,guest.pose);
   }
   for(let [start,stop,n] of [[-400,-89,6],[-62,397,9]]){
     const length=stop-start;

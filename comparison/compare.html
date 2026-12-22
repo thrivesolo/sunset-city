@@ -1,13 +1,35 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sunset Circuit · v4 and v5</title>
+<title>Sunset Circuit · {{older}} and {{newer}}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#fff9f0;background:#0e1922;font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif;overflow:hidden}button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent;line-height:1;touch-action:manipulation}button:focus-visible{outline:3px solid white}canvas,.scrim{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}.scrim{background:linear-gradient(#06122380,transparent 23%,transparent 62%,#071220d6 100%)}header,footer{position:fixed;left:4%;right:4%;display:flex;align-items:center;gap:14px}header{top:5%;justify-content:space-between}strong{font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-1.3px;font-size:23px;display:flex;align-items:center;gap:10px;filter:drop-shadow(0 1px 5px #0006)}strong i{display:inline-block;width:36px;height:36px;border-radius:50%;background:linear-gradient(#ffd993,#ff7658);mask:linear-gradient(#000 50%,transparent 50% 54%,#000 54% 66%,transparent 66% 72%,#000 72% 81%,transparent 81% 88%,#000 88%)}.pair{display:flex;gap:3px;border-radius:9px;background:#101926c9;padding:4px;box-shadow:inset 0 0 0 1px #ffffff38}.pair button{padding:11px 20px;border-radius:6px;font-weight:650}button[aria-pressed=true]{background:#ffbf7b;color:#1b2531}button:hover{background:#fff3}button[aria-pressed=true]:hover{background:#ffd19b}footer{bottom:5%;flex-wrap:wrap}nav{display:flex;gap:8px;width:100%;flex-wrap:wrap}nav button{padding:8px 0 10px;margin-right:17px;font-weight:600;color:#fffc;border-bottom:2px solid transparent;text-shadow:0 1px 4px #000}nav button[aria-pressed=true],nav button[aria-pressed=true]:hover,nav button:hover{background:none;color:#ffca8a;border-color:currentColor}nav small{font:600 10px system-ui;letter-spacing:.1em;margin-right:7px;opacity:.82}input{flex:1;min-width:30px;accent-color:#ffc17c;cursor:pointer}#time{font:13px ui-monospace,monospace;font-variant-numeric:tabular-nums}.icon{width:39px;height:39px;display:grid;place-items:center;background:#18202fba;border-radius:50%}.icon svg{width:17px;height:17px;fill:currentColor}#rate{width:53px;padding:9px 0;font-size:14px;font-weight:700;border-radius:7px;background:#111c29c9}#error{position:fixed;top:45%;text-align:center;width:100%}[hidden]{display:none!important}@media(max-width:670px),(max-height:450px){strong{font-size:17px}strong i{width:26px;height:26px}.pair button{padding:9px 12px}nav button{font-size:12px;margin-right:2px;padding:5px 0}nav small{display:none}footer{gap:6px}#time{display:none}.icon{width:33px;height:33px}nav{justify-content:space-between}.scrim{background:linear-gradient(#06122380,transparent 24%,transparent 59%,#071220e5 100%)}}
+header,footer{left:max(3.5%,env(safe-area-inset-left));right:max(3.5%,env(safe-area-inset-right))}
+header{top:max(3.5%,env(safe-area-inset-top))}
+footer{bottom:max(3.5%,env(safe-area-inset-bottom));gap:11px}
+.pair{background:#101926ed}
+.pair button{font-size:17px;font-weight:750}
+.pair kbd{font:600 11px system-ui;display:inline-block;border:1px solid currentColor;padding:1px 4px 2px;border-radius:4px;margin-left:10px;vertical-align:2px;opacity:.78}
+nav{width:100%;flex-wrap:nowrap;align-items:stretch;gap:4px}
+nav button{margin:0;padding:10px 14px;color:#f8f7f2;line-height:1.22;font-size:clamp(13px,1.17vw,18px);background:#111c29db;border-radius:5px 5px 0 0}
+nav button[aria-pressed=true],nav button[aria-pressed=true]:hover,nav button:hover{background:#111c29ee}
+#time,#error{font-weight:600;text-shadow:0 1px 5px #051222}
+#time{font-size:14px}#error{padding-inline:5%}
+@media(max-width:835px),(max-height:480px){
+  header{gap:6px}nav{justify-content:start;gap:2px}nav button{flex:1;padding:8px 4px;font-size:13px}
+  nav small,.pair kbd{display:none}footer{gap:7px}.pair button{padding:8px 14px;font-size:15px}
+}
+@media(max-width:490px){
+  nav{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+  nav button{grid-column:span 2}nav button:nth-child(n+4){grid-column:span 3}
+  nav button:nth-child(4):last-child{grid-column:span 6}
+  .pair button{padding:9px 13px}strong{font-size:16px}
+}
+@media(max-width:342px){strong i{display:none}}
 </style>
 <canvas hidden></canvas><canvas></canvas><div class="scrim"></div>
-<header><strong><i></i>Sunset Circuit</strong><div class="pair" aria-label="Game version"><button aria-pressed="false">v4</button><button aria-pressed="true">v5</button></div></header>
+<header><strong><i></i>Sunset Circuit</strong><div class="pair" role="group" aria-label="Game version"><button aria-pressed="false" aria-keyshortcuts="A">{{older}}<kbd aria-hidden="true">A</kbd></button><button aria-pressed="true" aria-keyshortcuts="B">{{newer}}<kbd aria-hidden="true">B</kbd></button></div></header>
 <div id="error" role="status">Loading Coral Bay…</div>
-<footer><nav aria-label="Scenes"><button><small>01</small>Offset crash</button><button><small>02</small>On foot</button><button><small>03</small>Impact &amp; recovery</button><button><small>04</small>Ramp jump</button></nav>
+<footer><nav aria-label="Scenes"><!-- SCENES --></nav>
 <button class="icon" id="pause" aria-label="Pause"><svg viewBox="0 0 16 16"><path d="M3 1H7V15H3ZM10 1H14V15H10Z"/></svg></button>
 <button class="icon" id="replay" aria-label="Replay"><svg viewBox="0 0 20 20"><path d="M3 3v5h5M3 8a7.4 7.4 0 1 1 .2 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <input type="range" min="0" step="0.01" value="0" aria-label="Scene time"><span id="time"></span><button id="rate" aria-label="Playback speed">0.5×</button></footer>
@@ -15,8 +37,8 @@
 <script>
 const q=x=>document.querySelector(x),versions=[...document.querySelectorAll('.pair button')],shots=[...document.querySelectorAll('nav button')];
 const canvases=[...document.querySelectorAll('canvas')],players=[],seek=q('input'),pause=q('#pause');
-let version=1,which=0,t=0,last=0,speed=.5,running=!matchMedia('(prefers-reduced-motion:reduce)').matches,dirty=true;
-const lengths=[2.76,5.65,3.52,2.72];
+let version=1,which=0,t=0,last=0,speed=Number(shots[0].dataset.rate),running=!matchMedia('(prefers-reduced-motion:reduce)').matches,dirty=true;
+const lengths=shots.map(el=>Number(el.dataset.seconds));
 function selection(){
   versions.forEach((el,i)=>{el.setAttribute('aria-pressed',i===version);canvases[i].hidden=i!==version});
   shots.forEach((el,i)=>el.setAttribute('aria-pressed',i===which));
@@ -27,25 +49,34 @@ function selection(){
   last=0;dirty=true;
 }
 versions.forEach((b,i)=>b.onclick=()=>{version=i;selection()});
-shots.forEach((b,i)=>b.onclick=()=>{which=i;speed=i===1?1:.5;t=0;running=true;selection()});
+shots.forEach((b,i)=>b.onclick=()=>{which=i;speed=Number(b.dataset.rate);t=0;running=true;selection()});
 pause.onclick=()=>{if(t>=lengths[which])t=0;running=!running;selection()};
 q('#replay').onclick=()=>{t=0;running=true;selection()};
 q('#rate').onclick=()=>{speed=speed===1?.25:speed===.25?.5:1;selection()};
 seek.oninput=()=>{running=false;t=Number(seek.value);selection()};
 addEventListener('resize',selection);
-addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();pause.click()}});
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.altKey||e.ctrlKey||e.repeat)return;
+  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();pause.click()}
+  if(e.code==='KeyA'||e.code==='KeyB')versions[Number(e.code==='KeyB')].click();
+  if(e.code.startsWith('Digit'))shots[Number(e.code.slice(5))-1]?.click();
+});
 selection();
 function frame(now){
   if(dirty||running){
     const c=canvases[version];
     const scale=Math.min(devicePixelRatio||1,Math.sqrt(2540000/(innerWidth*innerHeight)));
-    if(dirty){c.width=Math.round(innerWidth*scale);c.height=Math.round(innerHeight*scale)}
+    const w=Math.max(1,Math.round(innerWidth*scale)),h=Math.max(1,Math.round(innerHeight*scale));
+    if(dirty&&(c.width!==w||c.height!==h)){c.width=w;c.height=h}
     if(last&&running)t=Math.min(lengths[which],t+speed*Math.min(.065,(now-last)*.001));
     if(t>=lengths[which]){running=false;selection()}
     try{
       players[version]??=[build0,build1][version](c);
       players[version](which,t);q('#error').hidden=true;
-    }catch(error){q('#error').hidden=false;q('#error').textContent='The comparison needs WebGL 2. Open in a desktop browser with hardware acceleration.';console.error(error);return}
+    }catch(error){
+      q('#error').hidden=false;q('#error').textContent='The comparison needs WebGL 2. Open in a desktop browser with hardware acceleration.';
+      console.error(error);running=false;selection();dirty=false;requestAnimationFrame(frame);return;
+    }
     seek.value=t;q('#time').textContent=t.toFixed(2)+' / '+lengths[which].toFixed(2)+' s';
     last=now;dirty=false;
   }

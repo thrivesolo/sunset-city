@@ -146,6 +146,8 @@ function createCollisionWorld(city){
 function resetDynamics(c){
   c.lateral=c.spinRate=c.pitchRate=c.rollRate=c.slide=0;
   c.recovering=false;c.rejoin=null;c.recoveryTime=0;
+  c.overturned=false;c.tumble=c.deck=null;
+  c.surge=c.sway=0;c.rideRate=0;c.travel=new Float32Array(4);
 }
 
 function velocityAt(c,x,z){
@@ -235,6 +237,9 @@ function collisionImpulse(a,b,hit){
     c.spinRate=clamp((c.spinRate||0)+sign*inertia*(rn*jn+rt*jt),-5.8,5.8);
     c.pitchRate=clamp((c.pitchRate||0)+dv*.122,-3.15,3.15);
     c.rollRate=clamp((c.rollRate||0)+du*.16,-3.9,3.9);
+    if(!c.tumble&&!c.overturned&&!c.bar&&abs(du)>(c.kind==='suv'?14:18)){
+      startTumble(c,clamp(du*.286,-7.3,7.3),min(4.58,abs(du)*.175));
+    }
     hit[c===a?'deltaA':'deltaB']=hypot(dv,du);
   }
 }
@@ -280,6 +285,7 @@ function suspension(c,dt,slope,bank,acceleration,lateral){
 }
 
 function rideHeight(c,collision,here,dt,speed,impact){
+  c.travel?.fill(0);
   const surface=collision.elevation(c.x,c.z);
   const level=c.airborne||c.y>surface+.209?collision.landingHeight(c,surface):surface;
   if(c.airborne||level<here-.209){
@@ -310,11 +316,108 @@ function rideHeight(c,collision,here,dt,speed,impact){
   const cfg=chassis[c.kind],a=cfg.axle*.5,t=cfg.width-.145;
   const wheel=(i,j)=>ground(c.x+sn*i+cs*j,c.z-cs*i+sn*j);
   const fl=wheel(a,-t),fr=wheel(a,t),rl=wheel(-a,-t),rr=wheel(-a,t);
-  c.y=.25*(fl+fr+rl+rr);c.vy=0;
+  const rest=.25*(fl+fr+rl+rr);
+  // Body heave lags the contact patches as a tyre climbs a kerb.
+  const spring=cfg.spring*1.32;
+  c.rideRate=((c.rideRate||0)+dt*spring*spring*(rest-c.y))/(1+1.39*spring*dt);
+  c.y=clamp(c.y+c.rideRate*dt,rest-.108,rest+.108);c.vy=0;
+  const travel=c.travel??=new Float32Array(4);
+  travel[0]=fl-c.y;travel[1]=fr-c.y;travel[2]=rl-c.y;travel[3]=rr-c.y;
   return [(fl+fr-rl-rr)/4/a,(fr+rr-fl-rl)/4/t];
 }
 
+// A wheel trip or a severe side impulse can unload the opposite side.
+// Once airborne, wheel forces and the normal suspension solver relinquish
+// control until the car is resting on its tyres again.
+function startTumble(c,omega,lift){
+  c.deck=null;c.airborne=true;c.travel?.fill(0);
+  c.vy=lift;c.rollRate=omega;c.pitchRate=clamp(c.pitchRate||0,-.56,.56);
+  c.tumble={time:0,stable:0,last:-1};c.yawRate=0;
+}
+function rollChassis(c,dt,{collision,impact,wet}){
+  const cfg=chassis[c.kind],t=c.tumble,invI=3/(cfg.width**2+.67**2);
+  const roof=c.kind==='suv'?1.84:c.kind==='sport'||c.kind==='classic'?1.31:1.49;
+  const h=dt*.5;
+  c.slip=0;c.braking=false;
+  for(let i=0;i<2;i++){
+    t.time+=h;
+    const sn=sin(c.yaw),cs=cos(c.yaw),hit={};
+    const dx=h*(sn*c.speed+cs*c.lateral),dz=h*(-cs*c.speed+sn*c.lateral);
+    if(collision.translate(c,dx,dz,cfg.width*.962,c.yaw,true,hit)<1){
+      contactSpeed(hit,c,null);collisionImpulse(c,null,hit);
+      if(hit.approach>2)impact(hit.approach,null,false,hit);
+    }
+    const turn=c.spinRate*h;
+    if(collision.footprints(c.x,c.z,c.yaw+turn,cfg.width*.962,c.y)){
+      const old=c.speed;
+      c.yaw+=turn;c.speed=old*cos(turn)+c.lateral*sin(turn);
+      c.lateral=c.lateral*cos(turn)-old*sin(turn);
+    }
+    c.vy-=9.81*h;c.y+=c.vy*h;c.roll+=c.rollRate*h;
+    c.pitch=clamp(c.pitch+c.pitchRate*h,-.27,.27);c.pitchRate*=.979;
+    const sr=sin(c.roll),cr=cos(c.roll),sp=sin(c.pitch),cp=cos(c.pitch);
+    let overlap=-Infinity,lever=0,fore=0;
+    function probe(u,v,z){
+      const localY=(v-.48)*cp-z*sp;
+      const x=u*cr-localY*sr,y=u*sr+localY*cr+.48;
+      const level=collision.elevation(c.x+cs*x-sn*z,c.z+sn*x+cs*z);
+      const depth=level-c.y-y;
+      if(depth>overlap){overlap=depth;lever=x;fore=-z*cr}
+    }
+    for(let side of [-1,1])for(let end of [-1,1]){
+      probe(side*(cfg.width-.098),0,end*cfg.axle*.5);
+      probe(side*cfg.width,.378,end*1.914);
+      probe(side*cfg.width*.94,.74,end*1.9);
+      probe(side*cfg.width*.691,roof,end*.804);
+    }
+    if(overlap<0){if(overlap<-.01)t.stable=0;continue}
+    c.y+=overlap;
+    const down=max(0,-c.vy-lever*c.rollRate-fore*c.pitchRate);
+    const impulse=(down>1.8?1.19:1)*down/(1+lever*lever*invI+fore*fore*.428);
+    c.vy+=impulse;
+    c.rollRate=clamp(c.rollRate+lever*impulse*invI,-8.9,8.9);
+    c.pitchRate=clamp(c.pitchRate+fore*impulse*.428,-1.34,1.34);
+    const drag=min(1,impulse*(.73-.219*wet)/max(.01,hypot(c.speed,c.lateral)));
+    c.speed*=1-drag;c.lateral*=1-drag;c.spinRate*=1-min(1,impulse*.16);
+    c.rollRate*=Math.exp(-h*1.4);c.pitchRate*=.937;
+    if(down>3.1&&t.time-t.last>.18){
+      t.last=t.time;
+      const scrape=abs(c.speed);
+      if(cr<.63){
+        const sign=Math.sign(sr)||1;
+        impact(down+scrape*.19,null,false,{x:c.x-sign*cs*cfg.width,z:c.z-sign*sn*cfg.width,
+          nx:sign*cs,nz:sign*sn,scrape,deltaA:down+scrape*.27});
+      }else impact(down*.81,null,true);
+    }
+    t.stable=abs(c.vy)<.76&&abs(c.rollRate)<.72?t.stable+h:0;
+    // A very slow roll can balance on a sill. Tip it over the loaded
+    // edge and let the next support settle it, without snapping 90 degrees.
+    if((t.stable>.077||t.time>4.3)&&t.time<7&&abs(sr)>.116){
+      c.rollRate+=Math.sign(sr)*(cr>.29?-1:1)*h*27;
+      continue;
+    }
+    if(t.stable>.077||t.time>5.5){
+      c.overturned=cr<.54;
+      c.roll=c.overturned?Math.sign(c.roll||1)*PI:0;
+      c.rideRate=c.surge=c.sway=0;
+      c.y=collision.elevation(c.x,c.z)+(c.overturned?roof-.96:0);
+      c.rollRate=c.pitchRate=c.pitch=c.vy=0;
+      c.tumble=null;c.airborne=false;
+      return;
+    }
+  }
+}
+function slideRoof(c,dt,{collision,wet}){
+  const k=max(0,1-dt*(7.5-wet*2.1)/max(.001,hypot(c.speed,c.lateral)));
+  c.speed*=k;c.lateral*=k;c.spinRate*=max(0,1-dt*8);
+  const sn=sin(c.yaw),cs=cos(c.yaw);
+  if(collision.translate(c,(sn*c.speed+cs*c.lateral)*dt,(-cs*c.speed+sn*c.lateral)*dt,
+     chassis[c.kind].width*.962,c.yaw,true)<1)c.speed=c.lateral=0;
+}
+
 function driveVehicle(c,control,dt,context){
+  if(c.tumble)return rollChassis(c,dt,context);
+  if(c.overturned)return slideRoof(c,dt,context);
   const {collision,wet,impact}=context;
   const cfg=chassis[c.kind],speed=abs(c.speed),v0=c.speed;
   const here=max(c.y,collision.elevation(c.x,c.z)),off=c.airborne;
@@ -390,8 +493,17 @@ function driveVehicle(c,control,dt,context){
     collisionImpulse(c,null,hit);
     if(hit.approach>1.9)impact(hit.approach,null,false,hit);
   }
+  if(c.tumble)return;
   const [slope,bank]=rideHeight(c,collision,here,dt,speed,impact);
   suspension(c,dt,slope,bank,off?0:(c.speed-v0)/dt,(c.lateral-lateral)/dt);
+  // Seat belts restrain the hips. Filter longitudinal and lateral load
+  // separately for a short passenger lean under braking and cornering.
+  c.surge=approach(c.surge||0,clamp((v0-c.speed)/dt*.0039,-.034,.11),11,dt);
+  c.sway=approach(c.sway||0,clamp((lateral-c.lateral)/dt*.0036,-.097,.097),9,dt);
+  if(c.travel&&!c.airborne&&c.y<.193){
+    const front=cfg.axle*.5*sin(c.pitch),side=(cfg.width-.145)*sin(c.roll);
+    for(let i=0;i<4;i++)c.travel[i]=clamp(c.travel[i]+(i<2?-front:front)+(i%2?-side:side),-.128,.128);
+  }
   c.miles=(c.miles||0)+hypot(c.speed,c.lateral)*dt/1609.344;
 }
 
@@ -411,6 +523,11 @@ function recoverVehicle(c,dt,collision,wet,unlock,roster){
   if(!goal?.path){
     driveVehicle(c,emergencyStop,dt,{collision,wet,impact(){}});
     if(c.airborne||abs(c.speed)+abs(c.lateral)+abs(c.spinRate)>.039)return;
+    if(c.overturned){
+      unlock?.(c);c.route=c.rejoin=null;c.recovering=false;
+      c.speed=c.drift=c.lateral=c.spinRate=0;
+      return;
+    }
     c.speed=c.drift=c.slip=c.pitch=c.roll=c.yawRate=c.lateral=c.spinRate=0;
   }
   if(goal&&r){

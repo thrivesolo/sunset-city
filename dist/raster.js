@@ -28,24 +28,30 @@ function softwareRenderer(canvas,mirrorPass=false){
  // Only moving parts near the viewer need transformed vertex buffers.
  // The shared static normals are a good approximation for these small parts.
  function deformed(m,o,time,dist){
-   if(!o.g.parts||dist>92||mirrorPass)return m.a;
+   const pitch=o.motion?.[2]||0,roll=o.motion?.[3]||0;
+   if(!o.g.parts&&!pitch&&!roll||dist>92||mirrorPass)return m.a;
    const src=m.a,w=m.posed??=src.slice();
-   for(const [start,end,kind,x,y,z] of o.g.parts){
+   w.set(src);
+   for(const [start,end,kind,x,y,z] of o.g.parts||[]){
      if(kind===4||kind===8)continue;
      const motion=o.motion,steer=motion?.[1]||0;
+     const hub=kind===1||kind===13;
      const angle=kind===1?motion?.[0]||0:kind===2||kind===3?time*.081:
        kind===7?.016+(motion?.[0]||0)*.693*(1-cos(time*5.09)):
+       kind===12?(x*o.vehicle?.[3]>0?-Math.sign(x)*o.vehicle[2]*1.041:0):
+       kind===13?0:
        kind===10?time*38:kind===11?time*1.93:-steer;
      const ca=cos(angle),sa=sin(angle);
-     const lock=kind===1&&z<0?steer:0,cl=cos(lock),sl=sin(lock);
+     const spring=hub?o.car?.travel?.[(z<0?0:2)+(x<0?0:1)]||0:0;
+     const lock=hub&&z<0?steer:0,cl=cos(lock),sl=sin(lock);
      for(let i=start*9;i<end*9;i+=9){
        const u=src[i]-x,v=src[i+1]-y,t=src[i+2]-z;
-       if(kind===1){
+       if(hub){
          const q=v*sa+t*ca;
-         w[i]=x+u*cl-q*sl;w[i+1]=y+v*ca-t*sa;w[i+2]=z+u*sl+q*cl;
+         w[i]=x+u*cl-q*sl;w[i+1]=y+v*ca-t*sa+spring;w[i+2]=z+u*sl+q*cl;
        }else if(kind===3){
          w[i]=u+x*ca-y*sa;w[i+1]=v+x*sa+y*ca;
-       }else if(kind===11){
+       }else if(kind===11||kind===12){
          w[i]=x+u*ca-t*sa;w[i+2]=z+u*sa+t*ca;
        }else{
          const f=kind===6?.71*soft(.151,.322,-src[i+2]):kind===9?soft(.03,.226,-src[i+2]):1;
@@ -55,6 +61,13 @@ function softwareRenderer(canvas,mirrorPass=false){
          w[i+1]=y+(kind===7?.78:1)*q;
          if(kind===7)w[i+2]=src[i+2]+.625*q;
        }
+     }
+   }
+   if(pitch||roll){
+     const cr=cos(roll),sr=sin(roll),cp=cos(pitch),sp=sin(pitch);
+     for(let i=0;i<w.length;i+=9){
+       const x=w[i],y=w[i+1]-.48,z=w[i+2],rise=y*cp-z*sp;
+       w[i]=x*cr-rise*sr;w[i+1]=.48+x*sr+rise*cr;w[i+2]=y*sp+z*cp;
      }
    }
    return w;

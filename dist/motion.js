@@ -140,66 +140,46 @@ function stepWalker(p,dt,control,view,world){
   p.airborne=false;p.y=y;p.vy=0;
 }
 
-// The impact normal and closure speed decide between a stagger, an airborne
-// knockdown and a brief ride up the hood. The hit car stays a moving support
-// until the hips roll clear. No part of the recovery teleports to a waypoint.
-function strikeWalker(p,c,hit){
-  const {closing:v,nx,nz,u,front}=hit;
-  const heavy=v>5.4,carry=heavy&&front&&v>8.2&&abs(u)<chassis[c.kind].width*.94;
-  const side=Math.sign(u)||((p.seed||0)%2?1:-1);
-  const height=p.seed?0:max(0,p.y-ground(p.x,p.z));
-  const speed=heavy?min(11,v*.56):v*.83;
-  p.reaction={action:heavy?'impact':'stumble',t:0,progress:0,duration:heavy?2.39+min(.47,v*.016):.73,
-    fallTime:carry?clamp(.355-v*.004,.186,.317):clamp(.52-v*.006,.29,.49),
-    vx:nx*speed,vz:nz*speed,vy:heavy?min(4.72,1.6+v*.098):0,
-    spin:side*(carry?-.86:heavy?1.56:.43),yaw:carry?c.yaw+side*.26:atan2(-nx,nz),car:carry?c:null,
-    side,u,height,startHeight:height,release:.37+min(.16,v*.005)};
+// Light hits leave the feet in control. Larger impulses transfer the
+// actor's current pose, direction and velocity to the articulated solver.
+function beginFall(p,c,hit){
+  const doll=newFall(p,hit,c);
+  p.reaction={action:'impact',t:0,progress:0,car:doll.support,doll,
+    duration:c?2.42+min(.52,hit.closing*.017):2.26};
+  pauseWalker(p);
+}
+function pauseWalker(p){
   p.vx=p.vz=p.speed=p.vy=0;
-  // Crowd pace is the actor's normal cruising speed, not the hero's input.
   if(p.seed)p.y=ground(p.x,p.z);
   else p.pace=0;
-  p.airborne=p.crouch=false;p.perch=null;p.gait=p.lean=p.bank=p.low=0;
+  p.airborne=p.crouch=false;p.perch=null;p.gait=p.lean=p.bank=p.low=p.run=0;
   p.moving=p.crossing=false;p.dodge=p.flee=0;
-  if(c.kind)c.speed*=heavy?.937:.976;
 }
-function updateReaction(p,dt,physics){
-  const r=p.reaction,c=r.car;
+function strikeWalker(p,c,hit){
+  const {closing:v,nx,nz}=hit;
+  if(v>5.4)beginFall(p,c,hit);
+  else{
+    p.reaction={action:'stumble',t:0,progress:0,duration:.73,vx:nx*v*.83,vz:nz*v*.83,
+      yaw:atan2(-nx,nz),height:p.seed?0:max(0,p.y-ground(p.x,p.z)),vy:0};
+    pauseWalker(p);
+  }
+  if(c.kind)c.speed*=v>5.4?.937:.976;
+}
+function updateReaction(p,dt,physics,cars=[],sound){
+  const r=p.reaction;
   r.t+=dt;
-  // Hips fold onto a moving bonnet faster than a fall to ground level.
-  // Retiming only the descent leaves the plant and rise unhurried.
-  r.progress=clamp(r.action==='stumble'?r.t/r.duration:r.t<r.fallTime?
-    .24*r.t/r.fallTime:.24+.76*(r.t-r.fallTime)/(r.duration-r.fallTime));
-  r.yaw+=r.spin*dt;
-  r.spin*=Math.exp(-2.96*dt);
-  p.yaw=smoothTurn(p.yaw,r.yaw,20,dt);
-  if(c){
-    const k=clamp(r.t/r.release),sn=sin(c.yaw),cs=cos(c.yaw);
-    const side=mix(r.u,r.side*(chassis[c.kind].width+.59),ease01((k-.23)/.77));
-    const front=2.56-.76*ease01(k*1.68);
-    const x=c.x+front*sn+side*cs,z=c.z-front*cs+side*sn;
-    if(hypot(x-p.x,z-p.z)<1.5&&physics.clear(x,z,.245,.15)){
-      p.x=x;p.z=z;
-      const folded=ease01((r.progress-.012)/.225);
-      const hood=hoodHeight(c)+1.6*c.pitch-side*c.roll;
-      r.height=max(0,mix(r.startHeight,hood,folded)+.037*sin(PI*k)-.189*ease01((k-.74)/.26));
-    }else r.car=null;
-    if(k>=1||!r.car){
-      r.car=null;r.vy=-1.84;
-      r.vx=sn*min(6,c.speed*.38)+cs*r.side*2.65;
-      r.vz=-cs*min(6,c.speed*.38)+sn*r.side*2.65;
-    }
+  if(r.doll){
+    if(!stepFall(p,dt,physics,cars,sound))return;
   }else{
-    const result=physics.translate(p,r.vx*dt,r.vz*dt,.284);
-    r.vy-=14.6*dt;r.height+=r.vy*dt;
-    if(r.height<=0){
-      r.height=0;r.vy=r.vy< -3?-r.vy*.114:0;
-    }
-    const drag=Math.exp(-dt*(r.height>.02?1.29:5.96))*(result<.3?.23:1);
+    r.progress=clamp(r.t/r.duration);
+    p.yaw=smoothTurn(p.yaw,r.yaw,20,dt);
+    const moved=physics.translate(p,r.vx*dt,r.vz*dt,.284);
+    r.vy-=14.6*dt;r.height=max(0,r.height+r.vy*dt);
+    const drag=Math.exp(-dt*(r.height>.02?1.29:5.96))*(moved<.3?.23:1);
     r.vx*=drag;r.vz*=drag;
+    p.y=physics.elevation(p.x,p.z)+r.height;
+    if(r.t<r.duration)return;
   }
-  p.y=physics.elevation(p.x,p.z)+r.height;
-  if(r.t>=r.duration){
-    p.reaction=null;p.immune=.68;p.vy=0;p.y=physics.elevation(p.x,p.z);
-    if(p.seed){p.flee=1.36;p.wait=0;p.avoid=0}
-  }
+  p.reaction=null;p.immune=.68;p.vy=0;p.y=physics.elevation(p.x,p.z);
+  if(p.seed){p.flee=1.36;p.wait=0;p.avoid=0}
 }

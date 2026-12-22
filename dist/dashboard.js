@@ -124,6 +124,12 @@ function createDashboard(sim,atlas,options){
       if(!intro||s.started)hintTime=now+3700;
       lastMap=-1000;
     }
+    $('diveHint').hidden=mode!=='walk'||pad;
+    $('dive').hidden=mode!=='walk';
+    $('stuntHint').hidden=mode!=='car'||pad||!!s.practice||!!s.heat||!!s.trip;
+    $('paceLabel').hidden=!s.practice&&!s.slow&&!p.overturned;
+    uiText($('paceLabel'),[s.slow?'¼ SPEED':'',s.practice?(touch?'STUNT PRACTICE  ·  MENU TO RETURN':'STUNT PRACTICE  ·  T RETRY  ·  U EXIT'):
+      p.overturned?'T  ·  RECOVER':''].filter(Boolean).join('  /  '));
     if(mode==='walk'){
       uiText(crouch,p.crouch?'Stand':'Crouch');
       uiText($('duckHint').querySelector('span'),p.crouch?'Stand':'Crouch');
@@ -236,7 +242,7 @@ function createDashboard(sim,atlas,options){
       uiText($('feet').querySelector('span'),ride?s.ride?'Leave wheel':'Ride Sundial Wheel':
         (ready.kind==='boat'?'Board ':'Enter ')+carTitles[ready.kind]);
     }
-    hints.classList.toggle('out',!!ready||now>hintTime||abs(p.speed)>5.7);
+    hints.classList.toggle('out',!!s.practice||!!ready||now>hintTime||abs(p.speed)>5.7);
   }
   return {instrument,refresh(){lastMap=-1000}};
 }

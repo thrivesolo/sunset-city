@@ -114,6 +114,8 @@ layout(location=2) in vec2 uv;
 layout(location=3) in vec4 extra;
 uniform mat4 vp;
 uniform vec4 pose;          // x, z, cos, sin
+uniform vec4 vehicle;
+uniform vec4 travel;       // wheel extension FL FR RL RR
 uniform vec4 motion;        // wheel angle, steering, pitch, roll
 uniform vec4 panels[4];     // four crush samples per side, in body space
 uniform vec3 crushFrame;    // origin of cabin mesh, damage active
@@ -133,7 +135,7 @@ void main(){
   vec3 v=pos;
   wear=vec4(0.);
   tint=color;
-  if(crushFrame.z>.5&&extra.w!=1.){
+  if(crushFrame.z>.5&&extra.w!=1.&&extra.w!=13.){
     // All trim, plates and lights use the same field as the panels. Leave
     // hubs round and isolate the viewing cabin from deformation at the sill.
     vec3 p=v+vec3(crushFrame.xy,0.);
@@ -164,13 +166,16 @@ void main(){
     }
   }
   normalHint=vec3(0.);
-  if(extra.w==1.){ // wheels
+  if(extra.w==1.||extra.w==13.){ // wheel or fixed caliper
     v-=extra.xyz;
-    v.yz=rotate(motion.x)*v.yz;
+    if(extra.w==1.)v.yz=rotate(motion.x)*v.yz;
     if(extra.z<0.)v.xz=rotate(motion.y)*v.xz;
     v+=extra.xyz;
-    float incline=sign(motion.z)*max(0.,abs(motion.z)-.028);
-    v.yz=rotate(incline)*(v.yz-vec2(.48,0.))+vec2(.48,0.);
+    v.y+=extra.z<0.?(extra.x<0.?travel.x:travel.y):(extra.x<0.?travel.z:travel.w);
+    v.y-=.48;
+    v.yz=rotate(motion.z)*v.yz;
+    v.xy=rotate(motion.w)*v.xy;
+    v.y+=.48;
   }else if(extra.w==5.||extra.w==6.){ // steering column and hands
     float hand=extra.w==6.?smoothstep(.151,.322,-v.z)*.71:1.;
     v.xy=rotate(-motion.y*hand)*(v.xy-extra.xy)+extra.xy;
@@ -183,6 +188,10 @@ void main(){
   }else if(extra.w==9.){
     float reach=smoothstep(.03,.226,-v.z);
     v.xy=rotate(-motion.y*reach)*(v.xy-extra.xy)+extra.xy;
+    v.y-=.48;
+    v.yz=rotate(motion.z)*v.yz;
+    v.xy=rotate(motion.w)*v.xy;
+    v.y+=.48;
   }else if(extra.w==8.){ // periodic pump pressure along a stream
     float t=clamp((length(v.xz)-extra.y)/(extra.z-extra.y),0.,1.);
     float pulse=sin(time*2.69+extra.x*3.-t*3.1);
@@ -193,18 +202,39 @@ void main(){
   }else if(extra.w==3.){ // cabin pivot
     v.xy+=rotate(time*.081)*extra.xy-extra.xy;
   }else{
+    vec3 n=extra.xyz;
+    bool curved=extra.w==4.;
+    if(extra.w==12.){
+      float hinge=extra.x*vehicle.w>0.?-sign(extra.x)*vehicle.z*1.041:0.;
+      v.xz=rotate(hinge)*(v.xz-extra.xz)+extra.xz;
+      if(extra.y>0.){ // Unpack the octahedral normal from motionData.
+        float code=extra.y-1.;
+        vec2 p=vec2(mod(code,4096.),floor(code/4096.))/2047.-1.;
+        n=vec3(p,1.-abs(p.x)-abs(p.y));
+        n.xy-=sign(p)*max(0.,-n.z);
+        n=normalize(n);
+        n.xz=rotate(hinge)*n.xz;
+        curved=true;
+      }
+    }
     if(extra.w==10.)v.xy=rotate(time*38.)*(v.xy-extra.xy)+extra.xy;
     v.y-=.48;
     v.yz=rotate(motion.z)*v.yz;
     v.xy=rotate(motion.w)*v.xy;
     v.y+=.48;
-    if(extra.w==4.)normalHint=vec3(dot(extra.xz,pose.zw),extra.y,dot(extra.zx,vec2(pose.z,-pose.w)));
+    if(curved){
+      n.yz=rotate(motion.z)*n.yz;
+      n.xy=rotate(motion.w)*n.xy;
+      normalHint=vec3(dot(n.xz,pose.zw),n.y,dot(n.zx,vec2(pose.z,-pose.w)));
+    }
   }
   // Smooth figure normals are packed in otherwise unused UVs. Recover the
   // third component after blending between two sampled walking poses.
   if(uv.x>8.&&uv.x<=11.01&&abs(uv.y)>=1.99&&color.a==0.){
     vec2 n=vec2(uv.x-10.,uv.y-3.*sign(uv.y));
     vec3 h=vec3(n,sqrt(max(0.,1.-dot(n,n)))*sign(uv.y));
+    h.yz=rotate(motion.z)*h.yz;
+    h.xy=rotate(motion.w)*h.xy;
     normalHint=vec3(dot(h.xz,pose.zw),h.y,dot(h.zx,vec2(pose.z,-pose.w)));
   }
   world=vec3(dot(v.xz,pose.zw)+pose.x,v.y+base,dot(v.zx,vec2(pose.z,-pose.w))+pose.y);

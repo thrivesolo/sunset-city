@@ -2,10 +2,10 @@
 
 // Share distant keyframes. Only the closest people stream a mesh each frame.
 // The finite set of sample keys never contains a continuous speed or angle.
-function characterRenderer(getG){
+function characterRenderer(getG,elevation=ground){
   const buffers=[],sampleCache=new Map();
   let index=0,x=0,z=0,time=0;
-  const once=new Set(['jump','land','seat','dodge','impact','stumble']);
+  const once=new Set(['jump','land','seat','coupeSeat','dodge','impact','stumble']);
   function begin(camera,t){
     index=0;x=camera[0];z=camera[2];time=t;
   }
@@ -17,6 +17,7 @@ function characterRenderer(getG){
       return cached;
     }
     const g=new Geometry(seed?8192:11520);
+    g.captureRig=true;
     person(g,seed,phase,pace,action,true);
     g.raw=g.data.slice();
     if(sampleCache.size>=128)sampleCache.delete(sampleCache.keys().next().value);
@@ -86,6 +87,29 @@ function characterRenderer(getG){
       }
     }
     if(locomotion){
+      if(first.rig&&!c.perch&&!c.swim){
+        // Sample each sole separately. Ease the ankle offset up to the
+        // hip so the shoe stays solid as the leading foot finds a step.
+        const sn=sin(c.yaw),cs=cos(c.yaw),base=elevation(c.x,c.z);
+        for(const side of ['L','R']){
+          let x=0,z=0;
+          for(const {g:frame,w} of keys){
+            const q=frame.rig.points['ankle'+side];
+            x+=w*q[0];z+=w*(q[2]-.059);
+          }
+          const level=elevation(c.x+(x*cs-z*sn)/total,c.z+(z*cs+x*sn)/total);
+          const lift=clamp(level-base,-.184,.184);
+          if(abs(lift)<.001)continue;
+          for(const [lo,hi,part] of first.rig.ranges){
+            if(part==='foot'+side)for(let i=lo;i<hi;i+=9)a[i+1]+=lift;
+            if(part==='leg'+side)for(let i=lo;i<hi;i+=9){
+              const k=clamp((a[i+1]-.142)/.72);
+              a[i+1]+=lift*(1-k);
+              a[i+2]-=sin(k*PI)*lift*.52;
+            }
+          }
+        }
+      }
       const lean=(c.lean||0)*(1-.7*low),bank=c.bank||0;
       if(abs(c.look)>.006&&first.headPivot){
         const sn=sin(c.look),cs=cos(c.look);

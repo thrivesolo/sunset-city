@@ -57,7 +57,7 @@ function bonnet(g,kind,paint,eye,side=.34){
 }
 function driverCabin(g,kind,paint){
   const gt=kind==='sport',suv=kind==='suv',classic=kind==='classic';
-  const trim=classic?',#e5bc76':gt?'#d09559':suv?'#876756':',#949ba4';
+  const trim=classic?',#e5bc76':gt?',#c38956':suv?'#876756':',#949ba4';
   const dash=classic?'#572f1d':'#1b2028',hide=classic?'#b76f3b':'#2a2e35',seam=classic?'#f4d397':'#646767',carbon='#10141a',rubber='#11141a';
   const silver=',#939ca8',black='#090d12',cloth='#222b31',lit='!#a7e6e0';
   const box=(...args)=>g.box(...args),rod=(a,b,r,t,col,n=7)=>g.rod(a,b,r,t,col,n);
@@ -132,10 +132,11 @@ function driverCabin(g,kind,paint){
   box(mx,my,mz-.014,.309,.101,.033,black,-.058);
   box(mx,my-.049,mz+.001,.04,.012,.025,carbon);
   box(mx+.089,my-.044,mz+.014,.004,.002,.003,lit);
-  function screen(x,y,z,w,h,angle,mode,start=0,stop=1){
+  function screen(x,y,z,w,h,angle,mode,start=0,stop=1,top=0,bottom=1){
     const point=(u,v)=>[x+(u-.5)*w*cos(angle),y+(.5-v)*h,z-(u-.5)*w*sin(angle)];
     const pigment=colorInfo(mode+'#233446');
-    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])g.vertex(point(u,v),pigment,mix(start,stop,u),v);
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])
+      g.vertex(point(u,v),pigment,mix(start,stop,u),mix(top,bottom,v));
   }
   screen(mx,my,mz+.005,.292,.082,-.058,'(');
   // Twin circular vents, cross vanes, alloy bezels and a central display.
@@ -147,7 +148,35 @@ function driverCabin(g,kind,paint){
     box(x,y,d+.009,.013,.018,.008,dash);
   }
   plate(0,-.288,-.506,.472,.19,.047,carbon);
-  screen(0,-.288,-.481,.449,.168,0,')',.001,.498);
+  screen(0,-.288,-.481,.449,.168,0,')',.001,.498,gt?22/224:0);
+  if(gt){
+    // A cutout in the leather hood carries the shift lights. A small strip
+    // in the same display texture drives them without an extra draw call.
+    for(let j=0;j<8;j++){
+      const hood=(i,v)=>{
+        const u=i/4-1;
+        return [u*(.124+.049*v),-.143-.059*v-.005*u*u,-.537+.009*u*u+.049*v];
+      };
+      g.quad(hood(j,0),hood(j+1,0),hood(j+1,1),hood(j,1),carbon);
+      strip(hood(j,0),hood(j+1,0),.0017,trim);
+    }
+    plate(0,-.162,-.534,.233,.027,.029,black);
+    screen(0,-.16,-.518,.212,.012,0,')',.002,.498,.006,18/224);
+    // Stitched leather fascia, brushed bezel and mode switch.
+    for(let s of [-1,1]){
+      strip([s*.229,-.369,-.479],[s*.229,-.205,-.479],.0022,silver);
+      strip([s*.228,-.369,-.479],[s*.192,-.378,-.478],.0022,silver);
+    }
+    box(.232,-.367,-.457,.042,.072,.022,carbon);
+    rod([.232,-.367,-.446],[.232,-.367,-.441],.019,.019,silver,18);
+    rod([.232,-.367,-.441],[.232,-.367,-.438],.016,.015,'#9e2a1d',18);
+    box(.232,-.364,-.436,.012,.002,.001,'!#ffd699');
+    box(.232,-.369,-.436,.008,.002,.001,'!#ffd699');
+    for(let i=0;i<14;i++){
+      const y=-.365-Math.sin(i*.2)*.004;
+      box(-.374+i*.008,y,-.454,.005,.0019,.003,trim);
+    }
+  }
   plate(.464,-.307,-.519,.346,.201,.035,black);
   screen(.464,-.307,-.499,.329,.177,0,')',.501,.999);
   for(let j=0;j<11;j++)box(.33+j*.026,-.415,-.494,.021,.014,.013,rubber);
@@ -156,13 +185,19 @@ function driverCabin(g,kind,paint){
     rod([x,-.45,-.468],[x,-.45,-.462],.024,.022,silver,18);
   }
   // The steering rim, horn, spokes and the driver's hands turn as a single rig.
-  const hub=[0,-.327,-.386],R=.154;
+  const hub=[0,gt?-.313:-.327,gt?-.396:-.386],R=.154;
   const wheel=(a,r=R,z=0)=>[r*sin(a),hub[1]+max(-R*.89,r*cos(a)),hub[2]-.219*r*cos(a)+z];
   rod([0,-.414,-.499],hub,.049,.053,black,14);
   for(let s of [-1,1]){
     box(s*.121,-.317,-.442,.014,.062,.013,silver,.14*s);
     box(s*.173,-.316,-.471,.134,.017,.028,rubber);
     box(s*.232,-.316,-.47,.041,.024,.035,dash);
+    if(gt){
+      box(s*.112,-.293,-.449,.026,.096,.012,silver,.14*s);
+      box(s*.112,-.293,-.442,.02,.091,.007,carbon,.14*s);
+      box(s*.112,-.26,-.436,.011,.002,.002,lit);
+      if(s>0)box(s*.112,-.26,-.436,.002,.011,.002,lit);
+    }
   }
   g.animate(5,hub,()=>{
     const rim=(a,b)=>{
@@ -184,7 +219,14 @@ function driverCabin(g,kind,paint){
       const inner=[.036*s,hub[1]+.014,hub[2]-.021],outer=[.154*s,hub[1]+.009,hub[2]-.007];
       rod(inner,outer,.032,.014,classic?silver:carbon);
       strip([s*.044,hub[1]-.022,hub[2]+.002],[s*.142,hub[1]-.005,hub[2]+.002],.0048,silver);
-      if(!classic)for(let j=0;j<3;j++)box((.073+j*.018)*s,hub[1]+.01,hub[2]+.007,.013,.014,.006,hide);
+      if(!classic)for(let j=0;j<3;j++){
+        const x=(.073+j*.018)*s;
+        box(x,hub[1]+.01,hub[2]+.007,.013,.014,.006,hide);
+        if(gt){
+          box(x,hub[1]+.01,hub[2]+.011,.006,.0016,.001,lit);
+          if(j===0)box(x,hub[1]+.01,hub[2]+.011,.0016,.006,.001,lit);
+        }
+      }
       rod([s*.018,hub[1]-.03,hub[2]],[s*.029,hub[1]-.137,hub[2]+.03],.012,.007,silver);
     }
     g.ball(0,hub[1],hub[2],.066,.058,.021,hide,20,10);
@@ -196,8 +238,8 @@ function driverCabin(g,kind,paint){
     }
   });
   for(let s of [-1,1])g.animate(6,hub,()=>{
-    const skin='#b76c49',palm='#c47c58',side=s*PI*.462;
-    const wrist=[.191*s,-.343,-.307],elbow=[.299*s,-.539,-.15];
+    const skin=gt?'#c77e54':'#b76c49',palm=gt?'#d38c60':'#c47c58',side=s*PI*.462;
+    const wrist=[.191*s,hub[1]-.016,-.307],elbow=[.299*s,-.539,-.15];
     rod(elbow,wrist,.054,.033,skin,12);
     rod(wrist,wheel(side,R+.013,.016),.031,.039,skin,10);
     g.ball(...wheel(side,R+.014,.018),.031,.049,.03,skin,10,7);
@@ -215,6 +257,13 @@ function driverCabin(g,kind,paint){
     if(s===-1){
       rod(arm(.083),arm(.184),.039,.04,'#1b202b',12);
       rod(arm(.102),arm(.136),.04,.041,silver,12);
+      if(gt){
+        const [x,y,z]=arm(.133);
+        rod([x,y+.024,z+.019],[x,y+.035,z+.034],.025,.026,silver,16);
+        rod([x,y+.035,z+.034],[x,y+.036,z+.036],.022,.022,black,16);
+        strip([x,y+.036,z+.037],[x+.012,y+.041,z+.033],.0015,lit);
+        strip([x,y+.036,z+.037],[x-.006,y+.044,z+.031],.0013,trim);
+      }
     }
   });
 }
@@ -229,7 +278,7 @@ function instrumentDisplay(){
     const identifier=[kind,value,gear,station,floor(hour*60),route?.turn,units].join('-');
     if(lastTime>=0&&abs(t-lastTime)<.052&&identifier===key)return false;
     key=identifier;lastTime=t;
-    const vintage=kind==='classic',white=vintage?'#fff0cc':'#eff4f6',ice=vintage?'#f7c47a':'#93e9e6',amber='#ffbf66',red='#ff6859';
+    const vintage=kind==='classic',gt=kind==='sport',white=vintage?'#fff0cc':'#eff4f6',ice=vintage?'#f7c47a':gt?'#76efd1':'#93e9e6',amber='#ffbf66',red='#ff6859';
     const write=(str,x,y,size,color=white,align='center')=>{
       c.font='bold '+size+'px Arial';c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(str,x,y);
     };
@@ -257,11 +306,40 @@ function instrumentDisplay(){
       c.lineTo(x+5*sin(a),111-5*cos(a));c.fillStyle=amber;c.fill();
       arc(x,111,6,0,TAU,7,white);write(label,x,175,13,ice);
     }
-    instrument(103,clamp(rpm/8000),8,1,'RPM × 1000');
-    instrument(409,clamp(value/(settings.metric?240:160)),8,settings.metric?30:20,units);
-    write(value,256,97,55);write(units,256,137,14,ice);
-    write(gear<0?'R':gear===0?'N':gear,256,176,29,amber);
-    write(carTitles[kind].toUpperCase(),256,32,15,'#9daeBE');
+    const transmission=gear<0?'R':gear===0?'N':gear;
+    if(gt){
+      // The first 20 rows are reserved for the separate shift-light array.
+      const ratio=clamp(rpm/7200);
+      const glow=ratio>.915?red:ratio>.76?amber:ice;
+      rect(0,0,512,224,'#090e14');
+      for(let j=0;j<15;j++){
+        const on=ratio>.44+.035*j;
+        const col=j<8?ice:j<12?amber:red;
+        rect(6+j*34,2,25,16,on?col:'#212b34');
+        if(on)rect(9+j*34,4,19,4,white);
+      }
+      for(let j=0;j<35;j++){
+        const u=j/35,col=u>.91?red:u>.75?amber:ice;
+        rect(152+j*6,52,4,j%5===0?19:13,u<ratio?col:'#273441');
+      }
+      write(value,222,112,80,white);
+      write(units,222,158,17,ice);
+      rect(308,81,56,59,glow);
+      rect(311,84,50,53,'#0b151b');
+      write(transmission,336,114,42,glow);
+      write('GEAR',336,158,15,'#abb7bd');
+      for(const x of [79,432])rect(x,47,2,148,'#37434a');
+      write(round(rpm/10)*10,46,87,22,glow);
+      write('RPM',46,111,14,'#98a8b2');
+      write('VELA',470,83,19,white);
+      write('G T',470,107,17,amber);
+    }else{
+      instrument(103,clamp(rpm/8000),8,1,'RPM × 1000');
+      instrument(409,clamp(value/(settings.metric?240:160)),8,settings.metric?30:20,units);
+      write(value,256,97,55);write(units,256,137,14,ice);
+      write(transmission,256,176,29,amber);
+      write(carTitles[kind].toUpperCase(),256,32,15,'#9daeBE');
+    }
     const minutes=floor(hour*60);
     const clock=String(floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
     c.save();c.translate(512,0);

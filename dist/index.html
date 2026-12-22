@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#13191d">
-<title>Sunset Circuit v5 · Coral Bay</title>
+<title>Sunset Circuit v6 · Ocean Drive</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -98,14 +98,17 @@
    <span><kbd id="brakeKey">Space</kbd><span id="brake">Handbrake</span></span>
    <span><kbd id="enterKey">F</kbd><span id="enter">Exit</span></span>
    <button data-action="KeyX" id="duckHint" hidden><kbd>X</kbd><span>Crouch</span></button>
+   <button data-action="KeyZ" id="diveHint" hidden><kbd>Z</kbd>Dive</button>
+   <button data-action="KeyU" id="stuntHint"><kbd>U</kbd>Stunt ramp</button>
    <button data-open="runs"><kbd id="runKey">J</kbd>Time trials</button>
    <button data-open="controls"><kbd>?</kbd>Controls</button>
  </div>
+ <div id="paceLabel" hidden></div>
  <button id="feet" data-action="KeyF" hidden><kbd>F</kbd><span></span></button>
  <div id="touch">
   <div id="stick" role="group" aria-label="Steer or move"><b></b></div>
   <div id="pedals"><button data-key="KeyS" aria-label="Brake or reverse"><svg class="reverse"><use href="#back"/></svg></button><button data-key="KeyW" aria-label="Accelerate"><svg><use href="#back"/></svg></button></div>
-  <div id="quick"><button data-action="KeyF">Exit</button><button data-action="KeyC" aria-label="Change camera"><svg><use href="#camera"/></svg></button><button data-key="Space">Slide</button><button data-key="ShiftLeft" hidden>Run</button><button data-action="KeyX" hidden>Crouch</button></div>
+  <div id="quick"><button data-action="KeyF">Exit</button><button data-action="KeyC" aria-label="Change camera"><svg><use href="#camera"/></svg></button><button data-key="Space">Slide</button><button data-key="ShiftLeft" hidden>Run</button><button data-action="KeyX" hidden>Crouch</button><button data-action="KeyZ" id="dive" hidden>Dive</button></div>
  </div>
 </main>
 <div id="toast" role="status"></div>
@@ -128,10 +131,12 @@
     <button data-open="photo"><svg><use href="#camera"/></svg>Photo mode<kbd>O</kbd></button>
     <button data-open="settings"><svg><use href="#tune"/></svg>Settings</button>
     <button data-open="controls"><svg><use href="#help"/></svg>Controls<kbd>?</kbd></button>
+    <button id="practiceBtn"><svg><use href="#flag"/></svg><span>Stunt practice</span><kbd>U</kbd></button>
+    <button id="slowBtn"><svg><use href="#play"/></svg><span>Slow motion</span><kbd>N</kbd></button>
     <button id="respawn"><svg><use href="#undo"/></svg><span>Reset position</span><kbd>T</kbd></button>
     <button id="abandon" hidden><svg><use href="#exit"/></svg>Leave time trial</button>
    </nav>
-   <div class="stamp"><span>Coral Bay</span><span>V5.0</span></div>
+   <div class="stamp"><span>Coral Bay</span><span>V6 · PREVIEW</span></div>
   </section>
   <section data-screen="map" hidden>
    <div class="mapPane">
@@ -243,6 +248,7 @@
 <script src="shaders.js"></script>
 <script src="render.js"></script>
 <script src="roadster.js"></script>
+<script src="vela.js"></script>
 <script src="cars.js"></script>
 <script src="architecture.js"></script>
 <script src="people.js"></script>
@@ -254,10 +260,12 @@
 <script src="coast.js"></script>
 <script src="west.js"></script>
 <script src="streets.js"></script>
+<script src="ocean.js"></script>
 <script src="world.js"></script>
 <script src="sound.js"></script>
 <script src="routes.js"></script>
 <script src="handling.js"></script>
+<script src="ragdoll.js"></script>
 <script src="motion.js"></script>
 <script src="traffic.js"></script>
 <script src="effects.js"></script>
@@ -265,6 +273,7 @@
 <script src="cockpit.js"></script>
 <script src="rides.js"></script>
 <script src="freeroam.js"></script>
+<script src="stunt.js"></script>
 <script src="game.js"></script>
 <script src="raster.js"></script>
 <script src="atlas.js"></script>

@@ -35,11 +35,15 @@ Geometry.prototype.label=function(...args){
 };
 const city=worldData(),sim=game(city,{},()=>{}),snapshot=sim.state;
 const camera=sim.camera(1,16/9);
-const pedestrian=(seed,angle,pace)=>{
+const pedestrian=(seed,angle,pace,action)=>{
   const g=new Geometry();
-  person(g,seed,angle,pace);
+  person(g,seed,angle,pace,action);
   return g;
 };
+const coupe=new Geometry();
+velaGT(coupe,snapshot.vehicle.color);
+velaGlass(coupe);
+snapshot.vehicle.body.g=coupe;
 const patrol=new Geometry();makeCar(patrol,'police','#172544');
 for(const q of [-1,1])patrol.box(q*.322,1.695,.136,.553,.128,.246,q>0?'!#ff1933':'!#47adff');
 ({city,snapshot,camera,pedestrian,patrol,ground,labelList,simpleMode});
@@ -128,8 +132,14 @@ snapshot.crowd.forEach((w,i)=>{
   if(!poses.has(key))poses.set(key,pedestrian(w.seed,n*Math.PI/5,1));
   add(poses.get(key),'Pedestrians','Walker '+i,[w.x,ground(w.x,w.z),w.z,w.dir===1?-Math.PI:0],{variant:w.seed});
 });
+city.guests.forEach((w,i)=>{
+  if(w.x < -25 || w.x>1 || w.z<0 || w.z>96)return;
+  const key=w.seed+':'+w.pose;
+  if(!poses.has(key))poses.set(key,pedestrian(w.seed,0,0,w.pose));
+  add(poses.get(key),'Ocean Drive',w.pose+' · '+i,[w.x,w.y,w.z,-w.yaw],{variant:w.seed});
+});
 const compressed = zlib.gzipSync(JSON.stringify(data),{level:7});
-fs.writeFileSync(path.join(__dirname,'city.json.gz'),compressed);
+fs.writeFileSync(process.argv[2]||path.join(__dirname,'city.json.gz'),compressed);
 console.log({
   objects:data.objects.length,editable:data.objects.filter(o=>o.id!==undefined).length,
   sharedMeshes:data.meshes.length,materials:data.palette.length,walkers:snapshot.crowd.length,

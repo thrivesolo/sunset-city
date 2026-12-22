@@ -14,7 +14,7 @@ const passengerNames=['Marina','Jonah','Rosa','Teo','Gia','Ari','Sol','Ravi','Le
 function rideDispatch(s,network,sound,notify,setWaypoint){
   const stopRadius=4.65;
   const walkSpeed=2.518;
-  const available=()=>!!(s.vehicle&&s.vehicle.kind!=='boat'&&!s.heat&&!s.race&&!s.ride);
+  const available=()=>!!(s.vehicle&&s.vehicle.kind!=='boat'&&!s.heat&&!s.race&&!s.practice&&!s.vehicle.overturned&&!s.ride);
   function offers(){
     if(!available()||s.trip)return [];
     const p=s.vehicle;
@@ -114,8 +114,9 @@ function rideDispatch(s,network,sound,notify,setWaypoint){
     const a=f.path[i],b=f.path[i+1],k=clamp(n/max(f.lengths[i],.01));
     const p=s.vehicle;
     const x=mix(a.x,b.x,k),z=mix(a.z,b.z,k);
-    const walkYaw=headingTo(a,b),yaw=seated>.04?p.yaw-1.24:walkYaw;
-    r.person={x:mix(x,p.x+.434*cos(p.yaw),seated),z:mix(z,p.z+.434*sin(p.yaw),seated),
+    const walkYaw=headingTo(a,b),yaw=seated>.04?p.yaw:walkYaw;
+    const seat=p.kind==='sport'?{x:.401,z:.203}:{x:.434,z:0};
+    r.person={x:mix(x,p.x+seat.x*cos(p.yaw)-seat.z*sin(p.yaw),seated),z:mix(z,p.z+seat.x*sin(p.yaw)+seat.z*cos(p.yaw),seated),
       phase:(u*f.distance*4.32)%TAU,yaw,bend:seated,pace:1};
     if(f.time<f.walk+f.door)return;
     r.transfer=null;r.open=0;
@@ -146,9 +147,10 @@ function rideDispatch(s,network,sound,notify,setWaypoint){
       r.delay=max(0,r.delay-dt);r.damageWait=max(0,r.damageWait-dt);
       const jerk=abs(r.lastSpeed-p.speed)/dt;
       const slide=abs(p.drift)>.281&&abs(p.speed)>7;
-      if((slide||jerk>19.71||p.airborne)&&r.damageWait<=0){
+      const swerve=abs(p.speed*(p.yawRate||0))>15.7;
+      if((slide||swerve||jerk>19.71||p.airborne)&&r.damageWait<=0){
         r.comfort=max(0,r.comfort-dt*(slide?.21:.147));
-        r.caution=slide?'Drifting':p.airborne?'Airtime':'Hard braking';r.delay=.689;
+        r.caution=slide?'Drifting':p.airborne?'Airtime':swerve?'Sharp turn':'Hard braking';r.delay=.689;
       }
       r.lastSpeed=p.speed;
     }

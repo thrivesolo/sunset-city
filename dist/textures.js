@@ -110,7 +110,18 @@ function motionData(g){
   }
   for(let [start,end,kind,x,y,z] of g.parts||[]){
     for(let i=start*4;i<end*4;i+=4){
-      extra[i]=x;extra[i+1]=y;extra[i+2]=z;extra[i+3]=kind;
+      let pivotY=y;
+      if(kind===12&&extra[i+3]===4){
+        // A vertical door hinge uses only XZ. Store its smooth paint normal
+        // in the spare Y slot as two 12-bit octahedral coordinates. All 24
+        // bits fit exactly in a single float. Zero means no normal hint.
+        const u=extra[i],v=extra[i+1],w=extra[i+2],sum=abs(u)+abs(v)+abs(w);
+        if(sum>0){
+          const oct=(a,b)=>w<0?(1-abs(b)/sum)*(a<0?-1:1):a/sum;
+          pivotY=1+round(2047*(1+oct(u,v)))+4096*round(2047*(1+oct(v,u)));
+        }
+      }
+      extra[i]=x;extra[i+1]=pivotY;extra[i+2]=z;extra[i+3]=kind;
     }
   }
   return extra

@@ -141,7 +141,7 @@ function createAtlas(city,sim,onPin){
       }
     }
     if(!run&&!course){
-      if(small||k>1.18)for(let car of s.roster){
+      if(!s.practice&&(small||k>1.18))for(let car of s.roster){
         if(car===s.vehicle||abs(origin.x-car.x)*k>W||abs(origin.z-car.z)*k>H)continue;
         c.save();c.translate(car.x,car.z);c.rotate(car.yaw);
         c.fillStyle=car.route?'#435969':'#ffcf7e';c.fillRect(-1.49,-2.6,2.98,5.2);c.restore();
