@@ -1,13 +1,9 @@
 // Deterministic mechanics checks. Run with node test-handling.cjs.
 'use strict';
-const fs=require('node:fs');
 const assert=require('node:assert/strict');
-const load=file=>fs.readFileSync(__dirname+'/dist/'+file,'utf8');
+const {load}=require('./tests/simulation.cjs');
 const {chassis,createCollisionWorld,carContact,resolveCarContact,driveVehicle,
-  resetDynamics,recoverVehicle,velocityAt}=Function(
-  ['engine.js','keyway.js','headland.js','resorts.js','visits.js','world.js','routes.js','handling.js'].map(load).join('\n;\n')+
-  '\nreturn {chassis,createCollisionWorld,carContact,resolveCarContact,driveVehicle,resetDynamics,recoverVehicle,velocityAt}'
-)();
+  resetDynamics,recoverVehicle,velocityAt}=load('carContact,resolveCarContact,recoverVehicle,velocityAt');
 const dt=1/90;
 const city=(...bounds)=>createCollisionWorld({bounds,ramps:[]});
 const street=city(),coast={steer:0,gas:0,brake:0,handbrake:false};

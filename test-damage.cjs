@@ -4,9 +4,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const read=file=>fs.readFileSync(__dirname+'/dist/'+file,'utf8');
 const files=[...read('index.html').matchAll(/<script src="(.*?)"/g)].map(m=>m[1]);
 assert.equal(files.pop(),'ui.js');
-const {roadEffects,createCollisionWorld,driveVehicle,worldData,game,runCatalog}=
+const {roadEffects,createCollisionWorld,driveVehicle,worldData,game}=
   Function(files.map(read).join('\n;\n')+
-    '\nreturn {roadEffects,createCollisionWorld,driveVehicle,worldData,game,runCatalog}')();
+    '\nreturn {roadEffects,createCollisionWorld,driveVehicle,worldData,game}')();
 const dt=1/90,dry={wet:0};
 const car=()=>({kind:'sport',color:'#ff4422',x:0,z:0,y:-.031,yaw:0,speed:0,lateral:0,
   roll:0,pitch:0,drift:0,steer:0,vy:0});
@@ -62,8 +62,11 @@ const car=()=>({kind:'sport',color:'#ff4422',x:0,z:0,y:-.031,yaw:0,speed:0,later
   let steps=0;
   const sound={step(){steps++}},pi=Math.PI;
   for(const [phase,airborne,count] of [[0,false,1],[pi-.04,false,1],[pi,true,1],[pi+.05,false,2],[.01,false,3]]){
-    fx.step(dt,{...walker,phase,airborne},dry,sound);
-    assert.equal(steps,count,'Footfall timing');assert.equal(fx.stamps.length,count,'Sand prints');
+    // It is the same walker over time. Several sole marks share one draw call.
+    Object.assign(walker,{phase,airborne});fx.step(dt,walker,dry,sound);
+    assert.equal(steps,count,'Footfall timing');
+    assert.equal(fx.stamps.length,1,'One mesh for all prints');
+    assert.equal(fx.stamps[0].g.n,count*6*9,'Two triangles per sand print');
   }
 }
 {
@@ -78,9 +81,6 @@ const car=()=>({kind:'sport',color:'#ff4422',x:0,z:0,y:-.031,yaw:0,speed:0,later
     if(cam.cockpit||cam.bonnet)assert(sim.scene().some(o=>o.cabin&&o.damage===saved));
     sim.action('KeyC');
   }
-  sim.state.heat=0; // Allow the trial after a collision with traffic.
-  assert(sim.startRun(runCatalog[0].id));assert.equal(p.damage,null);
-  assert(sim.endRun());assert.equal(p.damage,saved,'Restore the original car after a trial');
   sim.action('KeyT');assert.equal(p.damage,null,'Reset repairs the car');
 }
-console.log('Damage, power loss, repair, debris, footfalls, cameras and trial restoration passed');
+console.log('Damage, power loss, repair, debris, footfalls, cameras and reset passed');

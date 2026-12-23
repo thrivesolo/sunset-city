@@ -29,6 +29,9 @@ const materialCodes=Object.freeze({
   'f':-19,'g':-20,'y':-21, // foliage, red and yellow blossom
   'j':-22, // fountain jets
   'h':-23, // transparent safety glass
+  'S':-40, // skin
+  'T':-41, // cotton and denim
+  'Y':-42, // hair
   'i':-39, // pedestrian signal
   'd':-38, // detectable warning tile
   'k':-37, // road with surveyed lateral coordinates
@@ -46,6 +49,7 @@ const materialCodes=Object.freeze({
   'r':-24,'t':-25 // reversing lights and turn indicators
 });
 function simpleMode(n){
+ if(n< -42.5&&n> -44.5)return 6;
  return n===-33?2:n>=0?n:([0,2,2,0,0,0,0,1,1,0,0,1,2,0,0,2,2,0][-n]||0);
 }
 function colorInfo(c){

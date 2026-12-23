@@ -1,29 +1,54 @@
 'use strict';
 // The local front is -Z. A full gait cycle begins at the left heel strike.
 // One-shot actions use the same phase range but sample the endpoint as well.
-function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
+function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false,umbrella=false){
+  const trainer=seed===43;
   const aviator=action==='aviator',helm=action==='helm'||aviator,hero=seed===0,near=hero||detail,officer=seed>=80&&seed<=83;
   const angler=action==='fish'||action==='cast',windup=action==='cast'?ease01(phase/TAU):0;
-  const idle=action==='idle',wave=action==='wave'||action==='help',crouch=action==='crouch';
+  const hook=action==='hook',exchange=hook||action==='cross',punch=action==='punch'||exchange;
+  const shield=action==='cover'||action==='absorb',shuffle=action==='shuffle';
+  const guard=action==='guard'||shield||shuffle,hands=action==='hands'||action==='flinch',drawer=action==='drawer';
+  const salute=action==='salute';
+  const warning=action==='warn',taunt=action==='taunt',peace=action==='peace'||salute,truce=action==='truce';
+  const words=warning||taunt||peace||truce;
+  const demand=action==='demand',pickup=action==='pickup'||action==='aid',fetch=action==='reach',refresh=action==='refresh';
+  const carry=action==='carry',lowering=action==='lower',lifting=action==='unload';
+  const settingDown=lowering||lifting;
+  const search=action==='rummage';
+  const phone=action==='phone'||action==='phoneSeat';
+  const talk=action==='talk',listen=action==='listen',chat=talk||listen;
+  const selfie=action==='selfie',check=action==='check',stretch=action==='stretch';
+  const film=action==='film',watch=action==='watch',aid=action==='aid',flinch=action==='flinch';
+  const mobile=selfie||check||film;
+  const idle=action==='idle'||action==='phone',wave=action==='wave'||action==='help',crouch=action==='crouch';
   const coupeSeat=action==='coupeSeat',coupe=action==='pilot'||action==='rider';
   const surfing=action==='surf',paddle=action==='paddle',trimRail=surfing?pace:0;
   const jump=action==='jump',land=action==='land',swim=paddle||action==='swim'||action==='help',seat=action==='seat'||coupeSeat;
   const impact=action==='impact',stumble=action==='stumble',dodge=action==='dodge';
   const malt=action==='malt',sipping=action==='sip'||malt;
-  const rest=action==='rest',dine=action==='dine'||action==='observe'||sipping,passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
+  const unfold=action==='unfold',standing=unfold||action==='stand';
+  const rest=action==='rest',dine=action==='dine'||action==='phoneSeat'||action==='observe'||sipping,passenger=action==='passenger'||action==='rider'||rest,seated=helm||action==='drive'||passenger||coupe;
+  const hotel=seed===108||seed===109;
+  const vendor=seed>=100&&seed<=107,apron=vendor?
+    ['#155246','#b54a66','#ab342e','#177560','#196354','#d85879','#2c4f62','#1b6b8e'][seed-100]:null;
   const random=rng(seed+127);
   const pick=list=>list[(floor(random()*1048576)%list.length)];
-  const style=hero?0:officer?2:pick([1,2,3,4,5,6]),slim=style%2===1;
-  const hair=hero?'#251e23':pick(['#503026','#382a23','#241e22','#c98c4a','#8e4932','#493830','#a29083']);
-  const shirt=club?'#263858':officer?'#364e68':hero?'#0c8785':pick(['#3079a0','#e85442','#ffba36','#f6dfbb','#258c92','#de7a89','#7663b7','#f6f3e4','#244866','#88ab71','#af3647']);
-  const pants=club?'#d25132':officer?'#253246':hero?'#303952':pick(['#242c46','#455779','#b07d59','#27557a','#39334b','#d9ba89']);
-  const trim=club?'#ffcc6f':officer?'#152639':hero?'#ffc172':pick(['#fdba3c','#e6563e','#36334c','#15838c','#f8e2d7']);
-  const skin=hero?'#c77e54':pick(['#854e38','#c28054','#d9976c','#663d32','#efb78e','#995f45','#e5a675']);
-  const shorts=!hero&&!officer&&pick([true,true,false]),shades=hero||style===2||style===3||style===6;
-  const sy=hero||officer?1:pick([.89,.94,.98,1.02,1.04]),sx=hero||officer?1:slim?.88:pick([.93,1,1.05,1.14]);
+  const style=hero?0:officer?2:hotel?seed===108?5:2:vendor?[2,5,2,1,5,2,1,2][seed-100]:pick([1,2,3,4,5,6]),slim=style%2===1;
+  const hair='Y'+(hero?'#251e23':pick(['#503026','#382a23','#241e22','#c98c4a','#8e4932','#493830','#a29083']));
+  const shirt='T'+(trainer?'#c6432d':hotel?'#115050':vendor?'#fff2ce':club?'#263858':officer?'#364e68':hero?'#0c8785':pick(['#3079a0','#e85442','#ffba36','#f6dfbb','#258c92','#de7a89','#7663b7','#f6f3e4','#244866','#88ab71','#af3647']));
+  const pants='T'+(trainer?'#132d43':hotel?'#162537':club?'#d25132':officer?'#253246':hero?'#303952':pick(['#242c46','#455779','#b07d59','#27557a','#39334b','#d9ba89']));
+  const trim=trainer?'#f7ce81':hotel?'#f3bd65':vendor?apron:club?'#ffcc6f':officer?'#152639':hero?'#ffc172':pick(['#fdba3c','#e6563e','#36334c','#15838c','#f8e2d7']);
+  const skin='S'+(hero?'#c77e54':pick(['#854e38','#c28054','#d9976c','#663d32','#efb78e','#995f45','#e5a675']));
+  const shorts=trainer||!hero&&!officer&&!vendor&&!hotel&&pick([true,true,false]),shades=hero||!trainer&&!vendor&&!hotel&&(style===2||style===3||style===6);
+  const sy=trainer?1.028:hero||officer||vendor||hotel?1:pick([.89,.94,.98,1.02,1.04]),sx=hero||officer?1:slim?.88:pick([.93,1,1.05,1.14]);
   const broad=!slim&&!hero&&!officer&&seed%3===1;
-  const vest=style===1||style===4,jersey=style===6;
+  const vest=!trainer&&(style===1||style===4),jersey=trainer||style===6;
   const white=officer?'#283347':'#f7f2e5',sole=officer?'#171b24':'#d6d6c8',dark='#171f30',seam=club?'#18253f':hero?'#085859':trim;
+  const local=!hero&&!officer&&!vendor&&!hotel;
+  const pack=local&&!swim&&!seated&&!dine&&!seat&&[3,11,19,25,29,38].includes(seed);
+  const headset=local&&!swim&&[7,12,18,21,22,28,36].includes(seed);
+  const sunhat=local&&!swim&&[2,16,24,31,41].includes(seed);
+  const waves=local&&!sunhat&&!headset&&[5,9,10,15,20,23,26,30,34].includes(seed);
   const start=g.n,t=clamp(phase/TAU);
   // Ragdolls need exactly the same joints as the moving clothes and shoes.
   // Store offsets in float components, since a buffer may contain other people.
@@ -39,9 +64,34 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
   function ease(u){u=clamp(u);return u*u*(3-2*u)}
   const ramp=(a,b)=>ease((t-a)/(b-a));
   const peak=(a,b,c)=>ramp(a,b)*(1-ramp(b,c));
-  const tasting=sipping?ramp(.092,.381)*(1-ramp(.631,.938)):0;
+  const gesture=chat||mobile||stretch?ramp(0,.137)*(1-ramp(.866,1)):0;
+  const speaking=chat?gesture*(talk?1-ramp(.44,.57):ramp(.44,.57)):0;
+  const reply=chat?gesture-speaking:0;
+  const tasting=sipping||refresh?ramp(.092,.381)*(1-ramp(.631,.938)):0;
+  // The wind-up, shoulder rotation and contact use the same normalized
+  // clock as the hit check. Both the player and a countering local use it.
+  const drive=punch?peak(.143,.392,.754):0,wind=punch?peak(0,.123,.342):0;
+  const boxing=exchange||guard?1:punch?peak(0,.19,1):0;
+  const absorb=action==='absorb'?peak(0,.235,1):0;
+  const emphasis=words?ramp(.016,.196)*(1-ramp(.698,.994)):0;
+  const beckon=taunt?emphasis*(.5-.5*cos(phase*2.51)):0;
+  const insist=warning?emphasis*(.47+.53*sin(phase*2.12)):0;
+  const openHand=warning||peace||truce;
+  const weight=shuffle?.035*sin(phase+.16):guard?.012*sin(phase):0;
+  const yieldHands=flinch?peak(.006,.134,.834):hands?ramp(.135,.286)*(1-ramp(.578,.996)):
+    drawer?ramp(.065,.14)*(1-ramp(.28,.44)):0;
+  const pass=flinch?0:hands?peak(.557,.841,1):drawer?peak(.652,.884,1):0;
+  const drawerReach=drawer?peak(.26,.53,.829):0;
+  const ask=demand?ramp(.052,.223)*(1-ramp(.821,1)):0;
+  const kneel=aid?ramp(.026,.314)*(1-ramp(.777,1)):pickup?peak(.006,.588,1):lowering?ramp(0,1):lifting?1-ramp(0,1):0;
+  const take=fetch?peak(.035,.614,.984):0;
+  const inside=search?ramp(.142,.44)*(1-ramp(.789,1)):0;
   const lerp=(a,b,f)=>[mix(a[0],b[0],f),mix(a[1],b[1],f),mix(a[2],b[2],f)];
-  const walk=action==='walk'||crouch?clamp(pace):0,run=action==='walk'?clamp(pace-1):0;
+  const sit=standing?1-ramp(.321,.924):0,sweep=standing?1-ramp(.153,.684):0;
+  const lift=standing?peak(.046,.466,.941):0;
+  const walk=action==='walk'||carry||crouch?clamp(pace):0,run=action==='walk'?clamp(pace-1):0;
+  const jogging=hero&&action==='walk'&&pace===1.5;
+  const sprint=hero&&action==='walk'&&pace===2;
   const swing=walk*cos(phase),step=walk*sin(phase);
   // Back first, then the legs swing through. The shoulders rise before the
   // hips as one arm takes the load. The rise ends in a low balancing step.
@@ -55,19 +105,29 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
   const bucket=coupe?1:coupeSeat?1-ramp(.032,.358):0;
   const bob=idle||crouch&&!walk?cos(phase*2+seed):0;
   const shift=idle?.024*sin(phase+seed):0;
-  const sprintLift=run*sin(phase*2-.355);
+  const sprintLift=run*sin(phase*2+(sprint?.183:-.355));
   const hips=[shift-.032*step*(1-.56*run)+.043*rise+.066*duck+.055*pace*reach,
-    .941+.004*bob-walk*(.047-.04*step*step)-run*(.035+.067*sprintLift)
+    .941+.004*bob-walk*(.047-.04*step*step)-run*(.035+(sprint?.052:.067)*sprintLift)
       -.773*down-.058*recoil*(1-flat)-.086*catchStep-.204*duck-.233*brace-.037*leap-(crouch?.307:0)
       +.029*(impact?peak(.25,.293,.374):0),
     .017+.072*brace+.036*recoil+.117*rise+.045*duck+(crouch?.106:0)];
+  hips[0]+=(settingDown?0:.056)*kneel+.027*pace*(wind-drive);
+  hips[1]-=.123*inside+.076*boxing+.044*wind+.071*yieldHands+(settingDown?.512:.494)*kneel+.044*drawerReach+.027*ask;
+  hips[0]+=weight+.044*insist-.021*beckon;
+  hips[1]+=shuffle?.026*cos(phase*2):guard?.008*sin(phase*2):-.034*emphasis;
+  hips[2]+=.044*absorb-.035*insist+.05*beckon;
+  if(standing){
+    hips[1]-=sit*(.941-(unfold?.385:.55)/sy);
+    hips[2]-=unfold?.094*sweep:0;
+  }
+  hips[2]+=.082*kneel-.104*drive+.046*wind+.026*yieldHands;
   if(surfing){
     hips[0]=.084*trimRail;hips[1]=.698+.047*sin(phase)-.085*abs(trimRail);hips[2]=.045;
   }
-  const lean=.034+(surfing?.217+.071*cos(phase):0)+.061*walk+.21*run+(crouch?.516:0)+.427*duck+.498*brace+.199*leap
+  const lean=.034+.082*absorb+.068*insist-.073*beckon+.028*emphasis+.616*inside+(unfold?-.713:.116)*sweep+.65*lift+gesture*(stretch?-.102:check?.101:0)+.144*drive+.082*boxing+(settingDown?1.167:.986)*kneel+.274*drawerReach+.087*(ask+pass+take)+(surfing?.217+.071*cos(phase):0)+.061*walk+.21*run+(crouch?.516:0)+.427*duck+.498*brace+.199*leap
     -.193*recoil*(1-flat)+.308*catchStep-1.565*flat+.7*rise+.723*reach-(seated&&!coupe?.112:0)-.221*bucket+(dine?.11:0)+(angler?.081-.193*windup:0);
-  const turn=(surfing?.923:0)-walk*cos(phase-.123)*(.172+.104*run)+.084*sin(phase+seed)*(idle||dine&&!sipping)+.144*rise+.23*duck+.342*pace*reach-(angler?.135+.19*windup:0);
-  const bank=-.148*trimRail-.048*step+.034*sin(phase+seed)*idle-.061*flat+.144*rise-.18*duck+.094*catchStep-.163*pace*reach;
+  const turn=-.121*insist-.166*beckon+(shield?.102:guard?.14:0)+inside*(.108*sin(phase*4)-.097)+.096*speaking*sin(phase*3)+(selfie?-.23*gesture:0)+pace*(.396*wind-.642*drive)-(settingDown?0:.251)*kneel-.155*(take+ask)-.27*pass+(surfing?.923:0)-walk*cos(phase-.123)*(.172+.104*run)+.084*sin(phase+seed)*(idle||dine&&!sipping)+.144*rise+.23*duck+.342*pace*reach-(angler?.135+.19*windup:0);
+  const bank=(hook?.143*pace*(wind-drive):0)+.053*emphasis*sin(phase)+(stretch?.173:chat?.055:0)*gesture*sin(phase)-.148*trimRail-.048*step+.034*sin(phase+seed)*idle-.061*flat+.144*rise-.18*duck+.094*catchStep-.163*pace*reach;
   const chestRise=.005*bob+.006*recoil;
   // Everything above the hips is oriented as a unit before the spine and
   // head counter-rotate. A crouch, for instance, keeps the gaze level.
@@ -79,9 +139,10 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       hips[2]+dz*cos(pitch)-(a+chestRise*b)*sin(pitch)];
   }
   const neck=spine(0,hero?1.54:1.548,-.024);
-  const glance=surfing?-.285+.269*trimRail:paddle?.031*sin(phase):swim&&pace?.914*peak(.213,.439,.621):sipping?-.031:idle||dine?.33*sin(phase+seed+.48):wave?.17*sin(phase):.5*duck+.24*rise+.037*swing+.414*pace*reach;
-  const nod=.046+.032*bob+.054*run+.062*leap+.09*brace+.08*duck+.13*rise+.023*walk*sin(phase*2-.25);
-  const headPitch=-1.386*flat+.224*lean+(swim&&pace?.373:0)+nod+.117*reach;
+  const glance=watch?.272*sin(phase*1.5):chat?.085*sin(phase*3+.2):mobile?(selfie?.297:.075)*gesture:surfing?-.285+.269*trimRail:paddle?.031*sin(phase):swim&&pace?.914*peak(.213,.439,.621):sipping?-.031:idle||dine?.33*sin(phase+seed+.48):wave?.17*sin(phase):.5*duck+.24*rise+.037*swing+.414*pace*reach;
+  const nod=.046+(watch?.104*sin(phase):aid?.194*kneel:0)+(shield?.128:guard?.06:0)+.061*absorb+
+    emphasis*(peace||truce?.126*sin(phase*2.27):warning?.073*sin(phase*2.5):-.101*beckon)+.032*bob+.054*run+.062*leap+.09*brace+.08*duck+.13*rise+.023*walk*sin(phase*2-.25);
+  const headPitch=gesture*(selfie?-.14:check?.352:stretch?-.16:0)+.123*reply*sin(phase*5)-.116*tasting+.359*kneel-1.386*flat+.224*lean+(swim&&pace?.373:0)+nod+.117*reach;
   function head(x,y,z){
     const h=y-1.572,k=z+.024,a=turn*.28+glance,dx=x*cos(a)-k*sin(a),dz=k*cos(a)+x*sin(a);
     return [neck[0]+dx-h*bank*.55,neck[1]+h*cos(headPitch)+dz*sin(headPitch)+dx*bank*.55,
@@ -167,27 +228,53 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     return a.map((v,i)=>v+along*axis[i]+height*side[i]);
   }
 
-  // 1.52 m walk, 3.12 m sprint, 1.02 m crouch. During stance the sole
+  // During stance the sole
   // travels backwards exactly as fast as the root advances. The trailing
   // heel rolls over the toe before the knee folds for the return swing.
   for(const s of [-1,1]){
     const u=(t+(s>0?.5:0))%1;
-    const stance=crouch?.606:mix(.54,.28,run);
-    const stride=crouch?1.02:mix(1.52,3.12,run);
-    const lead=crouch?.263:mix(.359,.353,run);
+    const stance=crouch?.606:sprint?.212:jogging?.368:mix(.54,.28,run);
+    const stride=sprint||jogging?runnerStride(1,+sprint):strideLength(run,crouch);
+    const lead=crouch?.263:sprint?.293:jogging?.332:mix(.359,.353,run);
     const q=clamp((u-stance)/(1-stance)),mid=sin(PI*q);
-    const strike=crouch?.038:.162;
-    const heel=strike*(1-ease(u/.094)),toe=(.435+.533*run)*ease((u-stance+.114)/.114);
+    const strike=crouch?.038:sprint?.018:jogging?.071:.162;
+    const roll=sprint?.105:.114;
+    const heel=strike*(1-ease(u/.094)),toe=(.435+.533*run)*ease((u-stance+roll)/roll);
     let tilt=walk*(q?toe*(1-ease(q/.771))+.273*mid-strike*ease((q-.7)/.3):toe-heel);
     let z=walk*(stride*min(stance,u)-lead-stride*stance*ease((q-.087)/.795)+.027*sin(TAU*q))+(1-walk)*s*.051;
+    if(sprint||jogging){
+      // A sprint recovers the heel under the pelvis, then opens the
+      // knee. The foot is already sweeping back at touchdown.
+      const fold=ease((q-.087)/.792);
+      const reach=(sprint?.182:.092)*sin(PI*clamp((q-.475)/.525));
+      z=stride*(min(stance,u)-stance*fold)-lead-reach+.054*sin(TAU*q);
+      tilt+=mid*mid*(sprint?.232:.077);
+    }
     // Pivot around the actual contact patch instead of sliding the shoe as
     // the heel comes up. Let the toes trail freely after leaving the ground.
     z+=((tilt>0?.201:-.075)*(cos(tilt)-1)-.099*sin(tilt))*(1-ease(q/.55));
     let y=walk*(.089+.232*run)*mid**2;
+    if(sprint||jogging)y=(sprint?.421:.204)*sin(PI*(q+.107*sin(PI*q)))**2+.066*sin(PI*clamp((q-.611)/.389));
     let x=s*(.124-walk*(.039+.02*run)+.013*step+.034*run*mid);
     const lift=.012*step,twist=.042*swing;
     const hip=[hips[0]+s*sqrt(.093**2-lift*lift-twist*twist),hips[1]+s*lift,hips[2]+s*twist];
-    if(surfing){
+    if(punch||guard||demand||hands||drawer||pickup||settingDown){
+      const plant=boxing+.81*ask+.63*yieldHands;
+      x+=s*(plant*.061+.087*kneel);
+      z+=s*(plant*.157*(guard||exchange?1:pace||1)+.201*kneel)+.057*yieldHands-.072*drive;
+      tilt+=s===pace?.453*drive:0;
+      if(shuffle){
+        // A short advancing step and a lateral shuffle use the same
+        // contact clock. The trailing foot closes before the next plant.
+        const slide=1.238*(min(.5,u)-.5*ease((u-.5)/.5)-.25);
+        const recovery=sin(PI*clamp((u-.5)/.5));
+        if(abs(pace)===2)x-=Math.sign(pace)*slide*.73;
+        else z+=Math.sign(pace)*slide*.811;
+        y+=.077*recovery;tilt+=.272*recovery;
+      }
+    }else if(words){
+      x+=s*.041*emphasis;z+=s*.083*emphasis-.02*insist;
+    }else if(surfing){
       x=-.028+.023*s;z=s*.349;
     }else if(jump){
       z+=(s<0?-.298:.436)*leap;y+=(s<0?.294:.363)*leap;
@@ -211,6 +298,12 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       y+=leg*(inside?.73:.631)+.094*reach;
       z=mix(z,inside?-.758:-.571,leg)-.097*reach;
       tilt=(inside?-.548:.243)*leg;
+    }else if(standing){
+      // Fold in one foot before standing, keeping the far heel on
+      // the seat a little longer as weight moves off the chair.
+      const leg=unfold?1-ramp(s<0?.13:.196,s<0?.58:.713):0;
+      z=mix(z,(unfold?-.922:-.29)+s*.064,unfold?leg:sweep);
+      y+=leg*.296;tilt-=.63*leg;x+=s*.083*lift;
     }else if(dine){
       z=-.29+s*.093;y=.391/sy;x=s*.146;
     }else if(swim){
@@ -472,6 +565,36 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     patch(-1,trim,[0,1.415],[.008,1.401],[0,1.39],[-.008,1.401],.019);
     patch(-1,'#107475',[-.062,1.386],[-.124,1.391],[-.116,1.301],[-.062,1.294],.006);
     patch(-1,'#45aca7',[-.062,1.385],[-.124,1.39],[-.12,1.379],[-.062,1.374],.009);
+  }else if(hotel&&near){
+    for(const k of [-1,1]){
+      patch(-1,white,[0,1.263],[.068*k,1.475],[0,1.445],null,.01);
+      patch(-1,trim,[0,1.248],[.102*k,1.436],[.068*k,1.475],null,.015);
+      patch(-1,dark,[0,1.428],[.048*k,1.455],[.046*k,1.407],null,.022);
+    }
+    patch(-1,trim,[-.127,1.335],[-.052,1.335],[-.052,1.303],[-.127,1.303],.023);
+    for(let i=0;i<3;i++){
+      const y=1.05+i*.069;
+      patch(-1,trim,[-.011,y],[.011,y],[.011,y+.019],[-.011,y+.019],.02);
+    }
+  }else if(vendor&&near){
+    // Follow each row of the cloth, including while reaching for the drawer.
+    for(const k of [-1,1]){
+      const bib=[[.078,1.354],[.079,1.389],[.081,1.442],[.078,1.48],[.066,1.505]];
+      for(let i=0;i<4;i++){
+        const [x,y]=bib[i],[X,Y]=bib[i+1];
+        patch(-1,apron,[x*k,y],[(x+.033)*k,y],[(X+.033)*k,Y],[X*k,Y],.014);
+      }
+      const edge=[.169,.164,.126,.102,.114,.111];
+      const y=[.957,1.019,1.126,1.21,1.316,1.358];
+      for(let j=0;j<y.length-1;j++){
+        const a=y[j],b=y[j+1],w=edge[j],h=edge[j+1];
+        for(const v of [0,.5])patch(-1,apron,[w*k*v,a],[w*k*(v+.5),a],[h*k*(v+.5),b],[h*k*v,b],.012);
+      }
+    }
+    patch(-1,'#ffe2a5',[-.092,1.335],[-.007,1.335],[-.007,1.299],[-.092,1.299],.023);
+    patch(-1,'#633d35',[-.084,1.326],[-.018,1.326],[-.018,1.32],[-.084,1.32],.025);
+    patch(-1,'#ffcd62',[.044,1.274],[.082,1.274],[.074,1.238],[.054,1.238],.024);
+    patch(-1,'#fdf3c3',[.037,1.283],[.091,1.283],[.091,1.274],[.037,1.274],.024);
   }else if(officer&&near){
     // Sewn shield, pocket flap, shoulder radio, reflective back tab and belt.
     const gold=',#e2bc61';
@@ -506,6 +629,56 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       patch(-1,shirt,[.045,1.375],[.098,1.378],[.096,1.365],[.045,1.361],.009);
     }
   }
+  if(local&&near){
+    // Screen printing and pocket seams follow the same shaped shirt
+    // panels on both sides, even as the torso twists away from the hips.
+    if(seed%7===2||seed===20||seed===26){
+      for(const side of [-1,1])for(let col=0;col<4;col++)for(let row=0;row<4;row++){
+        const x=(col-1.5)*.071+(row%2?.009:-.009),y=1.024+row*.103;
+        const k=col%2===row%2?1:-1;
+        for(const s of [-1,1]){
+          const tip=s*k>0?1:-1;
+          patch(side,tip<0?trim:'#ffebbd',[x,y],[x+s*.026,y+tip*.009],
+            [x+s*.027,y+tip*.027],[x+s*.008,y+tip*.018],.0041);
+          patch(side,tip<0?'#1e7774':'#f27848',[x,y],[x-s*.023,y+tip*.004],
+            [x-s*.017,y+tip*.018],null,.0043);
+        }
+      }
+    }else if(seed%3===1){
+      for(const y of [1.058,1.076,1.094]){
+        for(const side of [1,-1])for(const s of [1,-1]){
+          patch(side,white,[0,y],[.081*s,y+.014],[.081*s,y+.023],[0,y+.009],.006);
+          patch(side,white,[.081*s,y+.014],[.145*s,y+.025],[.145*s,y+.034],[.081*s,y+.023],.006);
+        }
+      }
+    }else if(style===5||style===2){
+      for(const s of [-1,1]){
+        patch(-1,trim,[s*.052,1.49],[s*.115,1.449],[s*.064,1.402],[0,1.433],.0068);
+        patch(-1,'#fff4d5',[s*.055,1.482],[s*.107,1.449],[s*.065,1.411],[0,1.436],.0081);
+      }
+      for(let j=0;j<4;j++){
+        const y=1.361-j*.084;
+        patch(-1,white,[-.006,y],[.006,y],[.006,y-.012],[-.006,y-.012],.004);
+      }
+    }
+  }
+  if(pack){
+    const canvas=seed%2?'#233e54':'#ab6338',edge='#192435';
+    profile(spine,[[.975,.127,.051,.178],[1.002,.151,.072,.19,edge],
+      [1.254,.161,.08,.17,canvas],[1.386,.126,.069,.15,trim],
+      [1.444,.079,.042,.147,canvas]],near?10:6);
+    if(near){
+      profile(spine,[[1.046,.107,.032,.245],[1.069,.12,.045,.249,edge],
+        [1.164,.118,.046,.247,trim],[1.189,.105,.04,.243,canvas]],8);
+      strap(spine(-.098,1.165,.273),spine(.098,1.165,.273),.005,.005,white,5);
+      for(const s of [-1,1]){
+        const points=[spine(.11*s,1.364,.182),spine(.127*s,1.471,.064),
+          spine(.128*s,1.504,-.021),fabric(.121*s,1.443,-1,.027),fabric(.105*s,1.334,-1,.027),
+          fabric(.132*s,1.219,-1,.018),spine(s*.193,1.117,-.016),spine(s*.127,1.088,.167)];
+        for(let i=1;i<points.length;i++)strap(points[i-1],points[i],.018,.018,i===5?trim:edge,6);
+      }
+    }
+  }
   profile(spine,[[1.478,.071,.065,-.007],[1.539,.061,.064,-.013,skin],[1.615,.066,.067,-.023,skin]],near?9:6);
   if(hero&&!club){
     // An open collar wraps the nape only. Bring its tips forward to meet
@@ -527,10 +700,13 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     [1.515,.076,.068,-.01,club?trim:hero?'#1b9791':shirt]],10);
 
   if(rig)region('body');
+  const loadY=carry?hips[1]+.148:mix(1.089,.167,kneel);
+  const loadZ=mix(-.436,-.685,kneel);
   const armsBegin=g.n/9;
+  if(hero)g.armsBegin=armsBegin;
   for(const s of [-1,1]){
     const shoulder=spine(s*(chest-.02),1.406,.003);
-    const pump=s*walk*cos(phase-.144);
+    const pump=s*walk*cos(phase+(sprint?.314:jogging?.084:-.144));
     let upper=.148-pump*(.472+.328*run)+.153*run;
     let lower=upper-.351-.198*walk-.955*run-.174*pump-.101*s*step;
     const backswing=run*max(0,-pump);
@@ -544,6 +720,8 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       upper=-2.268;lower=-3.172+.162*cos(phase*2);spread=.713;inward=.413*sin(phase*2);
     }else if(seated){
       upper=passenger?-.18:-.683;lower=passenger?-1.073:-1.94;spread=-.074;inward=-.078;
+    }else if(standing){
+      upper+=.837*lift-.32*sweep;lower-=.91*sweep+.334*lift;spread+=.466*lift;
     }else if(swim){
       const stroke=phase+(s<0?0:PI);
       upper=pace?stroke:-.657+.375*sin(stroke);
@@ -574,7 +752,24 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       return [p[0]+s*l*sin(b),p[1]-l*cos(a)*cos(b),p[2]+l*sin(a)*cos(b)];
     }
     let elbow=along(shoulder,upper,spread,.309),wrist=along(elbow,lower,inward,.267);
-    if(surfing){
+    if(search){
+      const pull=peak(.041,.247,.436);
+      const handle=[.116,.914,-.554+pull*.154];
+      const insideCar=s>0?[.151+.105*sin(phase*4),.851+.073*sin(phase*6),-.678-.084*cos(phase*5)]:
+        [-.272,1.217,-.466];
+      const goal=lerp(s>0?handle:wrist,insideCar,inside);
+      wrist=lerp(wrist,goal,clamp(pull+inside));
+      const distance=hypot(...sub(wrist,shoulder));
+      if(distance>.575)wrist=lerp(shoulder,wrist,.575/distance);
+      elbow=joint(shoulder,wrist,[s*.49,-1,.29],.309,.267);
+    }else if(carry||lowering||lifting){
+      const hold=lifting?1-ramp(.047,.723):1;
+      const hand=[s*.247,loadY-.061+.099*kneel,loadZ+.075];
+      wrist=lerp(wrist,hand,hold);
+      const distance=hypot(...sub(wrist,shoulder));
+      if(distance>.575)wrist=lerp(shoulder,wrist,.575/distance);
+      elbow=joint(shoulder,wrist,[s*.346,-1,.29],.309,.267);
+    }else if(surfing){
       const reach=.092+.087*sin(phase+s);
       wrist=[.044*trimRail+.184+s*.177,shoulder[1]-.242-reach+s*.127*trimRail,shoulder[2]+s*.409];
       elbow=joint(shoulder,wrist,[s*.146,-1,s*.26],.309,.267);
@@ -619,6 +814,129 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
         malt?[.084,1.414,-.309]:[.081,1.448,-.309],tasting);
       elbow=joint(shoulder,wrist,[s*.31,-1,.054],.309,.267);
     }
+    if(punch||guard||hands||drawer||demand||pickup||fetch||refresh||words){
+      let target=wrist,mixIn=0;
+      let pole=[s*.434,-1,.115];
+      if(punch||guard){
+        const striking=punch&&s===pace;
+        mixIn=punch&&!exchange?ramp(0,.131)*(1-ramp(.759,1)):1;
+        const ready=shield?[s*(.121+.024*absorb),hips[1]+.682-.052*absorb,hips[2]-.304+.048*absorb]:
+          [s*.166,hips[1]+.558+.029*sin(phase+s),hips[2]-.304-(s<0?.036:0)];
+        if(shield)pole=[s*.14,-1,-.241];
+        if(striking){
+          const straight=[(hook?-.004:.039)*s,shoulder[1]+(hook?.121:.061),shoulder[2]-(hook?.493:.549)];
+          ready[2]+=.121*wind;ready[0]+=(hook?.229:.087)*s*wind;
+          target=lerp(ready,straight,drive);
+          if(hook)target[0]+=s*.192*sin(PI*drive);
+          pole=hook?[s*1.072,-.191,.117]:[s*(.479+.607*drive),-1,.121];
+        }else target=ready;
+      }else if(words){
+        const beat=sin(phase*2.31+s*.26);
+        mixIn=emphasis;
+        if(warning){
+          target=s>0?[.14+.062*insist,1.34+.153*insist,-.58+.085*insist]:[-.302,1.095+.041*beat,-.31];
+        }else if(taunt){
+          target=[s*(.343-.097*beckon),1.168+.273*beckon,-.49+.215*beckon];
+          pole=[s*.21,-1,.281];
+        }else if(salute){
+          target=[s*.493,1.543,-.189];pole=[s*.756,-.432,.131];
+        }else if(peace)target=[s*(.33+.026*beat),1.376+.077*beat,-.332];
+        else target=s<0?[-.205,1.268+.124*beat,-.39]:[.251,.936,-.128];
+      }else if(hands||drawer){
+        mixIn=clamp(yieldHands+pass+drawerReach);
+        const high=[s*(.384+.015*sin(phase*2)),hips[1]+.799,hips[2]-.139];
+        const counting=[.239*s,1.117,-.422],giving=[.108,1.241,-.513];
+        target=lerp(high,s>0?lerp(counting,giving,pass):counting,clamp((pass+drawerReach)/max(.001,mixIn)));
+        pole=[s*.815,-.921,.52];
+      }else if(demand){
+        mixIn=ask;target=s>0?[.109,1.392+.067*sin(phase),-.528]:[-.215,1.248,-.321];
+      }else if(pickup){
+        mixIn=kneel;target=s>0?[.159,.171,-.638]:[-.359,.701,-.33];
+      }else if(fetch){
+        mixIn=take;target=s>0?[.109,1.163,-.571]:[-.215,1.139,-.259];
+      }else if(refresh&&s>0){
+        mixIn=ramp(.02,.12)*(1-ramp(.862,1));
+        target=lerp([.185,1.221,-.315],[.116,1.473,-.294],tasting);
+      }
+      const delta=sub(target,shoulder),length=hypot(...delta);
+      if(length>.575)target=lerp(shoulder,target,.575/length);
+      wrist=lerp(wrist,target,mixIn);
+      elbow=joint(shoulder,wrist,pole,.309,.267);
+    }
+    if(chat||mobile||stretch){
+      // The speaker and listener trade places halfway through the
+      // conversation. Small hand movements continue under the nods.
+      const beat=.5+.5*sin(phase*4+s*1.2);
+      let target=wrist,pole=[s*.472,-1,.15],amount=gesture;
+      if(chat){
+        amount=clamp(speaking*(s>0?.94:.58)+.18*reply);
+        target=[s*(.182+.13*beat),1.16+.224*beat,-.441+.092*cos(phase*4)];
+      }else if(stretch){
+        target=[s*.066+.164*sin(phase),1.952,.043];
+        pole=[s*.841,.136,.223];
+      }else if(film){
+        target=s>0?[.094+.013*beat,1.432+.026*beat,-.463]:[-.051,1.376+.024*beat,-.439];
+        pole=[s*.43,-1,.24];
+      }else if(selfie){
+        target=s>0?[.232,1.575+.033*beat,-.535]:[-.298-.113*sin(phase*3),1.598,-.193];
+        pole=[s*.446,-1,.043];
+        if(s<0)amount=peak(.18,.44,.84);
+      }else target=s>0?[.077,1.26,-.418]:[-.052+.018*beat,1.249+.017*beat,-.371];
+      wrist=lerp(wrist,target,amount);
+      elbow=joint(shoulder,wrist,pole,.309,.267);
+      if(mobile&&s>0){
+        const ax=wrist[0]-.016,ay=wrist[1]+.106,az=wrist[2]-.016;
+        g.box(ax,ay,az,.096,.182,.017,'#142035');
+        g.box(ax,ay,az+.011,.084,.158,.006,check?'*#92dce5':'*#fff3d7');
+        g.box(ax,ay,az-.01,.092,.18,.006,trim);
+        g.box(ax+.024,ay+.058,az-.016,.031,.05,.008,'#122336');
+        if(near){
+          for(const b of [-1,1])g.box(ax+.024,ay+.059+b*.011,az-.021,.014,.014,.004,',#416381');
+          if(film){
+            g.box(ax,ay+.01,az+.016,.076,.119,.005,'#1a7081');
+            g.box(ax,ay-.062,az+.016,.023,.022,.005,'*#ff4031');
+          }else for(let i=0;i<3;i++)g.box(ax,ay+.058-i*.039,az+.016,.061,.013,.004,i===1?'#367294':'#eef0f8');
+        }
+      }
+    }
+    if(umbrella&&s>0){
+      // The stem and canopy follow the grip. Open ribbed cloth panels
+      // stay above the head while the other arm swings freely.
+      wrist=spine(.244,1.203+.011*step,-.262);
+      elbow=joint(shoulder,wrist,[.49,-1,.399],.309,.267);
+      const center=(h,x=0,z=0)=>[wrist[0]+x-.172*h,wrist[1]+h,wrist[2]+z+.082*h];
+      const pole='#353043',edge='#ffeece',ink=['#d34c32','#1a8f84','#bd4160','#26569a','#e5962b'][seed%5];
+      const um=g.canopy={grip:g.n,x:wrist[0]*sx,y:wrist[1]*sy,z:wrist[2],sx,sy};
+      strap(center(-.033),center(.143),.022,.02,pole,6);
+      strap(center(.119),center(1.034),.009,.009,',#787b82',6);
+      strap(center(1.047),center(1.114),.026,.012,pole,6);
+      um.cloth=g.n;
+      function rib(a,k,offset=0){
+        const r=[0,.36,.566,.668][k]+offset;
+        return center([1.062,1.013,.924,.816][k],r*cos(a),r*sin(a));
+      }
+      for(let i=0;i<10;i++){
+        const a=TAU*i/10,b=a+TAU/10;
+        for(let k=1;k<4;k++){
+          const shade=i%2===0?ink:seed%2?edge:trim;
+          if(k===1)g.tri(rib(a,0),rib(a,k),rib(b,k),shade);
+          else g.quad(rib(a,k-1),rib(a,k),rib(b,k),rib(b,k-1),shade);
+          if(near)strap(rib(a,k-1),rib(a,k),.0047,.0047,pole,4,false);
+        }
+        strap(rib(a,3),rib(b,3),.006,.006,edge,4,false);
+      }
+      um.end=g.n;
+    }
+    if(phone&&s>0){
+      // Handset and fingers follow the head while the speaker glances
+      // toward the disturbance. Keep the seated pose at café tables.
+      const ear=head(.129,1.639,-.042);
+      wrist=[ear[0]+.047,ear[1]-.137,ear[2]-.006];
+      elbow=joint(shoulder,wrist,[.498,-1,-.729],.309,.267);
+      g.box(...ear,.023,.169,.088,'#19232e');
+      g.box(ear[0]+.014,ear[1],ear[2],.008,.162,.077,',#435060');
+      g.box(ear[0]-.014,ear[1],ear[2],.006,.154,.079,'*#88cdec');
+    }
     if(impact){elbow[1]=max(.072,elbow[1]);wrist[1]=max(.079,wrist[1])}
     const sleeve=vest?.258:slim?.452:.649;
     limb(shoulder,elbow,wrist,club?[
@@ -651,16 +969,29 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     // Rotate the thumb and fingertips with the forearm. Fingers close into a
     // loose fist with effort, then open for a fall or a catch.
     const stop=officer&&idle&&s>0;
-    const curl=stop?.055:sipping&&s>0?.831:clamp(.403+.51*run+.271*leap+.494*max(+seated,bucket)-.327*(duck+recoil+down+wave)-.281*reach);
-    const fingers=stop?norm([.034,1,-.117]):norm(sub(wrist,elbow));
-    const across=stop?norm([1,-.034,0]):norm([0,-fingers[2],fingers[1]]);
+    const curl=words?.122+beckon*.62:umbrella&&s>0?.796:chat?.229:mobile&&s>0?.72:selfie?.091:punch||guard?.986:hands||drawer?.092:refresh&&s>0?.746:stop?.055:sipping&&s>0?.831:clamp(.403+.51*run+.271*leap+.494*max(+seated,bucket)-.327*(duck+recoil+down+wave)-.281*reach);
+    const fingers=openHand&&emphasis>.248&&(peace||warning&&s>0||truce&&s<0)?
+      norm([s*.174,1,-.21-.17*insist]):umbrella&&s>0?norm([-.141,.674,-.717]):mobile&&s>0?norm([-.13,1,-.074]):selfie&&s<0?norm([-.19,1,.036]):(hands||drawer)&&yieldHands>.49?norm([s*.071,1,-.062]):phone&&s>0?norm([-.14,1,-.1]):stop?norm([.034,1,-.117]):norm(sub(wrist,elbow));
+    // Rotate into an overhand grip as the arm extends. The thumb
+    // closes across the bent index and middle fingers.
+    const vertical=norm([0,-fingers[2],fingers[1]]);
+    const rollIn=salute?1.289*s:punch||guard?(s===pace?.51+drive*.962:.312)*s:0;
+    const axis=rollIn?cross(fingers,vertical):null;
+    const across=stop?norm([1,-.034,0]):rollIn?
+      vertical.map((v,j)=>v*cos(rollIn)-axis[j]*sin(rollIn)):vertical;
     const palm=norm(cross(fingers,across));
     function hand(a,b,c){
       const p=wrist.map((v,j)=>v+fingers[j]*a+across[j]*b-palm[j]*c*s);
       if(impact)p[1]=max(hero?.016:.043,p[1]);
       return p;
     }
-    if(sipping&&s>0){
+    if(trainer){
+      const grip=[-.113,-.076,-.033,.009,.057];
+      for(let i=0;i<grip.length-1;i++){
+        g.rod(hand(grip[i],0,0),hand(grip[i+1],0,0),.046,.046,i===1?'#235454':'#f8ebcd',9);
+      }
+    }
+    if((sipping||refresh)&&s>0){
       // The cup and the straw follow the hand, with a slight tip at the lip.
       const center=hand(.074,0,.045);
       const cup=(x,y,z)=>[center[0]+x-.018*tasting,center[1]+y-.027*tasting,
@@ -678,26 +1009,36 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       if(!malt)strap(cup(.04,.081,-.012),cup(.045,.081,-.015),.039,.039,'#91cb48',10);
     }
     if(near){
-      const palmRows=[[0,.028,.031],[.035,.029,.042],[.066,.026,.043],[.085,.022,.041],[.098,.019,.038]];
+      const clenched=punch||guard;
+      const palmRows=clenched?[[0,.03,.032],[.028,.035,.042],[.065,.032,.049],[.089,.026,.049],[.105,.02,.044]]:
+        [[0,.028,.031],[.035,.029,.042],[.066,.026,.043],[.085,.022,.041],[.098,.019,.038]];
       loft(palmRows.map(([a,w,d])=>loop(8,(x,z)=>hand(a,z*d,w*x))),[skin,skin,skin,skin],true);
-      if(hero||officer)for(let j=0;j<4;j++){
-        const b=(j-1.5)*.02,l=.089-abs(j-1.92)*.012;
+      if(hero||officer||trainer||words||punch||guard||hands||film||chat||watch||aid)for(let j=0;j<4;j++){
+        const b=(j-1.5)*(clenched?.022:.02),l=.089-abs(j-1.92)*.012;
         const bend=clamp(curl+.036*(2-j));
-        let a=.084,c=0;
-        const rows=[[0,.011,.2],[.45,.01,.703],[.33,.009,1.764],[.22,.006,2.47]].map(([h,r,k],i)=>{
+        let a=clenched?.095:.084,c=clenched?-.012:0;
+        const arc=clenched?[[0,.013,.38],[.437,.013,1.054],[.351,.012,2.126],[.223,.009,2.982]]:
+          [[0,.011,.2],[.45,.01,.703],[.33,.009,1.764],[.22,.006,2.47]];
+        const rows=arc.map(([h,r,k],i)=>{
           const angle=bend*k;
           a+=l*h*cos(angle);c+=l*h*sin(angle);
           return loop(5,(x,z)=>hand(a-z*r*sin(angle),b*(1+.071*i*(1-bend))+x*r,c+z*r*cos(angle)));
         });
         loft(rows,[skin,skin,skin],true);
-        g.quad(rows[2][2],rows[2][3],rows[3][3],rows[3][2],'#d78c69');
+        g.quad(rows[2][2],rows[2][3],rows[3][3],rows[3][2],hero?'S#d78c69':skin);
       }else{
         const mid=hand(.114,0,.013*curl),tip=hand(.151-.038*curl,0,.067*curl);
         limb(hand(.086,0,0),mid,tip,[[0,.023,.039],[1,.022,.036,skin],[2,.013,.03,skin]],6);
       }
-      const thumb=hand(.05,.045,.016);
+      if(clenched){
+        // The bent fingers press into the heel of the hand. Avoid an
+        // open loop between the palm and thumb in the very close view.
+        const inner=hand(.071,.001,.028);
+        g.ball(...inner,.034,.038,.038,skin,8,5);
+      }
+      const thumb=clenched?hand(.06,.042,.034):hand(.05,.045,.016);
       strap(hand(.029,.022,.009),thumb,.019,.016,skin,6);
-      strap(thumb,hand(.09,.045,.035+.018*curl),.016,.011,skin,6);
+      strap(thumb,clenched?hand(.073,.009,.06):hand(.09,.045,.035+.018*curl),.016,.011,skin,6);
       if(hero&&s<0||!hero&&slim&&s>0){
         strap(lerp(elbow,wrist,.796),lerp(elbow,wrist,.916),.041,.039,hero?dark:trim,9);
         const a=hand(-.033,0,-.037),b=hand(-.033,0,-.045);
@@ -726,6 +1067,12 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     g.headPivot=[neck[0]*sx,neck[1]*sy,neck[2]];
   }
   const beard=hero?'#4b2d28':skin;
+  // Drive the lower jaw with the same emphasis as the gesture. A short
+  // exhale on a strike and a wince are smaller than a spoken syllable.
+  const syllable=(speaking+emphasis)*(.55+.29*cos(phase*5.1)+.16*sin(phase*8.6));
+  const part=.012*syllable+.0047*drive+.0036*absorb+.0048*yieldHands;
+  const brow=clamp(.67*boxing+.71*insist+.13*emphasis+.42*drive+.34*absorb);
+  const smile=truce||peace?emphasis:chat?gesture*.57:0;
   // The jaw has a broad angle below the ear and a separate chin pad. Bring
   // the upper lip out beyond the chin and recess the eyes under the brow.
   const faceRows=hero?[
@@ -759,9 +1106,15 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
       x*=1+(.105*jawline+.03*clamp(1-abs(y-1.667)/.016));
       z-=.005*cheek*clamp(1-abs(y-1.664)/.019);
     }
+    if(!hero&&near){
+      const jaw=clamp((1.628-y)/.025);
+      y-=part*jaw;
+      x*=1+.033*clamp(1-abs(y-1.665)/.018)-.053*jaw;
+      z-=.005*clamp(1-abs(y-1.667)/.016)*clamp((abs(x)-.021)/.036);
+    }
     return head(x,y,z);
   }
-  profile(jaw,faceRows,hero?18:near?12:7);
+  profile(jaw,faceRows,hero?18:near?16:7);
   if(hero){
     profile(head,[
       [1.639,.005,.005,-.123],[1.644,.014,.012,-.124,'#a3553a'],
@@ -799,11 +1152,18 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
         face(hair,[s*.012,1.718,-.126],[s*.042,1.723,-.116],[s*.049,1.718,-.114],[s*.016,1.712,-.126]);
         face(hair,[s*.042,1.723,-.116],[s*.064,1.715,-.093],[s*.063,1.713,-.093],[s*.049,1.718,-.114]);
       }else{
-        face(skin,[0,1.715,-.123],[s*.012,1.678,-.119],[s*.014,1.65,-.135],[0,1.655,-.154]);
-        face(skin,[s*.012,1.678,-.119],[s*.017,1.649,-.125],[s*.014,1.65,-.135]);
-        face('#975040',[0,1.655,-.154],[s*.014,1.65,-.135],[0,1.643,-.13]);
-        face(slim?'#9b4d4d':'#743d32',[0,1.627,-.129],[s*.025,1.624,-.121],[0,1.62,-.132]);
-        face(slim?'#c96659':'#b8624b',[0,1.62,-.132],[s*.024,1.623,-.121],[0,1.613,-.127]);
+        const tip=-.146-(seed%4)*.0021;
+        face(skin,[0,1.716,-.125],[s*.011,1.678,-.12],[s*.012,1.657,-.134],[0,1.657,tip]);
+        face(skin,[s*.011,1.678,-.12],[s*.019,1.651,-.126],[s*.012,1.657,-.134]);
+        face(skin,[0,1.657,tip],[s*.012,1.657,-.134],[s*.017,1.649,-.132],[0,1.645,-.138]);
+        face(skin,[s*.012,1.657,-.134],[s*.019,1.651,-.126],[s*.017,1.649,-.132]);
+        face(skin,[0,1.645,-.138],[s*.017,1.649,-.132],[s*.014,1.643,-.125],[0,1.641,-.127]);
+        face('#603630',[s*.004,1.646,-.137],[s*.013,1.648,-.135],[s*.011,1.645,-.134],[s*.005,1.644,-.135]);
+        const corner=1.622+.005*smile-.0038*brow;
+        const lip=[s*.026,corner,-.121];
+        face(slim?'S#984748':'S#733e34',[0,1.626,-.13],[s*.009,1.628,-.13],lip,[0,1.621,-.133]);
+        face('#4b292f',[0,1.621,-.133],lip,[s*.013,1.619-part*.69,-.129],[0,1.619-part,-.133]);
+        face(slim?'S#c5685b':'S#a75c49',[0,1.619-part,-.133],[s*.013,1.619-part*.69,-.129],lip,[0,1.613-part,-.128]);
       }
     }
     if(shades){
@@ -840,10 +1200,31 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
         }
       }
     }else if(near){
-      const eye=idle?.007*peak(.334,.414,.495):0;
-      face(white,[s*.016,1.691,-.124],[s*.034,1.699-eye,-.118],[s*.054,1.692,-.106],[s*.035,1.684+eye*.83,-.118]);
-      face(dark,[s*.029,1.698-eye,-.122],[s*.042,1.698-eye,-.117],[s*.041,1.684+eye*.83,-.117],[s*.028,1.684+eye*.83,-.122]);
-      face(hair,[s*.012,1.711,-.124],[s*.047,1.718,-.111],[s*.063,1.71,-.095],[s*.011,1.705,-.124]);
+      // The lids narrow with effort. The irises, pupils and reflected
+      // sky all disappear into the same lid line during a blink.
+      const blink=idle?peak(.329,.414,.501):chat||words?peak(.325,.376,.438):flinch?yieldHands:0;
+      const open=clamp(1-.992*blink-.214*brow-.61*absorb+.074*yieldHands,.03,1.05);
+      const glance=s*(.0013*sin(phase*2.03+seed)+.0022*(chat||watch?sin(phase):0));
+      const position=(u,v,depth=0)=>[s*(.035+u),1.691+open*v+.071*brow*u,-.118+.476*u+7.3*u*u-depth];
+      const a=position(-.018,0),b=position(-.006,.0063),c=position(.005,.0068),d=position(.019,.0008);
+      const e=position(.004,-.0057),f=position(-.006,-.005);
+      face('#e8ded3',a,b,c,f);face('#e8ded3',f,c,d,e);
+      const iris=seed%5===1?'#374d48':seed%5===3?'#394858':'#50372b';
+      const x=glance-.001;
+      const disc=(r,k,lift)=>loop(8,(u,v)=>head(...position(x+r*u,v*k,lift)));
+      cap(disc(.0068,.0062,.0015),iris);
+      cap(disc(.0039,.0044,.0021),'#241c22');
+      face('#f7f7ec',position(x-.002*s,.003,.0026),position(x+.0008*s,.004,.0026),position(x-.0017*s,.0005,.0026));
+      const lid=slim?'#502a28':'#633d31';
+      face(lid,a,position(-.006,.0085,.0005),position(.005,.009,.0005),b);
+      face(lid,b,position(.005,.009,.0005),d,c);
+      const raise=.004*yieldHands+.004*smile;
+      const inner=1.71-.008*brow+raise;
+      const tint=hair==='Y#c98c4a'?'Y#83512d':hair;
+      face(tint,[s*.012,inner,-.125],[s*.039,1.718+raise,-.116],
+        [s*.046,1.714+raise,-.111],[s*.015,inner-.0049,-.126]);
+      face(tint,[s*.039,1.718+raise,-.116],[s*.052,1.717+raise,-.104],
+        [s*.065,1.709+raise,-.094],[s*.046,1.714+raise,-.111]);
     }else face(dark,[s*.021,1.696,-.127],[s*.055,1.697,-.099],[s*.049,1.688,-.104],[s*.021,1.688,-.127]);
   }
   if(hero){
@@ -894,7 +1275,38 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
     ];
     loft(crown,[hair,hair,hair],true);
   }
-  if(style===1||style===5){
+  if(sunhat){
+    const straw=seed%2?'#e5bf73':'#f5e1b4',edge=seed%2?'#84553a':'#a68452';
+    const brim=(r,h)=>loop(near?22:10,(x,z)=>head(x*r,h-.016*z*z+.035*x*x,z*r*1.057-.012));
+    const wide=[brim(.107,1.73),brim(.181,1.728),brim(.212,1.712),brim(.214,1.706)];
+    loft(wide,[straw,straw,edge]);
+    profile(head,[[1.711,.112,.134,-.011],[1.737,.114,.139,-.011,trim],
+      [1.793,.115,.14,-.011,trim],[1.815,.114,.137,-.011,straw],
+      [1.846,.098,.117,-.011,straw],[1.851,.084,.099,-.011,edge]],near?14:8);
+    if(near)for(let j=0;j<3;j++)band(brim(.133+j*.024,1.731),brim(.135+j*.024,1.731),'#cfa672');
+  }else if(waves){
+    // A longer cut wraps down the back and temples. Both sides sway
+    // together, clear of the cheeks and of the collar.
+    const long=seed%2===1,fall=long?.159:.051;
+    const rows=[[1.826,.039,.051,-.034],[1.795,.101,.117,-.035],
+      [1.714,.113,.13,-.026],[1.654,.121,.131,-.019],[1.516,.136,.117,.019],
+      [1.489-fall,.159,.111,.039]].map(([h,w,d,o],j)=>{
+      const sweep=j<2?2.723:j===2?2.211:1.79;
+      return Array.from({length:near?19:9},(_,i)=>{
+        const a=sweep*(2*i/(near?18:8)-1),k=j/5;
+        const bend=.025*k*k*step+.007*sin(4*i+j*1.361);
+        return head(w*sin(a)+bend,h+.008*cos(i*3)+.054*k*(1-cos(a)),o+d*cos(a));
+      });
+    });
+    for(let j=1;j<rows.length;j++)for(let i=1;i<rows[j].length;i++){
+      const a=rows[j-1],b=rows[j];
+      g.quad(a[i-1],b[i-1],b[i],a[i],near&&i%5===1?seed%3?'#86533c':'#4b3228':hair);
+    }
+    if(near)for(const s of [-1,1]){
+      strap(head(.071*s,1.79,-.072),head(.098*s,1.696,-.058),.035,.018,hair,8);
+      strap(head(.098*s,1.696,-.058),head(.113*s,1.564,-.008),.019,.005,hair,8);
+    }
+  }else if(style===1||style===5){
     const tie=head(0,1.724,.092-.018*flat);
     g.ball(...tie,.054,.055,.064,hair,near?8:5,near?4:3);
     const flick=.036*step+.066*recoil;
@@ -910,12 +1322,30 @@ function person(g,seed,phase=0,pace=0,action='walk',detail=false,club=false){
   }else if(!hero&&near){
     for(let i=0;i<8;i++){
       const a=i*TAU/8;
-      g.ball(...head(.056*cos(a),1.786+.013*cos(i*3),.074*sin(a)-.025),.046,.049,.053,hair,6,4);
+      const rise=.012*cos(i*2.51)+.008*sin(i*4.13+seed);
+      const p=head(.057*cos(a),1.783+rise,.074*sin(a)-.026);
+      // Soft, uneven curls layered above the cropped sides.
+      const rows=[[-.031,.029],[-.008,.045],[.018,.046],[.037,.031],[.046,.013]].map(([y,r])=>
+        loop(7,(u,v)=>[p[0]+u*r+y*.24,p[1]+y,p[2]+v*r*1.11-y*.167]));
+      loft(rows,[hair,hair,hair,hair],true);
     }
   }
 
+  if(headset){
+    // Padded headphones, including the thin metal bridge and hinge.
+    for(const s of [-1,1]){
+      const ear=head(.102*s,1.674,-.004);
+      g.ball(...ear,.026,.063,.048,dark,near?9:5,near?5:3);
+      g.ball(...head(.116*s,1.674,-.004),.023,.056,.044,trim,near?9:5,near?5:3);
+      strap(head(.126*s,1.719,-.006),head(.111*s,1.801,-.009),.009,.014,dark,6);
+      strap(head(.111*s,1.801,-.009),head(.082*s,1.836,-.008),.013,.017,dark,6);
+      strap(head(.082*s,1.836,-.008),head(0,1.853,-.008),.017,.017,dark,6);
+      if(near)strap(head(.128*s,1.674,-.004),head(.14*s,1.674,-.004),.031,.034,',#a2b1b9',9);
+    }
+  }
   if(near)g.headEnd=g.n;
   if(rig)region('head');
+  if(carry||lowering)parcelBox(g,0,loadY-.153,loadZ,near);
   const dive=paddle?1.512:swim?(pace?1.327:.247):0,roll=swim&&pace?(paddle?.062:.271)*cos(phase):0;
   const cp=cos(dive),sp=sin(dive),cr=cos(roll),sr=sin(roll);
   // A crawl rotates the whole body about the shoulder line, with the

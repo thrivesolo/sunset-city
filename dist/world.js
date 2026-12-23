@@ -51,6 +51,7 @@ const sights=poi.map((site,i)=>i===3?{...site,x:-319,z:-111.19}:site).concat([
  {x:-400.628,z:137.43,name:'Baywalk',symbol:'palm',color:'#36cda1'},
  {x:48,z:112,name:'Seaplane beach',symbol:'plane',color:'#f49f64'},
  {x:26.018,z:78,name:'Board rentals',symbol:'surf',color:'#ffc475'},
+ ...marketSites.map(({title,pin:[x,z]})=>({x,z,name:title,symbol:'shop',color:'#a4e299'})),
  ...heliStops,sudsStop
 ]);
 function zone(x,z){
@@ -188,6 +189,7 @@ function worldData(){
  // Skyline beyond the end of the promenade
  for(let i=0;i<13;i++)lot(-4-31*i,-405,0,'tower',25,21,32+random()*79,towers[i%10]);
  for(let i=0;i<8;i++)lot(-28-46*i,405,PI,'hotel',28,19,14+random()*19);
+ const ends=streetEnds(makeRoadNetwork());
  function stripes(x,z,yaw,len){
    let g=new Geometry(),y=-.012;
    const raised=x===-480&&z===0;
@@ -211,7 +213,12 @@ function worldData(){
    if(len===78){
      const far=g.proxy=new Geometry(g.n/9);
      far.raw.set(g.data);far.n=g.n;
-     streetMarkings(g,abs(x*13+z*9+round(yaw*66))%337);
+     const exits={};
+     for(const k of [-1,1]){
+       const dx=yaw?-k:0,dz=yaw?0:-k;
+       exits[k]=ends.find(e=>e.x===x+dx*48&&e.z===z+dz*48&&e.dx===dx&&e.dz===dz)?.sides;
+     }
+     streetMarkings(g,abs(x*13+z*9+round(yaw*66))%337,exits);
    }
    if(raised)for(let i=0;i<g.n;i+=9)g.raw[i+1]+=deckLift(g.raw[i+2]);
    place(g,x,z,yaw,0,len*.5+5,438).flat=true;
@@ -300,6 +307,8 @@ function worldData(){
  azureAirfield(objects,place,geo,furniture);
  heliports(place,geo,furniture);
  soapShop(place,geo,furniture);
+ boxingCorner(place,geo,furniture);
+ streetEndSigns(ends,place,geo);
  const seats=citySeats(objects,furniture,guests);
  accountForRoofs(objects,furniture);
  finishScenery(objects);

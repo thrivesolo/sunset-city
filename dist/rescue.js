@@ -19,7 +19,7 @@ function coastWatch(state,navigation,setWaypoint,sound,notify,fx){
   const water=navigation.sea;
   function offers(){
     const b=state.vehicle;
-    if(!b||b.kind!=='boat'||b.flight||state.trip||state.heat||state.race||state.rescue)return [];
+    if(!b||b.kind!=='boat'||b.flight||state.trip||state.heat||state.rescue)return [];
     const list=[];
     coastCalls.forEach(([name,rider,seed,x,z,landing,tx,tz],id)=>{
       const caller={x,z,name,marine:true,swim:true},to={id,x:tx,z:tz,name:landing,marine:true};
@@ -51,7 +51,7 @@ function coastWatch(state,navigation,setWaypoint,sound,notify,fx){
   function complete(r){
     const prompt=clamp(1-max(0,r.elapsed-r.targetTime)/r.targetTime);
     const tip=round(r.bonus*r.safety*prompt),total=r.fare+tip;
-    state.profile.rescues++;state.profile.rescuePay+=total;
+    state.profile.rescues++;state.profile.rescuePay+=total;changeCash(state,total);
     state.profile.cleanRescues+=+(r.safety>.96);
     state.receipt={rescue:true,rider:r.rider,rating:r.safety,total,base:r.fare,tip,ttl:5.28};
     state.skill.dirty=true;

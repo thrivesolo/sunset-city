@@ -129,7 +129,7 @@ function scenicFlight(s,physics,sound,notify){
   const p=s.tern,f=p.flight,blank={gas:0,steer:0,brake:0};
   function go(q,remote=false){
     if(!helipads.includes(q)||!remote&&s.vehicle!==p||remote&&p.airborne||
-       !p.airborne&&f.pad===q||s.tour||s.heat||s.race)return false;
+       !p.airborne&&f.pad===q||s.heat)return false;
     if(remote)wheelChocks(p,physics,false);
     f.to=q;f.remote=remote;f.leg=range2D(p,q);
     f.height=clamp(31+.067*f.leg,38,77);

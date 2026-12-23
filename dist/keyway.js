@@ -448,7 +448,7 @@ function pelicanIsland(objects,place,geo,props,guests){
       const tz=cz+(south?24.946:19.874);
       place(geo(picnic,i+2),tx,tz,1.352*k,.857,3.767,91);
       const shade=geo(umbrella,i+2);
-      place(shade,tx,tz+2.232,.413*k,ground(tx,tz+2.232),3.5,184);
+      loungeFootprints(place(shade,tx,tz+2.232,.413*k,ground(tx,tz+2.232),3.5,184),props);
     }
     const g=geo(artDecoLamp);
     for(let j of [3.818,27.404]){

@@ -1,11 +1,10 @@
 'use strict';
-// Preferences, play statistics and each best lap are stored on this device.
+// Preferences and play statistics are stored on this device.
 // Blocked or full storage (including private file viewers) is safe to ignore.
 function localDriver(){
-  const prefsKey='sunset-circuit.v7.preferences';
-  const defaults={kits:{},steering:0,metric:false,lite:false,showGhost:true,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
+  const prefsKey='sunset-circuit.v9.preferences';
+  const defaults={kits:{},steering:0,chase:0,metric:false,lite:false,quality:-1,touch:0,dayCycle:true,enabled:true,paint:paints[0],model:'sport',
     reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
-  const records=new Map();
   let writable=true;
   function read(key){
     let raw;
@@ -16,10 +15,13 @@ function localDriver(){
     try{localStorage.setItem(key,JSON.stringify(value));writable=true}
     catch(_){writable=false}
   }
-  const logKey='sunset-circuit.v7.log';
-  const profile=driverHistory(read(logKey));
+  const logKey='sunset-circuit.v9.log';
+  // A new game can carry forward a v8 profile on the same origin. Never
+  // write back to the previous release or depend on storage being present.
+  const profile=driverHistory(read(logKey)??read('sunset-circuit.v8.log'));
   function storeLog(){write(logKey,profile)}
-  const saved=read(prefsKey);
+  const saved=read(prefsKey)??read('sunset-circuit.v8.preferences');
+  if([0,1,2].includes(saved?.chase))defaults.chase=saved.chase;
   for(const key of Object.keys(defaults)){
     const value=saved?.[key];
     if(typeof defaults[key]==='boolean'&&typeof value==='boolean')defaults[key]=value;
@@ -30,20 +32,7 @@ function localDriver(){
   if([-1,0,1,2].includes(saved?.quality))defaults.quality=saved.quality;
   if([0,1,2].includes(saved?.steering))defaults.steering=saved.steering;
   if([0,1,2].includes(saved?.touch))defaults.touch=saved.touch;
-  const recordKey=id=>'sunset-circuit.v7.trial.'+id;
-  for(const course of drivingEvents){
-    const r=read(recordKey(course.id));
-    if(r&&Number.isFinite(r.time)&&r.time>0&&Array.isArray(r.splits)&&r.splits.length===course.gates.length&&
-       r.splits.every(Number.isFinite)&&Array.isArray(r.trace)&&r.trace.length<=9000&&
-       r.trace.length%3===0&&r.trace.every(Number.isFinite))records.set(course.id,r);
-  }
-  function saveBest(r){
-    if(!r.done||!r.record)return;
-    const value={time:r.time,splits:r.splits,trace:r.trace,kind:r.kind};
-    records.set(r.course.id,value);
-    write(recordKey(r.course.id),value);
-  }
-  return {options:defaults,profile,storeLog,records,saveBest,store:()=>write(prefsKey,defaults),saved:()=>writable};
+  return {options:defaults,profile,storeLog,store:()=>write(prefsKey,defaults),saved:()=>writable};
 }
 
 function start(){
@@ -56,18 +45,18 @@ function start(){
   }
   const gpuContext=software?null:canvas.getContext('webgl2');
   let city=worldData(),audio=createSound();
-  const driver=localDriver(),{options,records}=driver;
+  const driver=localDriver(),{options}=driver;
   let toastUntil=0;
   function notify(message){
     uiText($('toast'),message);$('toast').classList.add('show');toastUntil=performance.now()+2100;
   }
-  const sim=game(city,audio,notify,driver.profile),s=sim.state,starter=sim.player();
+  const sim=game(city,audio,notify,driver.profile,floor(Math.random()*4294967296)),s=sim.state,starter=sim.player();
   const atlas=createAtlas(city,sim,selectPin),hud=createDashboard(sim,atlas,options);
   const overlay=$('overlay'),panel=$('panel'),photoBar=$('photo');
   const presetLabels=['Auto','Performance','Balanced','Ultra'];
   let layer='',last=performance.now(),accumulator=0,unlocked=false,dirty=true;
   let slow=0,stable=0,autoScale=1,autoTier=1,blurred=false;
-  let orbit=null,originalCar=null,beforePhoto=null,shot=0,selected=drivingEvents[0],lastLook=0;
+  let orbit=null,originalCar=null,beforePhoto=null,shot=0,lastLook=0;
   const input=bindInput(canvas,sim,{panel:()=>layer,action,unlock,photo:()=>orbit,
     zoom:amount=>{if(orbit){setDistance(orbit.distance+amount);dirty=true}},
     changed:()=>{lastLook=performance.now();dirty=true},back});
@@ -82,7 +71,8 @@ function start(){
   fitParts(starter,options.kits[starter.kind]);
   if(starter.color!==options.paint)sim.repaint(options.paint);
   s.assist=[1,.48,.08][options.steering];
-  s.showGhost=options.showGhost;s.dayCycle=options.dayCycle;s.enabled=options.enabled;s.reduceMotion=options.reduceMotion;
+  s.chase=options.chase;
+  s.dayCycle=options.dayCycle;s.enabled=options.enabled;s.reduceMotion=options.reduceMotion;
   document.body.classList.toggle('still',s.reduceMotion);
   function store(){
     options.enabled=s.enabled;options.dayCycle=s.dayCycle;options.reduceMotion=s.reduceMotion;
@@ -98,7 +88,6 @@ function start(){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
     dirty=true;hud.refresh();
     if(layer==='map')atlas.refresh();
-    if(layer==='runs')atlas.course(selected);
   }
   function autoResolution(dt){
     if(software||options.quality!==-1||s.elapsed<.75)return;
@@ -128,7 +117,7 @@ function start(){
       let d=range2D(p,unit);
       if(d<patrolDistance){patrolDistance=d;patrolPan=side(unit,d)}
     }
-    if(!s.race&&!s.practice)for(let other of s.roster){
+    if(!s.practice)for(let other of s.roster){
       if(!other.route||other===p||abs(other.z-p.z)>26||abs(other.x-p.x)>26)continue;
       const d=range2D(p,other);
       if(d<nearest){
@@ -163,14 +152,14 @@ function start(){
   document.addEventListener('visibilitychange',()=>document.hidden?sleepInput():returnInput());
 
   const headings={
-    book:'City guide',pause:'Paused',rides:'Bay Rides',history:'Driver log',map:'Coral Bay',runs:'Races & trials',controls:'Controls',settings:'Settings',results:'Finish',garage:'Garage'
+    book:'City guide',pause:'Paused',rides:'Bay Rides',history:'Driver log',map:'Coral Bay',controls:'Controls',settings:'Settings',garage:'Garage'
   };
   function show(name=''){
-    if(s.service&&['garage','runs','rides'].includes(name)){notify('Finish the wash first');return}
-    if(s.practice&&['garage','map','runs','rides'].includes(name)){notify('Leave stunt practice first');return}
+    if(s.service&&['garage','rides'].includes(name)){notify('Finish the wash first');return}
+    if(s.practice&&['garage','map','rides'].includes(name)){notify('Leave stunt practice first');return}
     if(name==='garage'&&(s.vehicle?.overturned||s.vehicle?.tumble)){notify('Reset your car first');return}
-    if(name==='garage'&&(!s.vehicle||!garageChoices.includes(s.vehicle.kind)||s.race||s.trip)){
-      notify(s.trip?'Finish the trip to open the garage':s.race?'Leave the trial to open the garage':'Enter a civilian car to open the garage');return;
+    if(name==='garage'&&(!s.vehicle||!garageChoices.includes(s.vehicle.kind)||s.trip)){
+      notify(s.trip?'Finish the trip to open the garage':'Enter a civilian car to open the garage');return;
     }
     if(layer==='photo'&&beforePhoto){
       s.hour=beforePhoto.hour;sim.changeWeather(beforePhoto.weather);beforePhoto=null;
@@ -187,18 +176,15 @@ function start(){
     if(modal){
       panel.scrollTop=0;
       set('panelTitle',headings[name]);set('eyebrow',name==='map'?'City map':'Sunset Circuit');
-      $('backBtn').hidden=name==='pause'||name==='results';
-      $('closeBtn').hidden=name==='results';
+      $('backBtn').hidden=name==='pause';
       if(name==='pause'){driver.storeLog();pauseDetails()}
-      if(name==='book'){set('eyebrow','Coral Bay  /  High Tide');book.open()}
+      if(name==='book'){set('eyebrow','Coral Bay  /  Streetwise');book.open()}
       if(name==='history')showHistory();
       if(name==='rides')showRides();
       if(name==='map'){atlas.overview();mapDetails()}
-      if(name==='runs'){if(s.race)selected=s.race.course;trialList();selectTrial(selected)}
       if(name==='garage')garage();
       if(name==='controls')controls(input.device());
       if(name==='settings')settings();
-      if(name==='results')results();
       const first=name==='book'?book.selection():panel.querySelector('[data-screen]:not([hidden]) button:enabled:not([hidden])');
       (first||$('closeBtn')).focus({preventScroll:true});
     }else{
@@ -209,26 +195,22 @@ function start(){
     mixAudio();
   }
   function back(){
-    if(layer==='results'){sim.endRun();show();return}
     if(layer==='photo'&&photoBar.classList.contains('clean')){action('hide');return}
     show();
   }
   function pauseDetails(){
     const p=sim.player(),name=s.visit?.name|| (s.fishing?'Pier fishing':s.ride?'Sundial Wheel':vesselName(p)|| (p.swim?'Swimming':'On foot'));
-    uiText($('where').querySelector('b'),s.race?.course.name||s.inside?.title||street(p.x,p.z));
+    uiText($('where').querySelector('b'),s.inside?.title||street(p.x,p.z));
     uiText($('where').querySelector('span'),name+'  ·  '+localClock(s.hour));
     set('dispatchName',p.rotor?'Scenic flights':p.flight?'Flight school':p.kind==='boat'?'Coast Watch':s.trip?'Current trip':'Bay Rides');
-    $('abandon').hidden=!s.race;
-    $('practiceBtn').hidden=!!s.service||!!s.race||!!s.trip||!!s.heat||!s.vehicle||p.kind==='boat'||p.kind==='bike';
-    $('slowBtn').hidden=!!s.race;
+    $('practiceBtn').hidden=!!s.service||!!s.trip||!!s.heat||!s.vehicle||p.kind==='boat'||p.kind==='bike';
     uiText($('practiceBtn').querySelector('span'),s.practice?'Leave stunt practice':'Stunt practice');
     uiText($('slowBtn').querySelector('span'),s.slow?'Normal speed':'Slow motion');
-    for(const page of ['runs','map','rides','garage']){
+    for(const page of ['map','rides','garage']){
       document.querySelector('nav [data-open='+page+']').disabled=!!s.practice||!!s.service&&page!=='map'||
-        page==='garage'&&(!!s.trip||!!s.race||!!p.overturned||!!p.tumble||!garageChoices.includes(p.kind));
+        page==='garage'&&(!!s.trip||!!p.overturned||!!p.tumble||!garageChoices.includes(p.kind));
     }
-    uiText($('respawn').querySelector('span'),s.race?'Last gate  (+3 s)':s.practice?'Retry stunt':s.trip||s.rescue?'Reset and end trip':'Reset position');
-    $('respawn').disabled=!!s.race?.countdown;
+    uiText($('respawn').querySelector('span'),s.practice?'Retry stunt':s.trip||s.rescue?'Reset and end trip':'Reset position');
   }
   function controls(type){
     for(let b of $('devices').children)b.setAttribute('aria-pressed',String(b.dataset.device===type));
@@ -242,24 +224,22 @@ function start(){
   function settings(){
     const label=(id,t)=>uiText($(id).querySelector('b'),t);
     label('weather',weatherNames[s.weather]);label('daylight',clockLabel());label('cycle',s.dayCycle?'Running':'Frozen');
-    $('ghostOption').hidden=software;
-    label('ghostOption',options.showGhost?'On':'Off');
     label('graphics',software?'Software':presetLabels[options.quality+1]);$('graphics').disabled=software;
     label('motion',s.reduceMotion?'On':'Off');label('units',options.metric?'km/h · m':'mph · ft');
+    label('chase',['Follow','Tight','Manual'][options.chase]);
     label('steering',['Street','Sport','Expert'][options.steering]);
     label('simple',options.lite?'Minimal':'Full');label('soundBtn',s.enabled?'On':'Off');
     label('music',stationNames[s.station]);label('showTouch',['Auto','On','Off'][options.touch]);
     $('fullscreen').hidden=!document.fullscreenEnabled;label('fullscreen',document.fullscreenElement?'On':'Off');
-    $('cycle').disabled=!!s.race;$('weather').disabled=!!s.race;
-    set('saveNote',driver.saved()?'Best times, car and preferences stay on this device.':'Storage is unavailable. This session will still work.');
+    set('saveNote',driver.saved()?'Cash, cars and preferences stay on this device.':'Storage is unavailable. This session will still work.');
   }
   document.addEventListener('fullscreenchange',()=>{resize();settings()});
   for(let [name,fn] of Object.entries({
     cycle:()=>s.dayCycle=!s.dayCycle,daylight:()=>sim.action('KeyL'),weather:()=>sim.action('KeyG'),
     music:()=>sim.action('KeyR'),soundBtn:muted,units:()=>options.metric=!options.metric,
     steering:()=>{options.steering=(options.steering+1)%3;s.assist=[1,.48,.08][options.steering]},
+    chase:()=>{s.chase=options.chase=(options.chase+1)%3},
     motion:()=>s.reduceMotion=!s.reduceMotion,simple:()=>options.lite=!options.lite,
-    ghostOption:()=>s.showGhost=options.showGhost=!options.showGhost,
     showTouch:()=>options.touch=(options.touch+1)%3,
     graphics:()=>{options.quality=(options.quality+2)%4-1;autoScale=autoTier=1;slow=stable=0;resize()},
     fullscreen:async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();
@@ -285,28 +265,27 @@ function start(){
     b.onclick=()=>selectPin(item.x,item.z,item);$('places').append(b);
   }
   function mapDetails(){
-    const w=s.waypoint,r=s.race;
-    $('clearBtn').disabled=!w||!!r||!!s.trip||!!s.rescue||!!s.tour;
+    const w=s.waypoint;
+    $('clearBtn').disabled=!w||!!s.trip||!!s.rescue;
     $('mapHint').replaceChildren();
-    if(w||r){
+    if(w){
       const b=document.createElement('b');
-      b.textContent=r?r.course.name:w.name;
+      b.textContent=w.name;
       const route=s.route,walk=route?.walk;
-      const note=s.tour?'Sky Trail  /  Ring '+(1+s.tour.index)+' of '+skyTrail.length:s.rescue?'Coast Watch  /  Route locked':s.trip?'Bay Rides  /  Route locked':r?'Remaining  /  Route locked':
+      const note=s.rescue?'Coast Watch  /  Route locked':s.trip?'Bay Rides  /  Route locked':
         w?.diveSite?'Dive below the red flag':w?.landGoal?'Go ashore and walk to your car':route?.turn==='park'?'Park here and walk':walk?'Walk the last '+distance(walk):'Follow the amber line';
       $('mapHint').append(b,distance(route?.meters||0)+'  ·  '+note);
     }else set('mapHint','Tap a street or a red dive flag. Drag to pan and scroll or pinch to zoom.');
     const parked=sim.parkedTarget();
     parkedButton.hidden=!parked;
     if(parked){
-      parkedButton.disabled=!!s.tour;
       uiText(carTitle,'My '+parked.name);
       parkedButton.classList.toggle('selected',w===s.parked||w?.landGoal===s.parked);
       const route=sim.navigation.describe(sim.player(),parked);
       uiText(parkedDistance,route?distance(route.meters):'—');
     }
     Array.from($('places').children).slice(1).forEach((el,i)=>{
-      const item=sights[i];el.disabled=!!r||!!s.trip||!!s.rescue||!!s.tour;
+      const item=sights[i];el.disabled=!!s.trip||!!s.rescue;
       el.classList.toggle('selected',item.name===w?.name);
       const dest=sim.navigation.destination(item.x,item.z,item,sim.player());
       const info=sim.navigation.describe(sim.player(),dest);
@@ -349,32 +328,23 @@ function start(){
       return;
     }
     if(s.vehicle?.flight){
-      const tour=s.tour;
-      set('panelTitle',tour?'Sky Trail':'Flight school');set('cancelFare','End flight trial');
+      set('panelTitle','Flight school');
       uiText(fareTotal.querySelector('span'),log.landings+' water landings');
-      uiText(fareTotal.querySelector('b'),log.flyby?'Best  '+elapsedText(log.flyby):skyTrail.length+' rings');
-      $('activeTrip').hidden=!tour;
-      set('ridesHint',tour?'Ring '+(tour.index+1)+' of '+skyTrail.length+'  ·  '+s.waypoint.name:
-        'Choose a timed ring course or start an approach over Azure Bay.');
+      uiText(fareTotal.querySelector('b'),log.stripLandings+' runway landings');
+      $('activeTrip').hidden=true;
+      set('ridesHint','Practice a landing over Azure Bay.');
       const touch=options.touch===1||input.device()==='touch';
       const [up,down,fast,land]=touch?['Up pedal','down pedal','Boost','Land']:
         input.device()==='gamepad'?['RT','LT','LB','A']:['W','S','Shift','Space'];
       set('ratingsTip',up+' climbs, '+down+' descends. Release to level out. Hold '+fast+' for speed. Hold '+land+' over water to land, or keep holding through touchdown on Runway 36.');
-      if(!tour){
-        const btn=document.createElement('button'),desc=document.createElement('span');
-        const name=document.createElement('b'),info=document.createElement('small'),arrow=document.createElement('strong');
-        name.textContent='Start Sky Trail';info.textContent=log.flyby?'Beat your best time':'Pass 13 rings for Sunburst paint';
-        desc.append(name,info);arrow.textContent='→';btn.append(desc,arrow);
-        btn.onclick=()=>{show();if(!sim.trail.start())notify('Trail unavailable')};list.append(btn);
-        const landing=document.createElement('button'),label=document.createElement('span');
-        const subtitle=document.createElement('small'),title=document.createElement('b'),score=document.createElement('strong');
-        title.textContent='Approach Runway 36';
-        subtitle.textContent='Start in the air. Hold '+land+' to line up and brake.';
-        score.textContent=log.bestArrival?log.bestArrival+' / 100':'→';
-        label.append(title,subtitle);landing.append(label,score);
-        landing.onclick=()=>{show();sim.practiceArrival()};
-        list.append(landing);
-      }
+      const landing=document.createElement('button'),label=document.createElement('span');
+      const subtitle=document.createElement('small'),title=document.createElement('b'),score=document.createElement('strong');
+      title.textContent='Approach Runway 36';
+      subtitle.textContent='Start in the air. Hold '+land+' to line up and brake.';
+      score.textContent=log.bestArrival?log.bestArrival+' / 100':'→';
+      label.append(title,subtitle);landing.append(label,score);
+      landing.onclick=()=>{show();sim.practiceArrival()};
+      list.append(landing);
       return;
     }
     if(boat){
@@ -398,7 +368,7 @@ function start(){
       return;
     }
     if(!choices.length){
-      set('ridesHint',s.heat?'Lose the patrol to take a passenger.':s.race?'Leave the trial to take a passenger.':
+      set('ridesHint',s.heat?'Lose the patrol to take a passenger.':
         !sim.dispatch.available()?'Get into a road car to pick up a passenger.':'All pickup zones are occupied.');
       set('ratingsTip','');return;
     }
@@ -417,21 +387,21 @@ function start(){
     }
     set('ratingsTip',boat?'Stop at each marker and use the enter button. Bring the swimmer to the green buoys. The clock sets the bonus. You can finish at any time.':'Choose a destination. Stop in the green ring to collect your rider. Smooth, timely trips earn tips. There is no time limit.');
   }
-  $('cancelFare').onclick=()=>{show();if(s.tour)sim.trail.cancel();else if(s.rescue)sim.rescue.cancel();else sim.dispatch.cancel()};
+  $('cancelFare').onclick=()=>{show();if(s.rescue)sim.rescue.cancel();else sim.dispatch.cancel()};
   function showHistory(){
     const p=driver.profile,list=$('totals'),precise=m=>precisionDistance(m,options.metric);
     const format=m=>options.metric?(m/1000).toFixed(2)+' km':(m/1609.344).toFixed(2)+' mi';
-    const values=[['Best chain',p.bestChain.toLocaleString('en-US')+' pts'],['Longest jump',precise(p.bestJump)],
+    const values=[['Wallet','$'+p.cash.toLocaleString('en-US')],['Street and shop take','$'+p.taken.toLocaleString('en-US')],
+      ['Stores robbed',p.stores],['Purchases',p.snacks],['Best chain',p.bestChain.toLocaleString('en-US')+' pts'],['Longest jump',precise(p.bestJump)],
       ['Longest drift',precise(p.bestDrift)],['Behind the wheel',format(p.drive)],['On foot and swimming',format(p.walk)],
       ['At sea',format(p.sail)],['Airborne',format(p.flight)+'  ·  '+precise(p.peakHeight)+' high'],
-      ['Soft water landings',p.softLandings+' / '+p.landings],['Runway landings',p.stripLandings+(p.bestArrival?'  ·  Best '+p.bestArrival+'/100':'')],['Sky Trail',p.flyby?elapsedText(p.flyby):'—'],
+      ['Soft water landings',p.softLandings+' / '+p.landings],['Runway landings',p.stripLandings+(p.bestArrival?'  ·  Best '+p.bestArrival+'/100':'')],
       ['Tern Air',p.airTaxis+' flights'],['Suds',p.washes+' washes'],['Keeper’s log',lookoutCount(p)+' / 3 sightings'],['Gallery visits',p.visits],
       ['Riptide pinball',p.pinBest?p.pinBest.toLocaleString('en-US')+' pts  ·  '+p.pinGames+' games':'—'],
-      ['Mirage 50 m',p.bestSwim?elapsedText(p.bestSwim)+'  ·  '+p.swims+' finished':'—'],
       ['Swift 74',surfCount(p)+' / 5 breaks  ·  '+p.surfRides+' rides'],
       ['Best wave',p.surfBest+' pts  ·  '+precise(p.surfLong)+' longest'],
       ['Pier fishing',fishCount(p)+' / '+pierFish.length+' species  ·  '+p.catches+' released'],['Longest fish',fishLength(p.bestFish,options.metric)],
-      ['Diving',discCount(p)+' / '+sunDiscs.length+' discs  ·  '+precise(p.deepest)],['Coast Watch',p.rescues+' saved  ·  $'+p.rescuePay],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Motorcycle',distance(p.motorcycle)],['Longest wheelie',p.bestWheelie?precise(p.bestWheelie):'—'],['Pelican Dash',p.duels+' wins'],['Events finished',records.size+' / '+drivingEvents.length]];
+      ['Diving',discCount(p)+' / '+sunDiscs.length+' discs  ·  '+precise(p.deepest)],['Coast Watch',p.rescues+' saved  ·  $'+p.rescuePay],['Bay Rides',p.fares+(p.fares===1?' trip  ·  $':' trips  ·  $')+p.tips],['Motorcycle',distance(p.motorcycle)],['Longest wheelie',p.bestWheelie?precise(p.bestWheelie):'—']];
     list.replaceChildren();
     for(const [title,value] of values){
       const row=document.createElement('div'),b=document.createElement('b');
@@ -439,7 +409,7 @@ function start(){
     }
     const brake=options.touch===1||input.device()==='touch'?'Slide':input.device()==='gamepad'?'A':'Space';
     set('chainTip','Hold '+brake+' while turning at speed to drift. Link slides and jumps before the bar runs out. Avoid collisions to bank the points.');
-    $('routePlaza').disabled=$('routeField').disabled=!!s.race||!!s.trip;
+    $('routePlaza').disabled=$('routeField').disabled=!!s.trip;
   }
   function goToPlace(index){
     const loc=poi[index];
@@ -448,91 +418,15 @@ function start(){
   $('routePlaza').onclick=()=>goToPlace(5);
   $('routeField').onclick=()=>goToPlace(6);
 
-  function trialList(){
-    $('trials').replaceChildren();
-    for(let trial of drivingEvents){
-      const button=document.createElement('button'),badge=document.createElement('small'),best=document.createElement('strong');
-      const time=records.get(trial.id)?.time;
-      badge.textContent=trial.style+'  ·  '+distance(trial.length)+'  ·  '+trial.gates.length+' gates';
-      best.textContent=time?'Best   '+elapsedText(time)+'   ·   '+runMedal(trial,time):'No time yet';
-      button.append(trial.name,badge,best);
-      button.onclick=()=>selectTrial(trial);$('trials').append(button);
-    }
-    const canStart=s.vehicle&&s.vehicle.kind!=='boat'&&!s.heat&&!s.trip&&!s.vehicle.tumble&&!s.vehicle.overturned;
-    set('raceHint',s.vehicle?.tumble||s.vehicle?.overturned?'Reset your car first.':s.trip?'Finish your passenger trip first.':s.heat?'Lose the patrol before starting a trial.':!canStart?'Get in a road car to start.':
-      'Closed roads. Use your current car. Free roam resumes where you left it.');
-    $('raceBtn').disabled=!canStart;$('leave').hidden=!s.race;
-  }
-  function selectTrial(trial){
-    selected=trial;
-    Array.from($('trials').children).forEach((el,i)=>{
-      el.classList.toggle('selected',trial===drivingEvents[i]);el.setAttribute('aria-pressed',String(trial===drivingEvents[i]));
-    });
-    set('courseName',trial.name);set('courseTip',trial.description);
-    if(!$('raceBtn').disabled){
-      const personal=records.get(trial.id);
-      set('raceHint',personal&&options.showGhost&&!software?
-        'The blue ghost follows your best drive. You can pass through it.':
-        'Closed roads. Use your current car. Free roam resumes where you left it.');
-    }
-    $('medals').replaceChildren();
-    trial.targets.forEach((time,i)=>{
-      const div=document.createElement('div'),title=document.createElement('b'),label=document.createElement('span');
-      title.style.color=['#ffd281','#e7eff9','#f29d68'][i];
-      title.textContent=['Gold','Silver','Bronze'][i];label.textContent=elapsedText(time);
-      div.append(title,label);$('medals').append(div);
-    });
-    if(trial.duel&&!$('raceBtn').disabled)
-      set('raceHint',s.profile.duels?'Sol is marked in orange. First across the line wins.':'Win the duel to unlock Flamingo paint. Sol is marked in orange.');
-    set('raceBtn',(trial===s.race?.course?'Restart ':'Start ')+(trial.duel?'race':'trial'));
-    atlas.course(trial);
-  }
-  function launch(){
-    if(!sim.startRun(selected.id,records.get(selected.id)))return;
-    show();audio.cue?.('count');
-  }
-  function results(){
-    const r=s.race;selected=r.course;
-    set('eyebrow',r.course.name);set('panelTitle',r.rival?(r.won?'You won':'Sol won'):r.medal==='Finished'?'Finished':r.medal+' finish');
-    set('resultTime',elapsedText(r.time));
-    let note=r.record?'Personal best':'Best   '+elapsedText(r.previous.time);
-    if(r.rival){
-      const split=r.rivalTime==null?distance(max(0,r.course.length-r.rivalArc))+' ahead':
-        abs(r.time-r.penalty-r.rivalTime).toFixed(2)+' s '+(r.won?'ahead':'behind');
-      note=(r.unlocked?'Flamingo paint unlocked  ·  ':'')+split+'  ·  '+r.medal+'  ·  '+note;
-    }
-    if(r.penalty)note+='  ·  Includes '+r.penalty+' s penalty';
-    if(!driver.saved())note+='  ·  Session only';
-    set('resultText',note);
-    $('splits').replaceChildren();
-    r.splits.forEach((t,i)=>{
-      const row=document.createElement('div'),name=document.createElement('span'),clock=document.createElement('b');
-      name.textContent=i===r.splits.length-1?'Finish':'Gate '+(i+1);clock.textContent=elapsedText(t);
-      row.append(name,clock);
-      if(r.previous){
-        const delta=document.createElement('em'),d=t-r.previous.splits[i];
-        delta.textContent=(d>0?'+':'')+d.toFixed(2);delta.className=d>0?'positive':'negative';
-        row.append(delta);
-      }
-      $('splits').append(row);
-    });
-    $('splits').scrollTop=$('splits').scrollHeight;
-  }
-  $('raceBtn').onclick=$('retry').onclick=launch;
-  $('abandon').onclick=$('leave').onclick=$('freeRoam').onclick=()=>{sim.endRun();show()};
-
   // Every car and nine base colours are available immediately. Unlockable
   // finishes can always be previewed in the actual street lighting.
   function paintGoal(index){
     const k=paintFinish(paints[index]),d=s.profile;
     if(k===1&&!d.fares)return 'Complete a trip';
     if(k===2&&!d.bestChain)return 'Bank a stunt';
-    if(k===3&&!records.size)return 'Finish a trial';
     if(k===4&&!d.rescues)return 'Complete a rescue';
     if(k===5&&discCount(d)<3)return 'Collect three sun discs';
-    if(k===6&&!d.flyby)return 'Finish Sky Trail';
     if(k===7&&fishCount(d)<2)return 'Catch two species at Sundial Pier';
-    if(k===9&&!d.duels)return 'Win Pelican Dash';
     if(k===8&&lookoutCount(d)<3)return 'Finish the keeper’s log at Gannet Point';
     return '';
   }
@@ -743,7 +637,7 @@ function start(){
     if(code==='KeyX'&&!layer&&s.vehicle?.kind==='boat'){show('rides');return}
     if(code==='KeyB'){muted();return}
     if((code==='KeyP'||code==='Escape')){layer?back():show('pause');return}
-    const section=({Tab:'book',KeyY:'rides',KeyI:'history',KeyM:'map',KeyO:'photo',KeyJ:'runs',KeyK:'garage',Slash:'controls'})[code];
+    const section=({Tab:'book',KeyY:'rides',KeyI:'history',KeyM:'map',KeyO:'photo',KeyK:'garage',Slash:'controls'})[code];
     if(section){show(layer===section?'':section);return}
     if(layer==='photo'){
       if(code==='KeyG')sim.changeWeather((s.weather+1)%3);
@@ -752,7 +646,6 @@ function start(){
     }
     if(['KeyT','KeyN','KeyU'].includes(code)&&layer==='pause')show();
     if(!layer){
-      if(code==='KeyG'&&s.race){notify('Weather is fixed during a trial');return}
       if(code==='KeyF')input.clear();
       sim.action(code);hud.refresh();
     }
@@ -774,7 +667,7 @@ function start(){
       view={...orbit,distance:mobile?clamp(4.69/aspect,6.5,12.7):orbit.distance*max(1,1.36/aspect),
         fov:mobile?1.12:orbit.fov};
     }
-    const blend=layer||s.race?.done?1:clamp(accumulator*90);
+    const blend=layer?1:clamp(accumulator*90);
     const cam=sim.camera(dt,aspect,view,blend);
     if(layer==='garage'){
       if(innerWidth<=620&&innerHeight>=innerWidth)cam.pitch-=.295;
@@ -817,7 +710,6 @@ function start(){
           }
           renderFrame(dt);hud.instrument(now,input.device());autoResolution(elapsed);
           if(s.skill.dirty){driver.storeLog();s.skill.dirty=false}
-          if(s.race?.done){driver.saveBest(s.race);show('results')}
         }else{
           if(layer==='garage'&&!s.reduceMotion&&now-lastLook>3000){
             orbit.yaw+=dt*.173;dirty=true;

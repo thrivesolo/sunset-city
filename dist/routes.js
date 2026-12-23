@@ -227,7 +227,7 @@ function createNavigation(network,world,physics=createCollisionWorld(world),rost
   }
   function describe(player,target,customPath=null){
     if(!target)return null;
-    if(player.flight&&(player.airborne||player.flight.paved||target.gate!==undefined))return airRoute(player,target);
+    if(player.flight&&(player.airborne||player.flight.paved))return airRoute(player,target);
     const direct=target.marine||player.kind==='boat'||player.swim;
     const stop=!direct&&!customPath&&player.kind&&target.driveEnd?target.driveEnd:target;
     const path=customPath?customPath.slice():direct?sea.path(player,target):network.path(player,stop);

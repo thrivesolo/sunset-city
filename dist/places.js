@@ -146,7 +146,7 @@ function takeSeat(s,city,physics,sound,vehicle){
   function near(p){
     seat=nearestSeat(city.seats,physics,p,s.inside?.kind==='diner'?2.049:1.703);
     if(!seat||vehicle())return false;
-    destination.label=seat.kind==='counter'?'Take a stool':seat.kind==='booth'?'Take a booth':seat.drink?'Sit at table':seat.pose==='rest'?'Use lounger':'Sit on bench';
+    destination.label=seat.kind==='sofa'?'Sit in lounge':seat.kind==='counter'?'Take a stool':seat.kind==='booth'?'Take a booth':seat.drink?'Sit at table':seat.pose==='rest'?'Use lounger':'Sit on bench';
     return true;
   }
   const destination={...service,near,kind:'seat',start:p=>service.start(seat,p)};

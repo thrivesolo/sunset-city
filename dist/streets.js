@@ -49,7 +49,7 @@ function crossingSign(g,name){
   g.box(0,6.25,1.82,.14,.574,3.36,'#fffce2');
   g.label(name,.081,6.25,1.82,3.31,.526,PI/2,'#fffbe8','#135947');
 }
-function streetMarkings(g,seed){
+function streetMarkings(g,seed,exits={}){
   const r=rng(seed+3246), ink=':#e6e6d7',chrome=',#787b7f';
   // Only the metal and patched sections feed wheel height. Paint never
   // changes how the vehicle moves. Coordinates are local to this block.
@@ -103,8 +103,20 @@ function streetMarkings(g,seed){
         g.tri([x+s*.66,.004,z+s*.43],[x+s*.66,.004,z-s*.43],[x+s*1.52,.004,z],ink);
       }
     };
-    if(seed%3!==1)arrow(s*2.074,-s*27,false);
-    if(seed%4===2)arrow(s*6.096,-s*27,true);
+    if(exits[s]){
+      // Left and right turn-only lanes replace straight-ahead arrows
+      // where the route really ends. Preserve the parkway approaches.
+      for(const lane of [-1,1]){
+        const k=s*(exits[s].includes(lane)?lane:exits[s][0]);
+        const x=s*(lane<0?2.14:6.064),z=-s*27;
+        g.plane(x-k*.45,z+s*.47,.253,2.98,.003,ink);
+        g.plane(x-k*.054,z-s*.898,1.015,.254,.003,ink);
+        g.tri([x+k*.302,.003,z-s*.274],[x+k*.302,.003,z-s*1.523],[x+k*1.36,.003,z-s*.898],ink);
+      }
+    }else{
+      if(seed%3!==1)arrow(s*2.074,-s*27,false);
+      if(seed%4===2)arrow(s*6.096,-s*27,true);
+    }
     grate(s*8.53,-s*23.4);grate(s*8.53,s*22.4);
     g.plane(s*8.813,0,.32,77.96,-.014,'&#928c85');
     for(let i=-28;i<33;i+=7.14){
@@ -342,7 +354,10 @@ function dressCity(objects,place,geo,bounds){
       if(style==='hangar'||style==='depot')continue;
       const s=sin(o.a),c=cos(o.a),z=d*.5+2.17;
       for(let side of [-1,1]){
-        const x=side*(w*.353);
+        // Give the four hotel counters an open service lane. Frame the
+        // sides with the same tubs, keeping their visible and solid boxes together.
+        const shop=o.x===-31&&['MIRAGE','OCEANA'].includes(o.g.front.name);
+        const x=side*(shop?12.308:w*.353);
         const X=o.x+x*c+z*s,Z=o.z+z*c-x*s;
         if(abs(X-round(X/96)*96)<10.72||abs(Z-round(Z/96)*96)<10.72)continue;
         if(style==='tower'||style==='hotel'||r()<.36){

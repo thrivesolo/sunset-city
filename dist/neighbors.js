@@ -2,12 +2,15 @@
 // A voluntary second press pins the suggestion. Starting a conversation
 // never replaces an existing destination or stops a walker in traffic.
 const neighborhoodTips={
+  boxing:['Coral Boxing','The coach on the sand runs free sessions. Look for the red punching bag just beyond the Ocean Drive arch.'],
+  walk:['Ocean Drive','There’s an espresso counter under the striped awning at the Mirage. Try the iced mocha.'],
+  grove:['Grove Deli','I grab a cooler at the Grove after a run. Go through the glass doors and head straight back.'],
+  mirage:['Mirage Hotel','If you walk through the Mirage lobby, the lift on the right takes you straight up to the pool.'],
   kite:['Kite 9','There’s a little bike parked across from the beach gate. Go easy on the throttle.'],
   swift:['Board rentals','I learned on a Swift. Paddle early, then turn along the face once you’re up.'],
   tern:['Coral South','I take the helicopter home. Call it to the pad, hop in and pick a flight.'],
   star:['Starling diner','Get a stool at the Starling. I could live on those strawberry malts.'],
-  dash:['Pelican Dash','Sol keeps beating me to the airport. Brake before the first bend and you’ve got a shot.'],
-  petrel:['Seaplane beach','Count the gold rings from the seaplane. Thirteen takes you all the way round.'],
+  petrel:['Seaplane beach','See those floats on the Petrel? You can land it right in the bay.'],
   catch:['Fishing rail','See the end of Sundial Pier? Cast just past the ripples. Give the line a little slack.'],
   arcade:['The Arcade','I lost my last ball at Riptide. Light all three lanes to build up the multiplier.'],
   wash:['Suds','My car came out of Suds with the dents gone too. Pull in between the yellow stripes.'],
@@ -22,17 +25,17 @@ const neighborhoodTips={
 };
 const neighborNames=['Alba','Rio','Eli','Mica','Lou','Cass','Ari','Sam','Jo','Mar','Kit','Nico','Ash','Sasha','Cam','Val','Ray','Lee','Robin','Mel'];
 function streetGreetings(state,city,world,navigate,sound,notify){
-  const locals=city.guests.filter(o=>o.pose==='idle');
+  const locals=city.guests;
   let near=null,chat=null,next=0,cooldown=0,turn=0;
   const recent=[];
   function available(){
     const p=state.ped;
-    return p&&!p.swim&&!p.airborne&&!p.crouch&&!p.reaction&&!p.valveTime&&!state.heat&&!state.trip&&
-      !state.visit&&!state.fishing&&!state.ride&&!state.tour&&!state.race&&!state.practice&&!state.rescue;
+    return p&&!p.swim&&!p.airborne&&!p.crouch&&!p.reaction&&!p.valveTime&&!p.strike&&!p.consume&&!p.gesture&&!p.salute&&!state.warning&&!state.rival&&!state.interaction&&!state.heat&&!state.call&&!state.trip&&
+      !state.visit&&!state.fishing&&!state.ride&&!state.practice&&!state.rescue;
   }
   function free(w){
-    return !w.crossing&&!w.requestWalk&&!w.dodge&&!w.reaction&&!w.flee&&!w.startle&&
-      (w.pose||w.loop!==undefined||w.column===0&&w.x>0||abs(w.z-round(w.z/N)*N)>11.42);
+    return !w.coach&&!w.calling&&!w.threat&&!w.defending&&!w.watching&&!w.crossing&&!w.requestWalk&&!w.dodge&&!w.reaction&&!w.flee&&!w.startle&&
+      (w.pose||w.walk||w.errand||w.loop!==undefined||w.column===0&&w.x>0||abs(w.z-round(w.z/N)*N)>11.42);
   }
   function visible(p,w,d){
     const dx=(w.x-p.x)/d,dz=(w.z-p.z)/d;
@@ -56,6 +59,7 @@ function streetGreetings(state,city,world,navigate,sound,notify){
   function choose(p,view){
     let best=null,cost=Infinity;
     for(const group of [state.crowd,locals])for(const w of group){
+      if(group===locals&&w.pose!=='idle'||w.rising<1)continue;
       if(abs(w.x-p.x)>5.9||abs(w.z-p.z)>5.9||!free(w))continue;
       const d=range2D(w,p);
       if(d<.55||d>5.9)continue;
@@ -70,7 +74,7 @@ function streetGreetings(state,city,world,navigate,sound,notify){
     let best=null,score=-Infinity;
     const day=state.hour>=6.7&&state.hour<18.24;
     for(const [q,pin] of choices){
-      const shelter=['star','arcade','wash'].includes(q.id);
+      const shelter=['star','arcade','wash','grove'].includes(q.id);
       const evening=['star','wheel','light','bay','arcade'].includes(q.id);
       const weight=state.rain>.45?(shelter?121:q.type==='Water'?-64:0):day?0:evening?62:0;
       const variety=93*sin(w.seed*7.41+q.id.charCodeAt(0)*.64+q.id.length*9.1);
@@ -87,7 +91,7 @@ function streetGreetings(state,city,world,navigate,sound,notify){
     }
     chat=null;near=null;next=0;
   }
-  function ask(view){
+  function ask(view,recognize){
     if(!available())return false;
     const p=state.ped;
     if(chat){
@@ -100,6 +104,9 @@ function streetGreetings(state,city,world,navigate,sound,notify){
     if(cooldown>0)return false;
     const w=choose(p,view);
     if(!w){notify('Face someone nearby on the sidewalk');return false}
+    // Let the same person respond to an earlier encounter before choosing
+    // a destination. A refusal leaves the current route and tip pool alone.
+    if(recognize?.(p,w)){near=null;cooldown=1.37;return true}
     const place=suggestion(p,w);
     chat={actor:w,player:p,age:0,end:8,place,pinned:false,
       name:neighborNames[(w.seed-1)%neighborNames.length],tip:neighborhoodTips[place.id],

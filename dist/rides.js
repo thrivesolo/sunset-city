@@ -14,7 +14,7 @@ const passengerNames=['Marina','Jonah','Rosa','Teo','Gia','Ari','Sol','Ravi','Le
 function rideDispatch(s,network,sound,notify,setWaypoint){
   const stopRadius=4.65;
   const walkSpeed=2.518;
-  const available=()=>!!(s.vehicle&&s.vehicle.kind!=='boat'&&s.vehicle.kind!=='bike'&&!s.heat&&!s.race&&!s.practice&&!s.vehicle.overturned&&!s.ride);
+  const available=()=>!!(s.vehicle&&s.vehicle.kind!=='boat'&&s.vehicle.kind!=='bike'&&!s.heat&&!s.practice&&!s.vehicle.overturned&&!s.ride);
   function offers(){
     if(!available()||s.trip)return [];
     const p=s.vehicle;
@@ -66,7 +66,7 @@ function rideDispatch(s,network,sound,notify,setWaypoint){
     const tip=round(r.bonus*r.comfort*punctuality);
     const total=r.fare+tip;
     s.receipt={tip,total,ttl:5,rider:r.rider,rating:r.comfort,base:r.fare,time:r.rideTime};
-    s.profile.fares++;s.profile.tips+=total;
+    s.profile.fares++;s.profile.tips+=total;changeCash(s,total);
     s.skill.dirty=true;
     // Continue away along the footway after the door closes.
     s.departure={...r.person,seed:r.seed,age:0,side:r.to.side};

@@ -39,14 +39,14 @@ function frame(sim){
   assert(c.body.vehicle[2]>.95&&c.body.vehicle[3]===-1);
   tick(45);assert(s.ped);sim.action('KeyF');tick(62);
   frame(sim);assert(s.vehicle===c&&c.body.vehicle[2]===0);
-  sim.action('KeyN');assert(s.slow);assert(sim.startRun('ocean'));assert(!s.slow);
-  sim.action('KeyN');sim.action('KeyU');assert(!s.slow&&!s.practice);sim.endRun();
+  sim.action('KeyN');assert(s.slow);
+  sim.action('KeyN');assert(!s.slow);
 }
 {
   const {sim,s,c,tick}=setup(),traffic=s.roster[6],before={...traffic};
   const old={x:c.x,z:c.z,y:c.y},prior={kind:c.kind,panels:new Float32Array(16),lamps:new Float32Array(4)};
   c.damage=prior;sim.action('KeyU');
-  assert(s.practice&&!s.race&&!c.damage&&!sim.dispatch.available());
+  assert(s.practice&&!c.damage&&!sim.dispatch.available());
   let max=0;
   for(let i=0;i<350;i++){
     tick(1,'KeyW');

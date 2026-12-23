@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),test=require('node:test');
-const {step,game,worldData,ground,dt,range2D,runCatalog}=require('./simulation.cjs');
+const {step,game,worldData,ground,dt,range2D}=require('./simulation.cjs');
 const city=worldData();
 const prop=(fixture,z)=>city.furniture.find(o=>o.fixture===fixture&&Math.abs(o.x)<11&&o.z===z);
 function setup(box,speed=20,margin=9){
@@ -80,21 +80,18 @@ test('A knocked bin sheds paper. The street is restored only once both objects a
   assert(sim.scene().includes(q.o));
 });
 
-test('Time trials and stunt practice have their own street state and restore the flasher',()=>{
+test('Stunt practice has its own street state and restores the flasher',()=>{
   const box=prop('hydrant',17),sim=setup(box),car=sim.player();
   step(sim,2.3);
   const q=sim.fixtures.active.get(box),age=q.age,radius=q.radius;
   assert.equal(car.indicator,2);
-  for(const event of ['trial','stunt']){
-    if(event==='trial')assert(sim.startRun(runCatalog[0].id));
-    else sim.action('KeyU');
-    assert(!sim.fixtures.active.size&&sim.physics.active(box));
-    assert(!sim.fixtures.pools[3]&&!car.indicator);
-    step(sim,3.6);
-    if(event==='trial')assert(sim.endRun());else sim.action('KeyU');
-    assert.equal(sim.fixtures.active.get(box),q);
-    assert.equal(q.age,age);assert.equal(q.radius,radius);
-    assert(!sim.physics.active(box));assert(sim.fixtures.pools[3]>.64);
-    assert.equal(car.indicator,2);
-  }
+  sim.action('KeyU');
+  assert(!sim.fixtures.active.size&&sim.physics.active(box));
+  assert(!sim.fixtures.pools[3]&&!car.indicator);
+  step(sim,3.6);
+  sim.action('KeyU');
+  assert.equal(sim.fixtures.active.get(box),q);
+  assert.equal(q.age,age);assert.equal(q.radius,radius);
+  assert(!sim.physics.active(box));assert(sim.fixtures.pools[3]>.64);
+  assert.equal(car.indicator,2);
 });

@@ -91,6 +91,10 @@ function building(g, style, w, d, h, seed = 0, name = 'BAY', site = {}) {
         random(); // Preserve the remaining window pattern for this site.
         openEntrance(g,front,pitch,base,ink,trim);continue;
       }
+      if(g.room?.kind==='lobby'&&i===0&&!door){
+        random();random();
+        lobbyWindow(g.room,front,x,pitch,base);continue;
+      }
       if(shop&&i===0&&!door){
         shopWindow(g,front,x,b,base,d,roomFor(i,j,n),j,j<n/2?-1:1,n);
         continue;

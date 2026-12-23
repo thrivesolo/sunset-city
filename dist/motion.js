@@ -4,10 +4,13 @@
 // One complete gait cycle is two foot strikes, even while changing speed.
 const roadSpeed=c=>hypot(c.speed,c.lateral||0);
 const strideLength=(run,low=false)=>low?1.02:mix(1.52,3.12,run);
+// One whole cycle includes both steps. Give the player a real jog
+// between the walking contact pattern and the shorter sprint stance.
+const runnerStride=(jog,run)=>mix(mix(1.52,2.101,jog),3.93,run);
 function resetWalker(p){
-  Object.assign(p,{vx:0,vz:0,vy:0,speed:0,pace:0,gait:0,run:0,phase:0,
+  Object.assign(p,{vx:0,vz:0,vy:0,speed:0,pace:0,gait:0,jog:0,run:0,phase:0,plant:0,
     lean:0,bank:0,look:0,crouch:false,low:0,landTime:0,jumpBuffer:0,jumpTime:0,
-    grace:0,airborne:false,reaction:null,immune:0,perch:null,wading:false,dive:0,breath:1,tired:false,sinkRate:0,glide:0});
+    stance:null,gesture:null,grace:0,airborne:false,reaction:null,immune:0,perch:null,wading:false,dive:0,breath:1,tired:false,sinkRate:0,glide:0});
 }
 
 // Rounded pedestrian capsule against the actual heading of each vehicle.
@@ -32,7 +35,28 @@ function bodyContact(p,c,r=.312){
 }
 
 function hoodHeight(c){
-  return c.kind==='bike'?.821:c.kind==='suv'?1.09:c.kind==='sport'?.72:c.kind==='classic'?.78:.88;
+  return c.kind==='bike'?.821:utilityBody(c.kind)?1.09:c.kind==='sport'?.72:c.kind==='classic'?.78:.88;
+}
+// A short, local change of course around a palm, lamp or bollard.
+// No repulsion near walls, counters, other people or intentional jumps.
+function sidestep(p,desired,physics){
+  const sn=sin(desired),cs=cos(desired),look=clamp(1.34+p.speed*.32,1.54,4.34);
+  let nearest=look,turn=0;
+  for(const b of physics.near(p.x+sn*look*.51,p.z-cs*look*.51)){
+    if(b.w>2.59||b.d>2.59||p.y>=b.h||p.y<b.low||!physics.active(b))continue;
+    const dx=b.x-p.x,dz=b.z-p.z;
+    const d=dx*sn-dz*cs-abs(sn)*b.w-abs(cs)*b.d;
+    if(d<.02||d>=nearest)continue;
+    const side=dx*cs+dz*sn,w=.436+abs(cs)*b.w+abs(sn)*b.d;
+    if(abs(side)>=w||w-abs(side)>1.071)continue;
+    const pull=side>0?-1:1;
+    const angle=clamp(atan2(w-abs(side)+.108,d)*1.94,0,.647)*ease01((look-d)/1.83);
+    const a=desired+angle*pull;
+    if(physics.clear(p.x+sin(a)*min(1.47,d+.23),p.z-cos(a)*min(1.47,d+.23),.333,p.y)){
+      turn=pull*angle;nearest=d;
+    }
+  }
+  return desired+turn;
 }
 function stepWalker(p,dt,control,view,world){
   const {physics,roster,pursuit,boats,underPier,overlapsHull,sound,notify,time}=world;
@@ -53,24 +77,43 @@ function stepWalker(p,dt,control,view,world){
     p.vy=5.83;p.airborne=true;p.perch=null;
     sound.step?.(roadSurface(p.x,p.z),true);
   }
-  const desired=view+atan2(steer,forward);
+  let desired=view+atan2(steer,forward);
+  if(active&&world.limits)desired=world.limits.walk(p,desired);
+  if(active&&world.runner&&fast&&grounded&&!p.perch&&p.speed>1.42)
+    desired=sidestep(p,desired,physics);
   const prevYaw=p.yaw,oldSpeed=p.speed,oldX=p.x,oldZ=p.z;
   const surface=roadSurface(p.x,p.z);
-  const cap=p.swim?(p.dive>.52?(fast?4.573:2.504):fast?4.15:p.wading?2.39:1.88):p.crouch?1.45:fast?6.74:2.54;
-  const target=active?cap*clamp(total)*(surface==='sand'&&!p.swim?.96:1):0;
+  const runner=!!world.runner&&!p.swim&&!p.crouch;
+  const cap=p.swim?(p.dive>.52?(fast?4.573:2.504):fast?4.15:p.wading?2.39:1.88):p.crouch?1.45:
+    runner?(fast?9.04:3.16):fast?6.74:2.54;
+  const target=active?cap*clamp(total)*(surface==='sand'&&!p.swim?(runner?.89:.96):1):0;
   // A deliberate change of direction first plants the leading foot. Clamp
   // the change in the horizontal velocity vector, including when airborne.
   const dx=target*sin(desired)-p.vx,dz=-target*cos(desired)-p.vz;
   const reversing=dx*p.vx+dz*p.vz<0;
   // The first few ticks of takeoff still have the push of the rear foot.
+  const travel=oldSpeed>.13?atan2(p.vx,-p.vz):p.yaw;
+  const bend=active?nearAngle(travel,desired):0;
+  // Plant to turn. A hairpin sheds forward speed first, while a shallow
+  // course change can carry most of the runner's momentum through the arc.
+  const plant=runner&&grounded&&oldSpeed>1.8?
+    clamp((oldSpeed-1.8)/4.9)*(active?ease01((abs(bend)-.45)/1.95):1):0;
+  const push=fast?mix(17.72,5.21,ease01((oldSpeed-2.7)/6.62)):14.32;
+  const braking=active?mix(15.72,25.76,plant):23.8;
+  const grip=runner?(surface==='sand'?.88:1-(world.wet||0)*.054):1;
+  const effort=runner?(reversing?braking:push)*grip:reversing?23:fast?15.8:16.4;
   const accel=p.airborne&&p.jumpTime>.066?(active?4.8:.78):p.swim?7.8:
-    (reversing?23:fast?15.8:16.4)*(p.landTime>.22?.64:1);
+    effort*(p.landTime>.22?.64:1);
   const delta=min(1,accel*dt/max(.0001,hypot(dx,dz)));
   p.vx+=dx*delta;p.vz+=dz*delta;
-  if(active){
-    const aim=p.airborne?atan2(p.vx,-p.vz):desired;
-    const limit=(p.airborne?3.2:p.swim?5.7:oldSpeed>4?7.9:11.8)*dt;
-    p.yaw+=clamp(nearAngle(p.yaw,aim)*(1-Math.exp(-17*dt)),-limit,limit);
+  if(control.facing!=null){
+    p.yaw=smoothTurn(p.yaw,control.facing,14.27,dt);
+  }else if(active){
+    const bearing=atan2(p.vx,-p.vz);
+    const lead=clamp(nearAngle(bearing,desired),-.397,.397);
+    const aim=p.airborne?bearing:runner&&oldSpeed>2.8?bearing+lead:desired;
+    const limit=(p.airborne?3.2:p.swim?5.7:oldSpeed>4?7.9:runner?14.6:11.8)*dt;
+    p.yaw+=clamp(nearAngle(p.yaw,aim)*(1-Math.exp(-(runner?21:17)*dt)),-limit,limit);
   }
   const x=p.x+p.vx*dt,z=p.z+p.vz*dt;
   // Stay on the current level at the high bridge. A swimmer passes
@@ -89,8 +132,8 @@ function stepWalker(p,dt,control,view,world){
     if(!hit||p.y+1.63<c.y)return;
     // A jump from the front can land on a stationary bonnet, then step up
     // along the windshield. Walking off the edge starts a real fall.
-    const height=hoodHeight(c),roof=c.kind==='suv'?1.86:c.kind==='sport'?1.31:1.49;
-    const level=c.y+mix(height,roof,ease01((1.48-abs(hit.v+.08))/.86));
+    const height=hoodHeight(c),roof=vehicleRoof(c);
+    const level=c.y+mix(height,roof,ease01((1.48-(c.kind==='van'?hit.v:abs(hit.v+.08)))/.86));
     if(roadSpeed(c)<.47&&p.y>=level-(p.perch===c?.18:.045)){
       if(level>y){y=level;perch=c}
       return;
@@ -123,14 +166,18 @@ function stepWalker(p,dt,control,view,world){
   const moved=hypot(p.x-oldX,p.z-oldZ);
   if(abs(p.x-oldX)<.00001)p.vx=0;
   if(abs(p.z-oldZ)<.00001)p.vz=0;
-  p.speed=min(moved/dt,7);
+  p.speed=min(moved/dt,runner?9.08:7);
   p.look=approach(p.look,active?clamp(nearAngle(p.yaw,desired),-.68,.68):0,14,dt);
-  p.bank=approach(p.bank,clamp((p.yaw-prevYaw)/dt*p.speed*.012,-.235,.235),9,dt);
-  p.lean=approach(p.lean,clamp((p.speed-oldSpeed)/dt*.009,-.139,.158),10,dt);
-  p.run=approach(p.run,clamp((p.speed-2.18)/3.94),15,dt);
+  p.plant=approach(p.plant||0,plant,plant>.1?23:12,dt);
+  const lateral=runner?nearAngle(travel,atan2(p.vx,-p.vz)):p.yaw-prevYaw;
+  p.bank=approach(p.bank,clamp(lateral/dt*p.speed*.016,-.271,.271),10.8,dt);
+  p.lean=approach(p.lean,clamp((p.speed-oldSpeed)/dt*.011,-.168,.176),11.4,dt);
+  p.run=approach(p.run,runner?ease01((p.speed-3.27)/4.13):clamp((p.speed-2.18)/3.94),16,dt);
+  p.jog=approach(p.jog||0,runner?ease01((p.speed-1.6)/1.34):0,21,dt);
   p.gait=approach(p.gait,clamp(p.speed/(p.crouch?1.1:1.65)),19,dt);
   p.pace=p.speed<.05?0:p.speed>3.89?2:1;
-  if(!p.airborne)p.phase=(p.phase+moved*(p.swim?2.86:TAU/strideLength(p.run,p.crouch)))%TAU;
+  const stride=runner?runnerStride(p.jog,p.run):strideLength(p.run,p.crouch);
+  if(!p.airborne)p.phase=(p.phase+moved*(p.swim?2.86:TAU/stride))%TAU;
   if(world.waterLevel?.(p,dt))return;
   const water=!land(p.x,p.z)||underSpan(p);
   if(water&&!p.swim){notify('Swim to a boat or dive by a flag');sound.step?.('swim',true)}
@@ -205,5 +252,5 @@ function updateReaction(p,dt,physics,cars=[],sound){
     if(r.t<r.duration)return;
   }
   p.reaction=null;p.immune=.68;p.vy=0;p.y=physics.elevation(p.x,p.z);
-  if(p.seed){p.flee=1.36;p.wait=0;p.avoid=0}
+  if(p.seed){p.flee=p.defending?0:1.36;p.wait=0;p.avoid=0}
 }

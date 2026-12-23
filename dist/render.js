@@ -27,7 +27,6 @@ function renderer(canvas){
  }
  const sky=program('Sky',screenVertex,skyFragment);
  const city=program('City',meshVertex,shadedFragment);
- const replay=program('Personal best',meshVertex,ghostFragment);
  const reflection=program('Reflection',meshVertex,reflectedFragment);
  const depth=program('Sunlight',meshVertex,shadowFragment);
  const lights=program('Lights',lightVertex,lightFragment);
@@ -195,7 +194,7 @@ function renderer(canvas){
  const intact=new Float32Array([1,1,1,1]);
  let lastTravel,lastMotion,lastVehicle,lastTrim,lastDirt,lastDamage,lastCabin,clock=0;
  let drawRange=99,reduceFacade=false;
- function draw(o){
+ function draw(o,main=false){
    const small=o.g.proxy&&((previousEye[0]-o.x)**2+(previousEye[2]-o.z)**2>drawRange*drawRange);
    const m=upload(small?o.g.proxy:o.g);
    gl.uniform4f(u.pose,o.x,o.z,cos(o.a),sin(o.a));
@@ -248,6 +247,9 @@ function renderer(canvas){
    }
    gl.bindVertexArray(m.vao);
    if(m.lod&&reduceFacade)gl.drawElements(gl.TRIANGLES,m.lod,m.type,0);
+   // The view from the eyes needs the animated sleeves and hands.
+   // Shadows and reflections still receive a full silhouette.
+   else if(main&&o.firstPerson)gl.drawArrays(gl.TRIANGLES,o.g.armsBegin,o.g.headStart/9-o.g.armsBegin);
    else gl.drawArrays(gl.TRIANGLES,0,m.count);
  }
  function quad(){
@@ -325,7 +327,7 @@ function renderer(canvas){
      const frontLevel=.5*(power[0]+power[1]),rearLevel=.5*(power[2]+power[3]);
      const rear=(eye[0]-o.x)*sn+(eye[2]-o.z)*cs>0;
      const sign=rear?1:-1,z=sign*(rear&&car?.kind==='sport'?2.421:2.38);
-     const gt=car?.kind==='sport',suv=car?.kind==='suv',classic=car?.kind==='classic';
+     const gt=car?.kind==='sport',suv=utilityBody(car?.kind),classic=car?.kind==='classic';
      for(let s of [-1,1]){
        const x=(classic?.581:rear?.695:.61)*s;
        const h=classic?.664:rear?(suv?1.02:gt?.849:.79):suv?.87:gt?.533:.67;
@@ -368,6 +370,13 @@ function renderer(canvas){
        if(abs(eye[1]-y)<8)for(const s of [-1,1])sources.push([gannet.x,y,gannet.z+s*(z-.196),5.961,.913,.562,.238]);
      }
      sources.push([gannet.x-5.241,gannet.y+2.17,gannet.z,4.367,.391,.249,.106]);
+   }
+   // Keep the two overhead lamps active when the gantry is behind
+   // the lens. Both use the existing six nearest local light slots.
+   if(night>.01&&abs(eye[0]-boxingClub.x)<42&&abs(eye[2]-boxingClub.z)<42){
+     const {x,z,y}=boxingClub;
+     sources.push([x-2.619,y+2.72,z+1.49,6.21,1.19*night,.876*night,.522*night],
+       [x+2.619,y+2.72,z+1.49,6.163,.511*night,.828*night,1.131*night]);
    }
    for(const s of cam.sparks||[])dot(...s);
    const distance=p=>(p[0]-eye[0])**2+(p[1]-eye[1])**2+(p[2]-eye[2])**2;
@@ -442,15 +451,15 @@ function renderer(canvas){
      gl.disable(gl.DEPTH_TEST);
      use(sky);common(camera,b,field);quad();gl.enable(gl.DEPTH_TEST);
    }
+   const closeRange=[74,124,172][quality]*clamp(.58/fov,.7,4);
    function meshes(pr,matrix){
      reduceFacade=pr===reflection;
-     drawRange=(pr===city?[74,124,172][quality]*clamp(.58/fov,.7,4):pr===depth?47:30);
+     drawRange=pr===city?closeRange:pr===depth?47:30;
      use(pr);lastTravel=lastMotion=null;lastVehicle=null;lastTrim=null;lastDirt=undefined;lastDamage=undefined;
      sampler('leaves',10,leaves);
      gl.uniform1f(u.time,time);gl.uniformMatrix4fv(u.vp,false,matrix);
    }
-   const visible=[],decals=[],casters=[],surroundings=[],planar=[];
-   let ghost=null;
+   const visible=[],decals=[],casters=[],surroundings=[],planar=[],foreground=[];
    for(const o of objects){
      if(!o.g.n||cam.submerged&&!o.sub&&!o.g.shore&&!o.g.yacht)continue;
      const dx=o.x-eye[0],dz=o.z-eye[2],ds=dx*dx+dz*dz,r=o.r;
@@ -459,7 +468,6 @@ function renderer(canvas){
      const skyline=eye[1]>9&&(o.g.front||r>=44&&o.far>180);
      if(ds>(r+min(487,skyline?481:o.far||487))**2)continue;
      if(o.display&&dx*o.display.sn+dz*o.display.cs>1.68)continue;
-     if(o.ghost){ghost=o;continue}
      if(o.cabin){visible.push(o);continue}
      if(!o.flat&&!o.decal){
        if(ds<(r+267)**2&&(!o.display||ds<29*29))casters.push(o);
@@ -468,7 +476,8 @@ function renderer(canvas){
      if((cam.cockpit||cam.helmet)&&o.flat&&!o.decal&&ds<(r+110)**2)surroundings.push(o);
      if(clipped(frustum,o,dx,o.y-eye[1],dz))continue;
      if(o.decal)decals.push(o);else{
-       visible.push(o);
+       if(o.lensAlpha==null)visible.push(o);
+       else if(o.lensAlpha>.004)foreground.push(o);
        if(!o.flat&&ds<(r+210)**2)planar.push(o);
      }
    }
@@ -539,12 +548,24 @@ function renderer(canvas){
      bumper.resize(rw,round(rw/2.4));select(bumper);
      // The normal view is culled forwards. Include the road and the
      // traffic directly behind, without the player's own body or cockpit.
-     const behind=objects.filter(o=>!o.self&&!o.cabin&&!o.decal&&!o.ghost&&
+     const behind=objects.filter(o=>!o.self&&!o.cabin&&!o.decal&&
        (o.x-q.pos[0])**2+(o.z-q.pos[2])**2<(o.r+89)**2&&
        b[2][0]*(o.x-q.pos[0])+b[2][2]*(o.z-q.pos[2])> -o.r-2);
      reflected(q.pos,b,[1.395,.58125],behind,-10);
    }
-   select(main);gl.clear(gl.DEPTH_BUFFER_BIT);background(eye,axes,lens);
+   // Prime depth with nearby opaque geometry before lighting the street.
+   // On a busy sidewalk a single pixel can be inside the driver, several
+   // garments, storefronts and buildings. Shade only its visible surface.
+   // Reuse the exact camera, poses, wheel deformation and model detail.
+   select(main);gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
+   meshes(depth,view);gl.uniform1f(u.rain,rain);
+   drawRange=closeRange;
+   gl.colorMask(false,false,false,false);
+   for(const o of visible){
+     if(o.flat||o.g.yacht||(o.x-eye[0])**2+(o.z-eye[2])**2>(o.r+65)**2)continue;
+     draw(o,true);
+   }
+   gl.colorMask(true,true,true,true);
    meshes(city,view);common();
    gl.uniformMatrix4fv(u.sm,false,sm);gl.uniformMatrix4fv(u.fm,false,farMatrix);
    gl.uniformMatrix4fv(u.mirrorVP,false,mirrorVP);
@@ -555,6 +576,13 @@ function renderer(canvas){
    sampler('rearView',8,rear.tex);sampler('display',9,displayTexture);
    gl.uniform4fv(u.dinerRoom,interiorsLit.get('diner')||still);
    gl.uniform4fv(u.gameRoom,interiorsLit.get('arcade')||still);
+   let shopLight=still;
+   for(const site of marketSites){
+     if(abs(eye[0]-site.x)+abs(eye[2]-site.z)>84)continue;
+     shopLight=interiorsLit.get(site.id)||still;break;
+   }
+   gl.uniform4fv(u.shopRoom,shopLight);
+   gl.uniform4fv(u.lobbyRoom,interiorsLit.get('lobby')||still);
    gl.uniform4fv(u.tailLight,cam.tailLight||still);
    gl.uniform4fv(u.playerLights,cam.damage?.lamps||intact);
    gl.uniform4fv(u.headlamp,cam.headlamp||still);gl.uniform1f(u.patrol,cam.patrol||0);
@@ -574,19 +602,26 @@ function renderer(canvas){
    points(visible,eye,night,cam);
    gl.uniform4fv(u.pointLight,lampPos);gl.uniform3fv(u.pointColor,lampColor);
    gl.uniform1f(u.signalPhase,2);
-   for(const o of visible)draw(o);
+   for(const o of visible)draw(o,true);
+   // The sky triangle has depth 1. Keep LEQUAL enabled so it only
+   // fills uncovered pixels. Transparent decals still go on top.
+   use(sky);common();quad();use(city);
    gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
    gl.depthMask(false);
    for(let o of decals){gl.uniform1f(u.decalFade,o.alpha??.68);draw(o)}
    gl.depthMask(true);gl.disable(gl.BLEND);
-   if(ghost){
-     // A depth-only draw eliminates overdraw from inner faces and wheels.
-     // The second draw blends just the nearest part of the car.
-     meshes(replay,view);gl.uniform3fv(u.eye,eye);gl.uniform1f(u.opacity,ghost.ghost);
-     gl.colorMask(false,false,false,false);draw(ghost);
-     gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL);
-     gl.enable(gl.BLEND);draw(ghost);
-     gl.disable(gl.BLEND);gl.depthFunc(gl.LEQUAL);
+   if(foreground.length){
+     // Resolve the nearest cloth or skin surface before blending. The
+     // normal shadow and reflection passes still use the complete body.
+     gl.colorMask(false,false,false,false);
+     for(const o of foreground)draw(o,true);
+     gl.colorMask(true,true,true,true);
+     gl.enable(gl.BLEND);
+     gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ZERO,gl.ONE);
+     for(const o of foreground){
+       gl.blendColor(0,0,0,o.lensAlpha);draw(o,true);
+     }
+     gl.disable(gl.BLEND);
    }
    drawPoints(view,h/(2*fov),day);
    gl.disable(gl.DEPTH_TEST);

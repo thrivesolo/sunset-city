@@ -48,7 +48,7 @@ test('Changing model cannot carry a stale fitment or overwrite a parked car',()=
   const sim=game(worldData(),{},()=>{}),c=sim.player(),other=sim.state.roster.find(o=>o!==c&&o.kind==='sport');
   fitParts(c,'212');
   assert.equal(roadSpec(other),roadVehicles.sport);
-  assert(sim.startRun('pelican'));sim.endRun();assert.equal(c.tune.code,'212');
+  sim.action('KeyU');sim.action('KeyU');assert.equal(c.tune.code,'212');
   assert(sim.changeModel('suv'));assert.equal(roadSpec(c),roadVehicles.suv);
   assert.equal(c.top,roadVehicles.suv.top);assert.equal(roadSpec(other),roadVehicles.sport);
 });

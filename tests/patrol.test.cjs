@@ -9,6 +9,7 @@ function scenario(foot=false,weather=0){
   s.roster.splice(1);s.crowd.length=0;
   if(foot)sim.action('KeyF');
   sim.changeWeather(weather);s.heat=1;s.heatTime=19;s.hour=13;
+  sim.patrol.report(sim.player());
   return {sim,s,p:sim.player(),events};
 }
 test('Daylight, weather, bearing and cover constrain sight and a low barrier can be seen over',()=>{
@@ -44,7 +45,7 @@ test('The unit approaches from outside the near field, uses four tyre contacts a
 });
 test('A real turn around a block involves braking and a change of direction while moving',()=>{
   const {sim,s,p}=scenario();
-  Object.assign(p,{x:-96,z:-90,y:ground(-96,-90)});sim.step(dt);
+  Object.assign(p,{x:-96,z:-90,y:ground(-96,-90)});sim.patrol.report(p);sim.step(dt);
   const c=s.pursuit[0];
   Object.assign(c,{x:0,z:-48,yaw:0,speed:13,planTime:0,y:ground(0,-48)});
   let turn=false,brake=false,hidden=false;

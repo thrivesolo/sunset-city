@@ -6,10 +6,10 @@ const read=file=>fs.readFileSync(__dirname+'/dist/'+file,'utf8');
 const files=[...read('index.html').matchAll(/<script src="(.*?)"/g)].map(m=>m[1]);
 assert.equal(files.pop(),'ui.js');
 const sources=files.map(read).join('\n;\n');
-const api=Function(sources+'\nreturn {worldData,game,runCatalog,rideStops,roadsX,bridges,poi,driverHistory,'+
-  'range2D,carContact,crestSpeed,signalState,garageModels,paints,headingTo,nearAngle,clamp,crossing,timeRun,makeRun,'+
-  'sampleTrace,readController,analogAxes};')();
-const {worldData,game,runCatalog,rideStops,range2D,carContact,signalState,clamp}=api;
+const api=Function(sources+'\nreturn {worldData,game,rideStops,roadsX,bridges,poi,driverHistory,'+
+  'range2D,carContact,crestSpeed,signalState,garageModels,paints,headingTo,nearAngle,clamp,'+
+  'readController,analogAxes};')();
+const {worldData,game,rideStops,range2D,carContact,signalState,clamp}=api;
 const dt=1/90;
 const close=(a,b,epsilon=.00001)=>assert(Math.abs(a-b)<epsilon,a+' differs from '+b);
 const audio={impact(){},door(){},horn(){}};
@@ -108,7 +108,6 @@ function rides(){
   const pin=s.waypoint;
   assert.equal(sim.dispatch.offers().length,3);
   assert(sim.dispatch.accept(1));
-  assert(!sim.startRun('ocean'));
   assert(!sim.navigate(0,300));
   assert(sim.dispatch.cancel(''));
   assert.equal(s.waypoint,pin);
@@ -149,64 +148,6 @@ function stunts(){
   run(1.2);assert(p.y<.25&&!p.airborne,'The back of the ramp is a wall');
   console.log('Banking, controlled drift, takeoff, landing and ramp collision passed');
 }
-function timing(){
-  const course=runCatalog[0],r=api.makeRun(course,null);
-  const a=course.gates[0],from={x:a.x,z:a.z+.25},to={x:a.x,z:a.z-.75,yaw:0};
-  close(api.crossing(from,to,a),.25);
-  assert.equal(api.crossing(to,from,a),-1);
-  api.timeRun(r,from,to,dt,audio);
-  close(r.splits[0],dt*.25);close(r.time,dt);
-  assert.equal(api.sampleTrace([0,0,0,800,0,0],.05),null,'Ghost cannot cross a reset');
-  close(api.sampleTrace([0,0,0,20,0,0],.05).x,.5);
-}
-function driveCourses(){
-  const {sim,p,s,run}=spawn();
-  const pos=[p.x,p.z,p.yaw];
-  for(const trial of runCatalog){
-    const {nodes,targets}=trial;
-    assert(sim.startRun(trial.id));
-    const r=s.race;
-    // Follow the street using just analog steering, gas and brakes. There
-    // are no teleports, forced velocities or checkpoint skips in this test.
-    for(let tick=0;!r.done&&tick*dt<targets[2]*1.5;tick++){
-      let i=0;
-      while(nodes[i+1]&&nodes[i+1].arc<=r.progress+.001)i++;
-      const next=nodes[i+1]||nodes[i],gap=next.arc-r.progress;
-      const distance=r.progress+clamp(4.8+Math.abs(p.speed)*.52,6.2,23);
-      while(nodes[i+1]&&nodes[i+1].arc<distance)i++;
-      const n=nodes[i],direction=n.dx===undefined?nodes.at(-2):n,d=distance-n.arc;
-      const target={x:n.x+direction.dx*d,z:n.z+direction.dz*d};
-      const delta=api.nearAngle(p.yaw,api.headingTo(p,target));
-      // Aim to be down to 10 m/s before turn-in. Leave enough room
-      // for brake pressure to build and for reduced wet tyre friction.
-      const decel=12.1*(1-.228*s.wet);
-      let limit=next===nodes.at(-1)?65:Math.sqrt(102.01+Math.max(0,gap-14)*2*decel);
-      // Read the same hill warning as a player. Brake before weight
-      // comes off the wheels, even when the next turn is still distant.
-      limit=Math.min(limit,api.crestSpeed(p,s.wet,.14));
-      if(Math.abs(delta)>.5)limit=Math.min(limit,10.1);
-      s.analog.x=clamp(delta*(1.83+clamp(p.speed/44)),-1,1);
-      s.analog.throttle=clamp((limit-p.speed)*.72);
-      s.analog.brake=clamp((p.speed-limit)*1.3);
-      const speed=p.speed;
-      sim.step(dt);
-      assert(speed<5||p.speed>speed-1.78,trial.name+' collision');
-    }
-    assert(r.done&&r.record);
-    assert.equal(r.index,trial.gates.length);
-    assert.equal(r.medal,'Gold');
-    close(r.splits.at(-1),r.time);
-    console.log(trial.name,r.time.toFixed(2)+'s',r.index,'gates',r.medal);
-    Object.assign(s.analog,{x:0,throttle:0,brake:0});
-    sim.startRun(trial.id,r);run(4.5);
-    assert(s.race.ghost,'A timed lap must leave a usable ghost');
-    sim.action('KeyT');
-    assert.equal(s.race.penalty,3);
-    assert(sim.endRun());
-    assert.deepEqual([p.x,p.z,p.yaw],pos);
-  }
-}
-
 function traffic(seconds){
   const {sim,s}=spawn(),cars=s.roster.filter(c=>c.route);
   let passed=0,longest=0;
@@ -242,7 +183,11 @@ function traffic(seconds){
     }
     for(let j=0;j<s.crowd.length;j++){
       const w=s.crowd[j],p=last.get(w);
-      if(!p||range2D(w,p)>1.8)last.set(w,{x:w.x,z:w.z,t:s.elapsed});
+      // A trainer holds position at the bag. Keep the same person in
+      // all vehicle and neighbour overlap checks below.
+      if(w===sim.boxing.coach){
+        assert(range2D(w,sim.boxing.bag)<2.4,'Coach left the unattended gym');
+      }else if(!p||range2D(w,p)>1.8)last.set(w,{x:w.x,z:w.z,t:s.elapsed});
       else assert(s.elapsed-p.t<37,'Pedestrian unable to proceed');
       for(let k=0;k<j;k++){
         const other=s.crowd[k];
@@ -287,23 +232,28 @@ function localRecords(){
   const values=new Map();
   const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
   let d=load(storage);
-  d.options.model='classic';d.options.metric=true;d.store();
+  d.options.model='classic';d.options.metric=true;d.options.chase=1;d.store();
   d.profile.fares=4;d.storeLog();
-  const trial={course:runCatalog[0],done:true,record:true,time:16,kind:'classic',
-    splits:[4,8,12,16],trace:[42,0,0,42,-7,0]};
-  d.saveBest(trial);
   d=load(storage);
   assert.equal(d.options.model,'classic');assert(d.options.metric);
-  assert.equal(d.profile.fares,4);assert.equal(d.records.get('ocean').time,16);
-  values.set('sunset-circuit.v7.log','incomplete');
-  values.set('sunset-circuit.v7.trial.ocean','{"time":-7}');
-  assert.equal(load(storage).records.size,0);
+  assert.equal(d.profile.fares,4);
+  assert.equal(d.options.chase,1);
+  values.set('sunset-circuit.v9.log','incomplete');
   assert.equal(load(storage).profile.fares,0);
+  // Read a legacy profile once. Writes in this version must leave v8 alone.
+  values.clear();
+  const legacy=JSON.stringify({fares:7}),prefs=JSON.stringify({model:'sport',metric:true});
+  values.set('sunset-circuit.v8.log',legacy);values.set('sunset-circuit.v8.preferences',prefs);
+  d=load(storage);assert.equal(d.profile.fares,7);assert.equal(d.options.chase,0);assert(d.options.metric);
+  d.profile.fares++;d.storeLog();d.options.metric=false;d.store();
+  assert.equal(values.get('sunset-circuit.v8.log'),legacy);
+  assert.equal(values.get('sunset-circuit.v8.preferences'),prefs);
+  d=load(storage);assert.equal(d.profile.fares,8);assert(!d.options.metric);
   const blocked=()=>{throw Error('Unavailable')};
   d=load({getItem:blocked,setItem:blocked});
-  assert(!d.saved());d.store();d.storeLog();d.saveBest(trial);
-  assert(!d.saved());assert.equal(d.records.get('ocean').time,16);
+  assert(!d.saved());d.store();d.storeLog();
+  assert(!d.saved());
   console.log('Local save, reload, malformed data and session-only records passed');
 }
-localRecords();world();controls();walks();rides();stunts();wheel();timing();driveCourses();
+localRecords();world();controls();walks();rides();stunts();wheel();
 traffic(process.argv.includes('--long')?600:60);

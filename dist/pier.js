@@ -110,26 +110,3 @@ function sundial(stand,geo,props,guests){
       {x:95.196,z:-76+s*16.358,yaw:s>0?2.584:.744,pose:'idle',seed:s>0?18:20,y:.119});
   }
 }
-
-// Strollers turn in two loops. At the turnaround, speed sets both the
-// distance covered and the gait phase, including on the curved segments.
-function pierVisitors(p,time,human,rain){
-  if(p.x< -41||p.x>147||abs(p.z+76)>69)return;
-  const r=2.726,span=38.67,turn=PI*r,half=span+turn;
-  for(let i=0;i<(rain?4:9);i++){
-    const pace=1.161+(i%3)*.118,distance=pace*time+(i*half*2/9);
-    const sign=distance%(2*half)<half?1:-1,t=distance%half;
-    const a=max(0,t-span)/r;
-    const x=sign===1?25.681+min(span,t)+r*sin(a):25.681+span-min(span,t)-r*sin(a);
-    let z=-76-sign*r*cos(a),yaw=(sign===1?PI/2:-PI/2)+a;
-    // Steer a step aside for a visitor or vehicle on the boardwalk.
-    const dx=x-p.x,dz=z-p.z,side=p.kind?2.03:1.013;
-    if(abs(dx)<3.61&&abs(dz)<side){
-      const avoid=(Math.sign(dz)||1)*(side-abs(dz));
-      const f=ease01((3.61-abs(dx))/2.783);
-      z+=avoid*f;yaw-=sin(yaw)*avoid*dx*f*.438;
-    }
-    const loc={x,z};
-    if(range2D(loc,p)<64)human(loc,12+i,yaw,(distance*TAU/strideLength(0))%TAU,1,.142);
-  }
-}

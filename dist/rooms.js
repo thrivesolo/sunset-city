@@ -2,6 +2,12 @@
 // A street door and the room share one set of dimensions for rendering,
 // camera travel and movement. Walking across the sill never moves the player.
 function walkInSite(site,w,d,base){
+  if(site.x===mirageSite.x&&site.z===mirageSite.z)return {
+    title:'Mirage Hotel',kind:'lobby',hint:'Take the lift to the rooftop pool',
+    F:d/2,depth:13.52,rear:d/2-13.52,ceiling:base-.4,u:w*.5-.495,opening:.824,seats:[]};
+  const shop=marketSites.find(s=>s.x===site.x&&s.z===site.z);
+  if(shop)return {title:shop.title,shop,kind:'shop',hint:'Browse the drink shelves or visit the clerk',
+    F:d/2,depth:12.6,rear:d/2-12.6,ceiling:base-.4,u:w*.5-.495,opening:.824,seats:[]};
   const diner=site.x===starling.x&&site.z===starling.z;
   const arcade=site.x===-319&&site.z===-127;
   if(!diner&&!arcade)return;
@@ -45,7 +51,7 @@ function slidingDoor(g,a,side,pane){
   }
 }
 function openRooms(objects,place,geo,guests,bounds){
-  const rooms=[];
+  const rooms=[],stocks=new Map();
   for(const o of objects.slice()){
     const site=o.g.room;
     if(!site)continue;
@@ -76,9 +82,14 @@ function openRooms(objects,place,geo,guests,bounds){
         r.panels.push({panel,dir:k});
       }
     }
+    if(r.kind==='lobby')mirageLobby(decor,r,guests,solid,place);
     if(r.kind==='diner')diningHall(decor,r,guests,solid,o.g.windows);
     if(r.kind==='arcade')midtownArcade(decor,r,guests,solid,geo,place);
-    decor.lighting={kind:site.kind,bounds:[x,z+(rear+F)*.5,u+.072,depth*.5]};
+    if(site.shop)marketInterior(decor,r,solid,o.g.windows,place,geo,stocks);
+    const middle=point(0,(rear+F)*.5);
+    const along=u+.072,across=depth*.5;
+    decor.lighting={kind:site.shop?.id||site.kind,bounds:[middle.x,middle.z,
+      abs(cs)*along+abs(sn)*across,abs(sn)*along+abs(cs)*across]};
     place(decor,x,z,a,y,22.4,102);
   }
   return rooms;
@@ -91,11 +102,16 @@ function roomAt(city,x,y,z){
     if(abs(u)<=r.u+.19&&v>r.rear-.072&&v<r.F-.317)return r;
   }
 }
-function visibleDoors(out,rooms,p,eye){
+function visibleDoors(out,rooms,p,eye,patrol=[],customers=null){
   for(const r of rooms||[]){
     if(abs(p.x-r.x)>142||abs(p.z-r.z)>142)continue;
     // Don't let a closing door pass through the following camera.
-    let d=range2D(p,r.door);
+    let d=p.kind?Infinity:range2D(p,r.door);
+    // A responding officer can trigger the same motion sensor.
+    for(const c of patrol)if(c.walker&&abs(c.walker.y-r.y)<2.5)
+      d=min(d,range2D(c.walker,r.door));
+    if(customers)for(const w of customers.keys())if(abs(w.y-r.y)<2.5)
+      d=min(d,range2D(w,r.door));
     if(eye&&d<6.5&&eye[1]<r.ceiling+r.y)d=min(d,hypot(eye[0]-r.door.x,eye[2]-r.door.z));
     const near=abs(p.y-r.y)<2.5?ease01((3.196-d)*.512):0;
     for(const {panel,dir} of r.panels){

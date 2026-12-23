@@ -2,9 +2,9 @@
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {dt,step,load}=require('./simulation.cjs');
-const {worldData,game,petrelStart,petrelSpec,petrelMeshes,unpackSculpture,skyTrail,gateScore,skyRadius,
+const {worldData,game,petrelStart,petrelSpec,petrelMeshes,unpackSculpture,
   inWater,inBay,clamp,nearAngle,headingTo,range2D,aircraftPoint,aircraftSeat,lightBasis,driverHistory}=load(
-  'petrelStart,petrelSpec,petrelMeshes,unpackSculpture,skyTrail,gateScore,skyRadius,inWater,inBay,aircraftPoint,aircraftSeat,lightBasis');
+  'petrelStart,petrelSpec,petrelMeshes,unpackSculpture,inWater,inBay,aircraftPoint,aircraftSeat,lightBasis');
 const city=worldData();
 function taxi(weather=1){
   const log=[],sim=game(city,{},m=>log.push(m)),s=sim.state;
@@ -92,52 +92,13 @@ test('Full throttle over the islands uses continuous banked return turns',()=>{
 test('Contact with a building ends the attempt, returns to a mooring and preserves the map pin',()=>{
   const {sim,p,s,log}=taxi();
   const saved={x:120,z:31,marine:true,name:'Blue water'};sim.setWaypoint(saved);
-  assert(sim.trail.start());assert(!sim.trail.start());
-  assert(!sim.navigate(80,-62));assert(!sim.startRun('ocean'));
   step(sim,7,'KeyW');
   const roof=city.bounds.find(v=>v.h>61&&v.w>9);
   Object.assign(p,{x:roof.x,z:roof.z,y:roof.h*.71});
   step(sim,.04);
-  assert(!s.tour&&p.flight.impact>0);assert.equal(s.waypoint,saved);
+  assert(p.flight.impact>0);assert.equal(s.waypoint,saved);
   step(sim,1.29);
   assert(!p.airborne&&p.x===petrelStart.x);
   assert(log.some(m=>m.includes('Hard contact')));
-  assert(s.profile.landings===0&&s.profile.flyby===0);
-});
-
-test('A gate requires a crossing inside its rim, even between two ticks',()=>{
-  const g=skyTrail[0];
-  const point=(f,r)=>({x:g.x+f*g.dx,z:g.z+f*g.dz,y:g.y+r});
-  assert(gateScore(point(-.1,0),point(.2,0),g)<.001);
-  assert(gateScore(point(-.1,32),point(.15,32),g)>skyRadius);
-  assert.equal(gateScore(point(.03,0),point(.1,0),g),Infinity);
-});
-
-test('Keyboard and analog controls can finish all thirteen Sky Trail gates in clear weather and rain',()=>{
-  for(const [weather,digital] of [[1,true],[2,false]]){
-    const {sim,p,s,log}=taxi(weather),input=s.analog;
-    assert(sim.trail.start());
-    assert.equal(s.waypoint,skyTrail[0]);
-    const passed=new Set();
-    for(let i=0;i<125/dt&&s.tour;i++){
-      const g=s.waypoint;
-      passed.add(g.gate);
-      const angle=nearAngle(p.yaw,headingTo(p,g))-.806*p.yawRate;
-      const steer=clamp(angle*2.68,-1,1);
-      const drive=p.airborne?clamp((g.y-p.y-p.vy*1.179)*.103,-1,1):1;
-      if(digital){
-        for(const [key,on] of [['KeyW',drive>.215],['KeyS',drive<-.225],['KeyA',steer<-.197],['KeyD',steer>.197]])
-          if(on)sim.key.add(key);else sim.key.delete(key);
-      }else{
-        input.x=steer;input.throttle=Math.max(0,drive);input.brake=Math.max(0,-drive);
-        if(range2D(p,g)>120&&p.airborne)sim.key.add('ShiftLeft');else sim.key.delete('ShiftLeft');
-      }
-      sim.step(dt);
-      if(s.tour)assert(Number.isFinite(s.route.angle+s.route.distance));
-    }
-    assert.equal(passed.size,13);
-    assert(!s.tour&&p.airborne&&!s.waypoint&&s.skill.dirty,log.join(', '));
-    assert(s.profile.flyby>67&&s.profile.flyby<111);
-    assert.equal(driverHistory(s.profile).flyby,s.profile.flyby);
-  }
+  assert(s.profile.landings===0);
 });

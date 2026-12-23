@@ -37,20 +37,25 @@ test('The two pier wings support the player, with rails around the perimeter',()
   }
 });
 
-test('The map route to the fishing rail can actually be walked from Ocean Drive',()=>{
+for(const chase of [0,2])test('Walk from Ocean Drive to the fishing rail with the '+(chase?'manual':'follow')+' camera',()=>{
   const sim=player(),p=sim.player(),s=sim.state,fish=sights.find(q=>q.symbol==='fish');
   assert(sim.navigate(fish.x,fish.z,fish));
   const path=s.waypoint.leg;
   assert(path.length>=3&&s.waypoint.walk>90);
   Object.assign(p,{...path[0],yaw:0});s.offset=0;
-  // Drive the actor through the ordinary analog controls with the camera
-  // facing north, including the two corners around the wheel platform.
+  // One pass keeps north up. The other releases the stick at each
+  // corner and aims the new leg relative to the actual follow camera.
+  s.chase=chase;
   for(const point of path.slice(1)){
+    if(!chase){s.analog.x=s.analog.y=0;step(sim,.226)}
+    const a=chase?0:sim.camera(dt,16/9).yaw;
     for(let i=0;i<3200;i++){
       const distance=range2D(p,point);
       if(distance<.159)break;
       const scale=1/Math.max(.7,distance);
-      s.analog.x=(point.x-p.x)*scale;s.analog.y=(point.z-p.z)*scale;
+      const dx=point.x-p.x,dz=point.z-p.z;
+      s.analog.x=(dx*Math.cos(a)+dz*Math.sin(a))*scale;
+      s.analog.y=(dz*Math.cos(a)-dx*Math.sin(a))*scale;
       sim.step(dt);assert(!p.swim);
     }
     assert(range2D(p,point)<.17,'Walking route obstructed at '+p.x+', '+p.z);

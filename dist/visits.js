@@ -7,7 +7,7 @@ function localVisits(state,city,physics,sound,notify,closest,fx){
   let place;
   function near(){
     const p=state.ped;
-    if(!p||p.reaction||p.swim||state.heat||p.airborne||p.perch||state.ride||state.fishing||state.visit)return;
+    if(!p||p.reaction||p.swim||state.heat||state.call||p.airborne||p.perch||state.ride||state.fishing||state.visit)return;
     // Let a rider recover a dropped motorcycle even at a doorway.
     const bike=state.parked?.vehicle;
     if(bike?.tip&&hypot(p.x-bike.x,p.z-bike.z)<2.84&&closest()===bike)return;

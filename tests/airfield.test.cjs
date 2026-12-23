@@ -33,9 +33,7 @@ test('Runway 36 GPS, parked hull, pilot, wheel contacts and launch all use the s
   assert.ok(f.paved&&p.speed>8.3&&f.gear===1&&f.spin>6);
   step(sim,5,'KeyW');
   assert.ok(!f.paved&&p.airborne&&p.y>18&&f.gear===0);
-  assert.ok(sim.trail.start());assert.equal(s.tour.index,0);
   sim.action('KeyT');
-  assert.equal(s.tour,null);
   assert.ok(f.paved&&!p.airborne&&p.y===azure.earth&&p.x===azure.x);
 });
 

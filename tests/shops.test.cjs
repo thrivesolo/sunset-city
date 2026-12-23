@@ -61,7 +61,7 @@ test('The reflection and shadow index buffer preserves the glazing and lettering
   assert(!shadowCaster(top,[top.x+148,4,top.z],right,up,6));
 });
 
-test('All six distant vehicles have working turn lamps and four wheels on matching axles',()=>{
+test('All distant vehicles have working turn lamps and four wheels on matching axles',()=>{
   for(const kind of Object.keys(chassis)){
     const g=new Geometry();makeCar(g,kind,'#ed5531');
     const q=g.proxy;

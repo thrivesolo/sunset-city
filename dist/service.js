@@ -74,7 +74,7 @@ function serviceBay(state,sound,notify,fx,physics){
   function offer(){
     const p=state.vehicle;
     if(!inside(p)||!garageModels.includes(p.kind)&&p.kind!=='taxi'||state.trip||state.practice||
-        state.race||state.heat||state.service||serviced===p)return;
+        state.heat||state.service||serviced===p)return;
     if(abs(sin(p.yaw))>.34||abs(p.x-suds.x)>.784)return 'Centre the car in the lane';
     if(roadSpeed(p)>1.26)return 'Stop inside Suds';
     if(state.roster.some(c=>c!==p&&abs(c.x-suds.x)<2.69&&abs(c.z-suds.z)<7.51))

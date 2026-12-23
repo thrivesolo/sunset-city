@@ -83,7 +83,7 @@ function rendered(sim){
   Object.assign(c,{x:0,z:61.64,speed:20});Object.assign(w,{x:.15,z:56});
   run(34);assert.equal(w.reaction?.action,'impact');
   assert(w.reaction.car===c&&w.reaction.progress>.16&&w.y-c.y<.85);
-  assert(s.heat>0);rendered(sim);
+  assert(!s.heat&&s.incident?.kind==='hit','A strike by itself is not a dispatch');rendered(sim);
   run(55);assert(!w.reaction.car&&w.y<.1,'Return to ground beyond the car');
   run(230);assert(!w.reaction);
 }
@@ -110,7 +110,10 @@ function rendered(sim){
 for(const seed of [0,1,2,7]){
   const g=new Geometry();
   let size;
-  for(const kind of ['idle','walk','jump','land','seat','crouch','impact','stumble','dodge','swim']){
+  for(const kind of ['idle','walk','jump','land','seat','crouch','impact','stumble','dodge','stand','unfold','swim']){
+    // Swimmers stow packs, hats and headsets. Verify every stroke
+    // frame blends with the next, separately from the clothed gait.
+    if(kind==='swim'&&seed)size=undefined;
     for(let i=0;i<=12;i++){
       g.n=0;
       person(g,seed,i*Math.PI/6,kind==='seat'?-1:kind==='walk'?2:1,kind,true);

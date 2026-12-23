@@ -122,6 +122,7 @@ void main(){
 }`;
 
 const meshVertex=`#version 300 es
+invariant gl_Position;
 layout(location=0) in vec3 pos;
 layout(location=1) in vec4 color;
 layout(location=2) in vec2 uv;
@@ -151,6 +152,7 @@ float dent(vec4 depths,float t){
 void main(){
   vec3 v=pos;
   wear=vec4(0.);
+  if(color.a==-41.)wear.xyz=pos;
   tint=color;
   if(crushFrame.z>.5&&extra.w!=1.&&extra.w!=13.){
     // All trim, plates and lights use the same field as the panels. Leave
@@ -423,7 +425,7 @@ void main(){
 const meshInputs=leafMaskGL+`
 in vec3 world,normalHint;
 uniform sampler2D atlas,irradiance;
-uniform vec4 dinerRoom,gameRoom;
+uniform vec4 dinerRoom,gameRoom,shopRoom,lobbyRoom;
 uniform vec4 vehicle;       // brake, active lights, siren, directional signal phase
 uniform float signalPhase;
 out vec4 frag;
@@ -1184,6 +1186,27 @@ void main(){
     frag=vec4(screen*(.67+.117*nightfall()),.12*smoothstep(.51,1.,screen.g));
     return;
   }
+  // Left and right soles share one mesh. The fractional material
+  // channel carries pressure and fade without a draw call per step.
+  if(mode==-43.||mode==-44.){
+    float opacity=sat((tint.a-mode)*2.5);
+    float mask=0.;
+    if(mode==-44.){
+      float r=length(tex);
+      mask=1.-smoothstep(.017,.089,abs(r-.854));
+      mask+=.631*(1.-smoothstep(.014,.071,abs(r-.536)));
+    }else{
+      float heel=length((tex-vec2(.028,-.566))*vec2(1.78,2.716));
+      float toe=length((tex-vec2(-.034,.434))*vec2(1.468,1.956));
+      float arch=length((tex-vec2(.218,-.137))*vec2(2.548,2.01));
+      float outline=min(min(heel,toe),arch);
+      float aa=clamp(fwidth(outline),.045,.286);
+      float blocks=smoothstep(.256,.483,abs(fract(9.*tex.y-.571*abs(tex.x))-.5));
+      float tread=1.-.386*blocks*(1.-smoothstep(.06,.29,fwidth(tex.y)));
+      mask=tread*(1.-smoothstep(.929-aa,.971+aa,outline));
+    }
+    frag=vec4(rgb*.69*mix(.245,1.,day),mask*opacity*decalFade);return;
+  }
   if(mode==6.||mode==-13.||mode==-14.){
     float fade=1.-smoothstep(.256,.519,length(tex-.5));
     if(mode==-13.){
@@ -1217,6 +1240,27 @@ void main(){
     float wall=smoothstep(4.,6.12,-room.y)+smoothstep(10.7,14.,abs(room.x));
     lit=ambient*.52+vec3(1.,.787,.582)*(.431+spots*.59+.128*wall+.106*height)
        +vec3(.091,.017,.009)*rail+sunlight*incidence*shadow*.571;
+  }
+  vec2 aisle=world.xz-shopRoom.xy;
+  if(world.y>.135&&world.y<3.464&&all(lessThan(abs(aisle),shopRoom.zw))){
+    vec2 units=vec2(4.136,3.774);
+    vec2 across=round(aisle/units)*units-aisle;
+    vec3 bulb=vec3(across.x,3.22-world.y,across.y);
+    float overhead=max(0.,dot(n,normalize(bulb+vec3(.001))));
+    float spots=1.-smoothstep(.85,3.91,length(bulb));
+    float rail=smoothstep(4.72,6.27,abs(aisle.y));
+    lit=ambient*.39+vec3(1.,.876,.733)*(.446+.166*height+
+       (.124+.428*overhead)*spots)+vec3(.052,.11,.136)*rail+sunlight*incidence*shadow*.47;
+  }
+  vec2 lobby=world.xz-lobbyRoom.xy;
+  if(world.y>.136&&world.y<4.021&&all(lessThan(abs(lobby),lobbyRoom.zw))){
+    vec3 pendant=vec3(.47-lobby.x,3.06-world.y,8.28*round(lobby.y/8.28)-lobby.y);
+    float incidenceLamp=max(0.,dot(n,normalize(pendant+vec3(.001))));
+    float spots=(1.-smoothstep(.55,4.73,length(pendant)))*(.25+.6*incidenceLamp);
+    float accent=smoothstep(4.,6.75,-lobby.x);
+    float windows=smoothstep(1.,6.5,lobby.x);
+    lit=ambient*.39+vec3(1.,.81,.636)*(.442+.174*height+.566*spots+.196*accent)
+       +vec3(.077,.143,.155)*windows*day+sunlight*incidence*shadow*.53;
   }
   vec2 hall=world.xz-gameRoom.xy;
   bool arcade=world.y>.138&&world.y<4.01&&all(lessThan(abs(hall),gameRoom.zw));
@@ -1298,6 +1342,29 @@ void main(){
     emission=night*smoothstep(.66,1.16,max(rgb.r,rgb.b))*.69;
   }else if(mode==3.||mode==-5.||mode==-37.){
     rgb=asphalt(albedo,dir,n,dist,mode,shadow,lit);
+  }else if(mode==-40.||mode==-41.||mode==-42.){
+    // Diffuse light wraps around the cheek and knuckles. Light reflected
+    // from the ground keeps a face readable under an awning or a hat.
+    float near=1.-smoothstep(7.,21.,dist);
+    float face=sat(dot(n,-dir));
+    float wrap=sat((dot(light,n)+.42)*.704)-incidence;
+    vec3 fill=mix(vec3(.092,.102,.139),vec3(.218,.171,.146),day);
+    fill*=near*(.48+.52*face)*(1.-.879*shadow*incidence);
+    float edge=pow(1.-face,2.61)*(.27+.73*height);
+    if(mode==-40.){
+      vec3 soft=lit+fill+vec3(1.,.672,.52)*sunlight*max(.0,wrap)*shadow*.86;
+      float sheen=pow(facing,24.)*shadow*day;
+      rgb=albedo*soft+vec3(1.,.802,.699)*(.117*sheen+.035*edge*near);
+      rgb+=vec3(.083,.035,.017)*edge*shadow*day*sat(dot(light,dir));
+    }else if(mode==-41.){
+      // Attached to the local model so texture does not swim when turning.
+      vec2 weave=vec2(wear.x+.573*wear.z,wear.y-.267*wear.z);
+      float yarn=texture(surface,weave*2.34).b-.5;
+      rgb=albedo*(lit+fill*.61)*(1.+yarn*.102*near);
+      rgb+=vec3(.115,.126,.147)*edge*(.33+.67*day)*near;
+    }else{
+      rgb=albedo*(lit+fill*.76)+vec3(.144,.126,.118)*(.56*edge+pow(facing,13.)*shadow)*near*(.26+.74*day);
+    }
   }else if(mode==-38.){
     // Staggered domes catch light on the upper-left of each plate.
     vec2 grid=world.xz*17.97;
@@ -1557,7 +1624,7 @@ void main(){
     }
   }
   if(mode!=4.&&mode!=1.&&mode!=-7.&&mode!=-8.){
-    rgb+=localLighting(n,dir,dist,albedo,mode,lightMap);
+    if(mode<9.5)rgb+=localLighting(n,dir,dist,albedo,mode,lightMap);
     rgb*=1.-occlusion;
   }
   if(vehicle.z>.006){
@@ -1568,29 +1635,6 @@ void main(){
   }
   rgb=aerial(rgb,dir,dist);
   frag=vec4(max(vec3(0.),rgb*.69),emission*(1.-smoothstep(123.,373.,dist)));
-}`;
-
-// The best run is rendered once at the front surface. A thin contour
-// keeps an open view of the next corner even when both cars are in line.
-const ghostFragment=`#version 300 es
-precision highp float;
-in vec3 world,normalHint;
-in vec4 tint;
-uniform vec3 eye;
-uniform float opacity;
-out vec4 frag;
-void main(){
-  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-  vec3 v=normalize(world-eye);
-  if(dot(normalHint,normalHint)>.01)n=normalize(normalHint);
-  float edge=pow(max(0.,1.-abs(dot(v,n))),2.);
-  float mode=floor(tint.a+.5);
-  float lamp=mode==-7.||mode==-8.?1.:0.;
-  float detail=clamp(dot(tint.rgb,vec3(.26,.68,.06)),0.,1.);
-  float sky=.51+.49*max(0.,n.y);
-  vec3 color=mix(vec3(.022,.286,.607),vec3(.458,.923,1.),clamp(detail*.63+edge,0.,1.))*sky;
-  color+=vec3(.161,.382,.418)*lamp;
-  frag=vec4(color,opacity*(.341+.318*edge+.192*lamp));
 }`;
 
 const bloomFragment=`#version 300 es

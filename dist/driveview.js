@@ -7,7 +7,7 @@ function reversingDistance(p,world,s,isolated=false){
   const close=q=>q!==p&&abs(q.x-p.x)<9&&abs(q.z-p.z)<9&&
     abs((q.y??ground(q.x,q.z))-p.y)<1.68;
   const cars=isolated?[]:s.roster.filter(close).concat(s.pursuit.filter(close));
-  const people=isolated?[]:s.crowd.filter(close);
+  const people=isolated?[]:s.crowd.filter(close).concat((s.guests||[]).filter(close));
   let clearance=4.36,side=0;
   for(const offset of [0,-1,1]){
     const lateral=offset*(cfg.width-.234);
@@ -49,14 +49,14 @@ function drivingView(world,s,sound){
     const grade=onSpan(p.x,p.z)?deckGrade(p.x+480):gradient?.x||0;
     view.gradeZ=approach(view.gradeZ,gradient?.z||0,12,dt);
     view.grade=approach(view.grade,grade,12,dt);
-    if(p.kind==='bike'){view.reverse=0;view.sensor=null;return}
+    if(p.kind==='bike'){view.reverse=0;view.sensor=null;nextSample=nextChime=0;return}
     if(p.speed<-.19&&!p.airborne)view.reverse=.68;
     else if(p.speed>.12||p.airborne)view.reverse=0;
     else view.reverse=max(0,view.reverse-dt);
     if(view.reverse<=0){view.sensor=null;nextSample=nextChime=0;return}
     nextSample-=dt;nextChime-=dt;
-    if(nextSample<=0){
-      view.sensor=reversingDistance(p,world,s,!!(s.race||s.practice));
+    if(nextSample<=0||!view.sensor){
+      view.sensor=reversingDistance(p,world,s,!!s.practice);
       nextSample=.055;
     }
     const {clearance,side}=view.sensor;
@@ -67,7 +67,7 @@ function drivingView(world,s,sound){
   function lens(p){
     if(!view.reverse||!view.sensor)return null;
     const cfg=roadVehicles[p.kind],offset=halfLength+.078;
-    const rise=p.kind==='suv'?1.32:1.117;
+    const rise=p.kind==='van'?1.69:p.kind==='suv'?1.32:1.117;
     return {
       pos:[p.x-sin(p.yaw)*offset,p.y+rise-(p.pitch||0)*offset,p.z+cos(p.yaw)*offset],
       yaw:p.yaw+PI,pitch:-.281-(p.pitch||0)*.82,rise,

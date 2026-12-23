@@ -23,7 +23,7 @@ g.action('KeyC');assert.equal(g.state.mode,1);g.action('KeyC');assert.equal(g.st
 g.action('KeyR');assert.equal(g.state.station,1);g.action('KeyR');assert.equal(g.state.station,2);g.action('KeyR');assert.equal(g.state.station,0);
 g=newGame();g.action('KeyF');run(.45,'KeyW');let ped=g.player();assert(ped.z<61);run(.15,'Space');assert(ped.y>.15);
 Object.assign(ped,{x:-4.96,z:41,y:0});run(1);assert.equal(g.closest().kind,'sedan');g.action('KeyF');assert.equal(g.state.vehicle.kind,'sedan');
-g=newGame();Object.assign(g.player(),{x:-6.88,z:54,speed:19});run(.8);assert(g.state.heat>0);assert(g.state.pursuit.length);run(17);assert(g.state.heat===0||g.state.pursuit.length>0);
+g=newGame();Object.assign(g.player(),{x:-6.88,z:54,speed:19});run(.8);assert(!g.state.heat);assert(!g.state.pursuit.length);run(17);assert(g.state.heat===0||g.state.pursuit.length>0);
 g=newGame();Object.assign(g.player(),{x:-385,z:0,yaw:-Math.PI*.5,speed:30});g.state.roster.splice(1);run(5,'KeyW');assert(g.player().x<-560);assert(land(g.player().x,g.player().z));
 g=newGame();Object.assign(g.player(),{x:-48,z:262,speed:25});run(.65,'KeyW');assert(g.player().y>1.4);
 g=newGame();Object.assign(g.player(),{x:48,z:-54,yaw:Math.PI/2,speed:15});run(1,'KeyW');assert(g.player().x<49);

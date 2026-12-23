@@ -225,10 +225,19 @@ function createSound() {
       voice(bus,now+t,'sawtooth',213,.056,.242,.026,208,712);
     }
   }
+  function chirp(volume,pan){
+    if(!audible())return;
+    const now=ctx.currentTime,bus=ctx.createStereoPanner?ctx.createStereoPanner():local;
+    if(bus!==local){bus.pan.value=bound(pan*.85,-1,1);bus.connect(local)}
+    for(const t of [0,.165]){
+      voice(bus,now+t,'sawtooth',409,volume*.052,.129,.013,417,1891);
+      voice(bus,now+t,'sawtooth',512,volume*.041,.137,.014,520,1737);
+    }
+  }
   function horn() {
     if (!audible() || !vehicle || ctx.currentTime - lastHorn < .18) return;
     const now = lastHorn = ctx.currentTime;
-    const low=vehicle==='boat'?132:vehicle==='suv'?303:353;
+    const low=vehicle==='boat'?132:vehicle==='van'?222:vehicle==='suv'?303:353;
     voice(local, now, 'sawtooth', low, .125, .47, .045, low - 4, 1600);
     voice(local, now + .012, 'sawtooth', low * 1.245, .1, .44, .045, low * 1.23, 1850);
   }
@@ -283,14 +292,14 @@ function createSound() {
     voice(out,now,'sine',joint?128:93,volume,.124,.002,joint?73:41);
     voice(out,now,'noise',1.12+.08*side,.61*volume,.082,.002,null,joint?1906:930);
   }
-  function door() {
+  function door(volume=1) {
     if (!audible() || ctx.currentTime - lastDoor < .17) return;
     const now = lastDoor = ctx.currentTime;
-    voice(local, now, 'noise', 1.3, .1, .046, .001, null, 3200);
-    voice(local, now + .092, 'sine', 143, .22, .18, .003, 51);
-    voice(local, now + .096, 'noise', .79, .18, .12, .002, null, 1300);
+    voice(local, now, 'noise', 1.3, volume*.1, .046, .001, null, 3200);
+    voice(local, now + .092, 'sine', 143, volume*.22, .18, .003, 51);
+    voice(local, now + .096, 'noise', .79, volume*.18, .12, .002, null, 1300);
   }
-  function footstep(surface,run){
+  function footstep(surface,run,wet=false){
     if(!audible()||ctx.currentTime-lastStep<.098)return;
     const now=lastStep=ctx.currentTime;
     const f=.91+random()*.18,v=run?.215:.137;
@@ -299,6 +308,17 @@ function createSound() {
       voice(local,now+.041,'noise',1.04,.086,.225,.034,null,4920);
       voice(local,now+.038,'sine',202*f,.043,.131,.011,81);
       return;
+    }
+    if(surface==='mat'){
+      voice(local,now,'sine',109*f,.077,.126,.004,61);
+      voice(local,now+.022,'noise',.81,v*.69,.121,.005,null,1872);
+      voice(local,now+.047,'sine',695*f,.013,.074,.014,879);
+      return;
+    }
+    if(wet){
+      voice(local,now+.012,'noise',.914*f,v*.63,.095,.006,null,5694);
+      voice(local,now+.035,'noise',.761*f,v*.46,.214,.042,null,2952);
+      voice(local,now+.044,'sine',431*f,.022,.114,.004,831);
     }
     if(surface==='metal'){
       voice(local,now,'noise',1.33,v*.624,.071,.004,null,3267);
@@ -375,6 +395,87 @@ function createSound() {
         voice(uiBus,now,'sine',note,.023,.187+.107*random(),.002);
     }else for(let i=0;i<9;i++)
       voice(uiBus,now+i*.038,'sine',423+random()*454,.011,.043,.012,829+random()*413);
+  }
+  function swing(power){
+    if(!audible())return;
+    const now=ctx.currentTime+.037;
+    voice(local,now,'noise',1.18,.094*power,.163,.053,null,947);
+    voice(local,now+.035,'noise',.64,.037*power,.121,.042,null,2366);
+  }
+  function guard(pan,timed){
+    if(!audible())return;
+    const t=ctx.currentTime,bus=ctx.createStereoPanner?ctx.createStereoPanner():local;
+    if(bus!==local){bus.pan.value=bound(pan,-1,1);bus.connect(local)}
+    // A flat palm against fabric has a brighter attack and much less
+    // bass than an unguarded body hit.
+    voice(bus,t,'noise',1.24,timed?.154:.131,.112,.002,null,2827);
+    voice(bus,t+.009,'sine',timed?203:155,.093,.115,.005,87);
+    voice(bus,t+.05,'noise',.72,.064,.184,.012,null,991);
+  }
+  function gymBell(finish=false){
+    if(!audible())return;
+    const now=ctx.currentTime;
+    // Short inharmonic partials from the rim of the bell.
+    for(let j=0;j<(finish?2:1);j++){
+      const t=now+j*.196;
+      voice(local,t,'noise',1.72,.064,.041,.001,null,2596);
+      for(const [frequency,level,fall] of [[782,.052,1.29],[793,.038,.921],[1618,.024,.68],[2216,.016,.438],[3131,.008,.316]])
+        voice(local,t,'sine',frequency,level,fall,.002);
+    }
+  }
+  function heavyBag(power,pan){
+    if(!audible())return;
+    const t=ctx.currentTime,bus=ctx.createStereoPanner?ctx.createStereoPanner():local;
+    if(bus!==local){bus.pan.value=bound(pan,-1,1);bus.connect(local)}
+    const v=bound(power,.07,1.28);
+    // A leather thump, then the hanging chain takes up the load.
+    voice(bus,t,'sine',121,.218*v,.22,.002,43);
+    voice(bus,t,'noise',.842,.241*v,.173,.002,null,1090);
+    voice(bus,t+.011,'noise',1.23,.096*v,.096,.008,null,3534);
+    for(let j=0;j<3;j++){
+      const at=t+.052+j*.041+.013*random();
+      voice(bus,at,'sine',1841+1176*random(),.014*v,.119,.002);
+      voice(bus,at,'noise',1.43,.033*v,.068,.004,null,-3298);
+    }
+  }
+  function scuff(dx,dz,heading){
+    if(!audible())return;
+    const bus=ctx.createStereoPanner?ctx.createStereoPanner():local;
+    if(bus!==local){bus.pan.value=bound((dx*Math.cos(heading)+dz*Math.sin(heading))*.48,-1,1);bus.connect(local)}
+    const t=ctx.currentTime;
+    voice(bus,t,'noise',.932+random()*.212,.056,.141,.025,null,1489);
+    voice(bus,t+.073,'sine',132,.042,.091,.004,76);
+  }
+  function checkout(sale){
+    if(!audible())return;
+    const now=ctx.currentTime;
+    if(sale){
+      voice(local,now,'sine',1642,.037,.069,.005);
+      voice(local,now+.069,'sine',2282,.026,.087,.004);
+    }else{
+      voice(local,now,'noise',.88,.069,.27,.015,null,1603);
+      voice(local,now+.086,'sine',1212,.057,.466,.005);
+      voice(local,now+.196,'noise',.71,.118,.098,.009,null,846);
+      voice(local,now+.214,'triangle',158,.078,.092,.011,67);
+    }
+  }
+  function pocket(){
+    if(!audible())return;
+    const now=ctx.currentTime;
+    voice(local,now,'noise',1.46,.053,.264,.028,null,3654);
+    for(const [i,hz] of [1293,1759,2137].entries()){
+      voice(uiBus,now+.054*i,'sine',hz,.06,.216);
+      voice(uiBus,now+.054*i,'sine',hz*1.47,.014,.129);
+    }
+  }
+  function radioCall(direct){
+    if(!audible())return;
+    const now=ctx.currentTime;
+    voice(uiBus,now,'noise',1.08,.069,.172,.003,null,2263);
+    voice(uiBus,now+.019,'sine',direct?873:681,.086,.196,.006);
+    voice(uiBus,now+.132,'sine',direct?614:891,.068,.153,.006);
+    voice(uiBus,now+.263,'noise',.912,.049,.208,.012,null,1732);
+    voice(uiBus,now+.448,'noise',1.073,.062,.103,.003,null,2041);
   }
   function cue(id){
     if(!audible())return;
@@ -506,7 +607,7 @@ function createSound() {
     const power=bound(Number(state.throttle)||0,0,1),wanted=bound(state.police||0,0,5);
     const boat=vehicle==='boat',cabin=state.cabin,wet=state.wet||0;
     const rev=boat?bound(((state.rpm||795)-795)/(state.plane?2045:state.runabout?5475:3955),0,1):bound(((state.rpm||876)-876)/6494,0,1);
-    const factor=boat?(state.plane?1.133:state.runabout?1.241:.772):vehicle==='bike'?1.468:vehicle==='classic'?.872:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
+    const factor=boat?(state.plane?1.133:state.runabout?1.241:.772):vehicle==='bike'?1.468:vehicle==='classic'?.872:vehicle==='van'?.772:vehicle==='suv'?.94:vehicle==='sport'?1.07:1;
     const pitch=factor*(27.1+rev*87.3+power*1.41+.43*Math.sin(now*21.6)+.23*Math.sin(now*13.8));
     const shore=bound(1-(state.distanceToSea??300)/138,0,1)*(state.indoor?.16:1);
     edgeSounds(now,state,shore,rev);
@@ -544,5 +645,5 @@ function createSound() {
     if(patrol.pan)glide(patrol.pan,state.patrolPan||0,.113);
     schedule(state.record||(vehicle&&(state.station===1||state.station===2)?state.station:0),now);
   }
-  return {unlock,update,horn,hail,impact,indicator,parking,roadKnock,door,step:footstep,reel,cue,buoy,drink,pin};
+  return {unlock,update,horn,chirp,hail,radioCall,checkout,pocket,swing,guard,scuff,gymBell,heavyBag,impact,indicator,parking,roadKnock,door,step:footstep,reel,cue,buoy,drink,pin};
 }

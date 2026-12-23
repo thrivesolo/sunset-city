@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#13191d">
-<title>Sunset Circuit v7 · High Tide</title>
+<title>Sunset Circuit v9 · Streetwise</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -67,7 +67,7 @@
   <button id="atlas" aria-label="City map" title="City map (M)"><svg><use href="#fold"/></svg></button>
   <button id="pauseBtn" aria-label="Pause and menu" title="Pause and menu (Esc)"><svg><use href="#pause"/></svg></button>
  </div>
- <div id="wanted" hidden><span id="stars"></span><b id="warning"></b><div><i></i></div></div>
+ <div id="wanted" hidden><small id="dispatchLabel"></small><span id="stars"></span><b id="warning"></b><div><i></i></div></div>
  <button id="trip" data-open="rides" hidden>
   <span><b id="tripPhase"></b><b id="tripPay"></b></span>
   <strong id="tripName"></strong>
@@ -79,14 +79,9 @@
   <div><strong></strong><b></b></div>
   <div class="timer"><i></i></div>
  </div>
- <div id="stage" hidden>
-  <div><span id="stageTitle"></span><b id="gateCount"></b></div>
-  <div><strong id="splitTime"></strong><span id="delta"></span></div>
-  <div id="stageProgress"><i></i></div>
- </div>
- <div id="startLights" hidden><b></b><small></small><div><button id="restoreGate" data-action="KeyT" hidden>Reset · +3 s</button></div></div>
  <div id="radioLine" hidden><svg><use href="#radio"/></svg><span></span></div>
  <section id="location">
+  <div id="boundary" hidden><svg><use href="#right"/></svg><b></b><span></span></div>
   <button id="guide" hidden title="View route (M)"><svg><use href="#straight"/></svg><span><b id="turnDistance"></b><span id="turnName"></span></span></button>
   <button id="radarBtn" aria-label="Open city map" title="Open city map (M)"><canvas id="radar"></canvas></button>
   <div id="address"><div><b id="street">Ocean Drive</b><em id="heading">N</em></div><span id="district">Coral Beach</span><span id="distance" hidden></span></div>
@@ -101,9 +96,9 @@
    <span><kbd id="brakeKey">Space</kbd><span id="brake">Handbrake</span></span>
    <span><kbd id="enterKey">F</kbd><span id="enter">Exit</span></span>
    <button data-action="KeyX" id="duckHint" hidden><kbd>X</kbd><span>Crouch</span></button>
+   <button data-action="KeyJ" id="jabHint" hidden><kbd>J</kbd>Punch</button>
    <button data-action="KeyZ" id="diveHint" hidden><kbd>Z</kbd>Dive</button>
    <button data-action="KeyU" id="stuntHint"><kbd>U</kbd>Stunt ramp</button>
-   <button data-open="runs"><kbd id="runKey">J</kbd>Races &amp; trials</button>
    <button data-open="rides" id="rescueHint" hidden><kbd>X</kbd><span>Coast Watch</span></button>
    <button data-open="controls"><kbd>?</kbd>Controls</button>
  </div>
@@ -128,6 +123,21 @@
  </section>
  <section id="breath" hidden><div><b></b><span></span></div><i><em></em></i><small></small></section>
  <div id="paceLabel" hidden></div>
+ <aside id="wallet" hidden aria-label="Wallet and health">
+  <span id="cashDelta" hidden></span>
+  <b><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M4 6l12-3v3m5 5h-6v4h6"/></svg><span id="balance"></span></b>
+  <i id="healthLine" hidden><em></em></i>
+ </aside>
+ <p id="remark" role="status" hidden><b></b><span></span></p>
+ <div id="exchange" aria-live="polite" hidden></div>
+ <div id="streetActions" hidden>
+  <button data-action="KeyH" id="sayHi"><kbd>H</kbd><span>Chat</span></button>
+  <button data-action="KeyU" id="taunt" hidden><kbd>U</kbd>Taunt</button>
+  <button data-key="Space" id="block" hidden><kbd>Space</kbd><span>Hold guard</span></button>
+  <button data-action="KeyF" id="buy"><kbd>F</kbd><span></span></button>
+  <button data-action="KeyJ" id="jab"><kbd>J</kbd><span>Punch</span></button>
+  <button data-key="KeyR" id="take"><kbd>R</kbd><span></span><i></i></button>
+ </div>
  <button id="greet" data-action="KeyH" hidden>
   <span hidden aria-live="polite"><b></b><q></q></span><kbd>H</kbd><strong>Ask a local</strong>
  </button>
@@ -135,7 +145,7 @@
  <div id="touch">
   <div id="stick" role="group" aria-label="Steer or move"><b></b></div>
   <div id="pedals"><button data-key="KeyS" aria-label="Brake or reverse"><svg class="reverse"><use href="#back"/></svg></button><button data-key="KeyW" aria-label="Accelerate"><svg><use href="#back"/></svg></button></div>
-  <div id="quick"><button data-action="KeyF">Exit</button><button data-action="KeyC" aria-label="Change camera"><svg><use href="#camera"/></svg></button><button data-key="Space">Slide</button><button data-key="ShiftLeft" hidden>Run</button><button data-action="KeyX" hidden>Crouch</button><button data-action="KeyZ" id="dive" hidden>Dive</button></div>
+  <div id="quick"><button data-action="KeyF">Exit</button><button data-action="KeyC" aria-label="Change camera"><svg><use href="#camera"/></svg></button><button data-key="Space">Slide</button><button data-key="ShiftLeft" hidden>Run</button><button data-action="KeyX" hidden>Crouch</button><button data-action="KeyZ" id="dive" hidden>Dive</button><button data-action="KeyJ" id="strike" hidden>Punch</button></div>
  </div>
 </main>
 <div id="toast" role="status"></div>
@@ -152,7 +162,6 @@
     <button id="resume" class="primary"><svg><use href="#play"/></svg>Resume<kbd>Esc</kbd></button>
     <button data-open="book"><svg><use href="#compass"/></svg>City guide<kbd>Tab</kbd></button>
     <button data-open="map"><svg><use href="#fold"/></svg>City map<kbd>M</kbd></button>
-    <button data-open="runs"><svg><use href="#flag"/></svg>Races &amp; trials<kbd>J</kbd></button>
     <button data-open="rides"><svg><use href="#dispatch"/></svg><span id="dispatchName">Bay Rides</span><kbd>Y</kbd></button>
     <button data-open="history"><svg><use href="#wheel"/></svg>Driver log<kbd>I</kbd></button>
     <button data-open="garage"><svg><use href="#car"/></svg>Garage<kbd>K</kbd></button>
@@ -162,9 +171,8 @@
     <button id="practiceBtn"><svg><use href="#flag"/></svg><span>Stunt practice</span><kbd>U</kbd></button>
     <button id="slowBtn"><svg><use href="#play"/></svg><span>Slow motion</span><kbd>N</kbd></button>
     <button id="respawn"><svg><use href="#undo"/></svg><span>Reset position</span><kbd>T</kbd></button>
-    <button id="abandon" hidden><svg><use href="#exit"/></svg>Leave time trial</button>
    </nav>
-   <div class="stamp"><span>Coral Bay</span><span>V7 · HIGH TIDE</span></div>
+   <div class="stamp"><span>Coral Bay</span><span>V9 · STREETWISE</span></div>
   </section>
   <section data-screen="book" hidden>
     <nav id="categories" aria-label="Filter destinations"></nav>
@@ -203,21 +211,6 @@
      <button class="primary" data-close>Resume</button>
     </div>
    </div>
-  </section>
-  <section data-screen="runs" hidden>
-   <div class="listCol"><div id="trials" class="rows"></div><p id="raceHint"></p></div>
-   <div class="trialDetail">
-    <canvas id="course" aria-label="Course map"></canvas>
-    <h2 id="courseName"></h2>
-    <p id="courseTip"></p>
-    <div id="medals"></div>
-    <div class="pair"><button id="leave" class="soft" hidden>Leave trial</button><button id="raceBtn" class="primary">Start trial</button></div>
-   </div>
-  </section>
-  <section data-screen="results" hidden>
-   <div id="resultTime"></div><p id="resultText"></p>
-   <div id="splits"></div>
-   <div class="pair"><button id="retry" class="soft">Try again</button><button id="freeRoam" class="primary">Free roam</button></div>
   </section>
   <section data-screen="rides" hidden>
    <div id="ridesTotal"><svg><use href="#dispatch"/></svg><span></span><b></b></div>
@@ -276,8 +269,8 @@
     <button id="graphics">Graphics<b></b></button>
     <button id="units">Speed and distance<b></b></button>
     <button id="steering">Handling<b></b></button>
+    <button id="chase">On-foot camera<b></b></button>
     <button id="motion">Reduce motion<b></b></button>
-    <button id="ghostOption">Time trial ghost<b></b></button>
     <button id="simple">Display<b></b></button>
     <button id="soundBtn">Sound<b></b></button>
     <button id="music">Radio<b></b></button>
@@ -334,6 +327,8 @@
 <script src="roofs.js"></script>
 <script src="mainstreet.js"></script>
 <script src="shops.js"></script>
+<script src="market.js"></script>
+<script src="lobby.js"></script>
 <script src="rooms.js"></script>
 <script src="cabinets.js"></script>
 <script src="pinball.js"></script>
@@ -354,6 +349,7 @@
 <script src="streets.js"></script>
 <script src="quays.js"></script>
 <script src="ocean.js"></script>
+<script src="boxing.js"></script>
 <script src="world.js"></script>
 <script src="sound.js"></script>
 <script src="visits.js"></script>
@@ -365,16 +361,20 @@
 <script src="cycle.js"></script>
 <script src="tuning.js"></script>
 <script src="ragdoll.js"></script>
+<script src="limits.js"></script>
 <script src="motion.js"></script>
 <script src="traffic.js"></script>
+<script src="population.js"></script>
+<script src="errands.js"></script>
 <script src="effects.js"></script>
-<script src="runs.js"></script>
 <script src="cockpit.js"></script>
 <script src="rides.js"></script>
 <script src="freeroam.js"></script>
 <script src="stunt.js"></script>
 <script src="streetlife.js"></script>
+<script src="witness.js"></script>
 <script src="patrol.js"></script>
+<script src="follow.js"></script>
 <script src="driveview.js"></script>
 <script src="airfield.js"></script>
 <script src="flight.js"></script>
@@ -384,6 +384,10 @@
 <script src="postcards.js"></script>
 <script src="guide.js"></script>
 <script src="neighbors.js"></script>
+<script src="parked.js"></script>
+<script src="onlookers.js"></script>
+<script src="temper.js"></script>
+<script src="encounters.js"></script>
 <script src="game.js"></script>
 <script src="raster.js"></script>
 <script src="atlas.js"></script>

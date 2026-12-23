@@ -1,7 +1,7 @@
 'use strict';
 // Each side of the body has four crush samples, ordered left to right or
 // nose to tail. Keep the original mesh shared between all cars of a colour.
-// Replace the small record at impact so a saved garage/race pose stays intact.
+// Replace the small record at impact so a saved garage pose stays intact.
 function damageBody(c,x,z,nx,nz,delta,scrape){
   if(c.kind==='bike')return;
   const amount=clamp((delta-2.3)/21)+.105*clamp(scrape/15);
@@ -30,7 +30,7 @@ function damageBody(c,x,z,nx,nz,delta,scrape){
   let crack=c.damage?.crack;
   const severity=v<0?clamp((delta*end-13)/14):0;
   if(severity>(crack?.[2]||0)){
-    const sill=c.kind==='sport'?.79:c.kind==='suv'?1.07:c.kind==='classic'?.864:.91;
+    const sill=c.kind==='sport'?.79:utilityBody(c.kind)?1.07:c.kind==='classic'?.864:.91;
     crack=new Float32Array([crack?.[0]??clamp(u*.56+.054,-.52,.52),.182,severity,sill]);
   }
   // Only deep loss of front structure affects cooling and engine output.
@@ -97,20 +97,119 @@ function tyreTracks(){
   return {step,mesh,clear(){last=null;tails.fill(null);lines.length=0;elapsed=0}};
 }
 
+// A rolling set of heel strikes. Keep the marks in world space and batch
+// all the nearby soles and puddle ripples into a single transparent mesh.
+function footTrails(){
+  const marks=[],g=new Geometry(180*6),batch=baseObject(g,0,0,0,0,1,63);
+  g.dynamic=batch.decal=batch.flat=true;batch.alpha=1;
+  let time=0,shoe=null,previous=-1,salt=0,damp=0,scan=0,seen=new WeakMap();
+  function push(x,z,a,side,w,l,opacity,age,color,ripple=false){
+    if(marks.length===180)marks.shift();
+    marks.push({x,z,a,side,w,l,opacity,start:time,age,color:colorInfo(color),ripple});
+  }
+  function plant(w,phase,player,rain,particle,sound){
+    const step=floor(phase/PI),side=step%2?1:-1;
+    const run=w.run||0,jog=w.jog||0;
+    const stride=player?runnerStride(jog,run):strideLength(run);
+    // Account for distance covered since the heel first touched down.
+    // A faster player takes longer steps, not a faster loop in place.
+    const late=min(.18,(phase-step*PI)*stride/TAU);
+    const lead=(w.crouch?.314:mix(mix(.412,.39,jog),.356,run))-late;
+    const off=(.087-.017*run)*side,cs=cos(w.yaw),sn=sin(w.yaw);
+    const x=w.x+cs*off+sn*lead,z=w.z+sn*off-cs*lead,y=ground(x,z);
+    const mat=abs(x-boxingClub.x)<2.513&&abs(z-boxingClub.z-2.602)<2.71;
+    const area=mat?'mat':roadSurface(x,z);
+    if(player)sound.step?.(area,w.pace===2,rain&&(area==='asphalt'||area==='paving'));
+    if(mat||w.perch||abs((w.y??y)-y)>.179||!land(x,z))return;
+    const a=w.yaw+side*.116,fast=run>.51;
+    if(area==='sand'){
+      const sea=x>45&&x<50,soaked=sea||rain||player&&damp>0;
+      if(player){salt=5;damp=sea?6:max(0,damp-1)}
+      const force=player?.48:.285;
+      push(x,z,a,side,.103,.179,force+(soaked?.076:0),player?14.2:8.7,soaked?'#886448':'#a07d56');
+      if(fast&&player)for(let j=0;j<5;j++){
+        const kick=.76+1.45*sin(j*1.68+time)**2;
+        particle(x-.261*sn,y+.076,z+.261*cs,-sn*kick+.65*cos(j+time),.49+.26*j,
+          cs*kick+.54*sin(j+time),-8.14,.041+j*.022,.117+j*.027,[.819,.681,.462,.366]);
+      }
+    }else if(player&&(area==='asphalt'||area==='paving'||area==='timber')){
+      if(rain){
+        push(x,z,a,side,.36,.36,.285,.392,'#c2d7e4',true);
+        if(fast)for(let j=0;j<4;j++){
+          const ix=sin(j*2.7+time),iz=cos(j*2.7+time);
+          particle(x,y+.082,z,.73*ix-sn*.67,.815+.18*j,.73*iz+cs*.67,-9.81,.047,.166+j*.023,[.748,.843,.934,.49]);
+        }
+        damp=5;salt=0;
+      }else if(damp>0||salt>0){
+        const wet=damp>0;
+        push(x,z,a,side,.103,.179,wet?.071*damp:.081*salt,wet?6.38:4.3,wet?'#283745':'#ffe6ac');
+        damp=max(0,damp-1);salt=max(0,salt-1);
+      }
+    }else if(player){damp=0;salt=0}
+  }
+  function tick(dt,p,s,particle,sound){
+    time+=dt;
+    for(let i=marks.length-1;i>=0;i--){
+      const q=marks[i];
+      if(time-q.start>q.age||abs(q.x-p.x)>62||abs(q.z-p.z)>62)marks.splice(i,1);
+    }
+    const rain=s.rain>.44&&!s.inside&&!s.visit&&!s.ride;
+    if(p!==shoe){shoe=p;previous=-1;salt=damp=0}
+    if(!p.kind){
+      if(p.swim||p.pool){damp=7;salt=0}
+      if(!p.airborne&&!p.reaction&&!p.surf&&!(p.dive>.248)&&p.pace){
+        const n=floor(p.phase/PI);
+        if(n!==previous){
+          if(p.swim||p.pool)sound.step?.('swim',p.pace===2);
+          else if(!p.stance&&!p.strike)plant(p,p.phase,true,rain,particle,sound);
+          previous=n;
+        }
+      }
+    }
+    // Only sample close walkers on the beach. Their cycle is driven by
+    // their measured distance, independent of which camera is active.
+    scan-=dt;
+    if(scan>0||!s.crowd||p.x<1&&p.z<366||p.y>12||p.swim||p.kind&&roadSpeed(p)>16)return;
+    scan=.051;
+    for(const w of s.crowd){
+      if(!w.moving||!Number.isFinite(w.motion)||w.swim||w.watching||w.shallows||w.reaction||w.defending||
+        abs(p.x-w.x)>18||abs(p.z-w.z)>18||w.x<23&&w.z<366)continue;
+      const k=floor(w.motion/PI),before=seen.get(w);seen.set(w,k);
+      if(before!=null&&before!==k)plant(w,w.motion,false,rain,particle,sound);
+    }
+  }
+  function mesh(){
+    if(!marks.length)return null;
+    batch.x=marks.at(-1).x;batch.z=marks.at(-1).z;batch.r=1;g.n=0;
+    for(const q of marks){
+      const t=clamp((time-q.start)/q.age);
+      const alpha=q.opacity*(q.ripple?1-t:1-ease01((t-.641)/.359));
+      const color=[q.color[0],q.color[1],q.color[2],(q.ripple?-44:-43)+.4*alpha];
+      const r=q.ripple?(.236+.764*t):1,cs=cos(q.a),sn=sin(q.a);
+      const u=q.w*cs*r,v=q.w*sn*r,f=q.l*sn*r,h=q.l*cs*r;
+      const corner=(i,j)=>{
+        const x=q.x+u*i+f*j,z=q.z+v*i-h*j;
+        return [x-batch.x,ground(x,z)+.03,z-batch.z];
+      };
+      const a=corner(-1,-1),b=corner(1,-1),c=corner(1,1),d=corner(-1,1);
+      if(max(a[1],b[1],c[1],d[1])-min(a[1],b[1],c[1],d[1])>.096)continue;
+      g.vertex(a,color,-q.side,-1);g.vertex(b,color,q.side,-1);g.vertex(c,color,q.side,1);
+      g.vertex(a,color,-q.side,-1);g.vertex(c,color,q.side,1);g.vertex(d,color,-q.side,1);
+      batch.r=max(batch.r,hypot(a[0],a[2])+1);
+    }
+    return g.n?batch:null;
+  }
+  function clear(){marks.length=0;previous=-1;shoe=null;time=damp=salt=scan=0;seen=new WeakMap()}
+  return {tick,mesh,clear};
+}
+
 function roadEffects(){
-  const random=rng(82731),stamps=[],particles=[],pieces=[];
-  const tracks=tyreTracks(),foot=new Geometry();
-  foot.plane(0,0,.155,.32,0,'_#775137');
+  const random=rng(82731),particles=[],pieces=[];
+  const tracks=tyreTracks(),foot=footTrails();
   // One streaming mesh for all tumbling fragments and hot metal trails.
   const debris=baseObject(new Geometry(1300),0,0,0,0,6,66);
   debris.g.dynamic=true;debris.flat=true;
-  let lastStep=-1,emit=0,smoke=0,dirty=false;
-  function decal(g,x,z,yaw,life){
-    let o=baseObject(g,x,z,-yaw,ground(x,z)+.049,1.15,57);
-    o.decal=o.flat=true;o.life=o.maxLife=life;
-    stamps.push(o);
-    if(stamps.length>124)stamps.shift();
-  }
+  let emit=0,smoke=0,dirty=false;
   function particle(x,y,z,vx,vy,vz,gravity,radius,ttl,color,limit=145){
     if(particles.length<limit)particles.push({x,y,z,vx,vy,vz,gravity,radius,ttl,life:ttl,color,sub:y<-.61&&gravity>0});
   }
@@ -176,7 +275,7 @@ function roadEffects(){
       if(d.vy<.4){d.roll=0;d.rest=true}
     }
   }
-  function fragments(){
+  function fragments(stamps){
     if(!pieces.length)return stamps;
     if(!dirty)return stamps.concat(debris);
     dirty=false;
@@ -202,11 +301,6 @@ function roadEffects(){
   }
   function step(dt,p,state,sound){
     moveDebris(dt);
-    for(let i=stamps.length-1;i>=0;i--){
-      const o=stamps[i];o.life-=dt;
-      if(o.life<=0)stamps.splice(i,1);
-      else o.alpha=min(.78,o.life/3);
-    }
     for(let i=particles.length-1;i>=0;i--){
       const q=particles[i];
       q.life-=dt;q.x+=q.vx*dt;q.z+=q.vz*dt;
@@ -223,7 +317,7 @@ function roadEffects(){
       smoke=.088+.059*clamp(s/15);
       if(crush>.584){
         const u=.46*(a[2]+a[3]-a[1]-a[0])+.29*(random()-.5);
-        const t=1.41+random()*.31,h=p.kind==='suv'?1.24:1.043;
+        const t=1.41+random()*.31,h=utilityBody(p.kind)?1.24:1.043;
         particle(p.x+sn*t+cs*u,p.y+h,p.z-cs*t+sn*u,.44+sn*p.speed*.31,1.23+random()*.78,
           -cs*p.speed*.31,-.26,.49+random()*.43,1.08+random()*.52,[.74,.76,.76,(crush-.51)*.55]);
       }
@@ -246,18 +340,8 @@ function roadEffects(){
         }
       }
     }
+    foot.tick(dt,p,state,particle,sound);
     if(p.surf||walk&&p.dive>.248||p.flight&&(p.airborne||p.flight.paved))return;
-    if(walk&&p.pace&&onGround){
-      const stride=floor(p.phase/PI);
-      if(lastStep!==stride){
-        if(!water&&p.x>23.4&&p.y<0){
-          const side=stride%2?.116:-.116;
-          decal(foot,p.x+cs*side,p.z+sn*side,p.yaw,13);
-        }
-        if(sound.step)sound.step(water?'swim':roadSurface(p.x,p.z),p.pace===2);
-        lastStep=stride;
-      }
-    }
     emit-=dt;
     if(emit>0||s<.54&&!(p.burnout>.18)||!onGround)return;
     if(!walk&&water){
@@ -319,10 +403,10 @@ function roadEffects(){
     for(let d of pieces)if(d.hot)buffer.push([d.x,d.y,d.z,.246,1,.52,.093,min(1,d.life*7)]);
     return buffer;
   }
-  function clear(){stamps.length=particles.length=pieces.length=0;tracks.clear();lastStep=-1;smoke=emit=0}
+  function clear(){particles.length=pieces.length=0;tracks.clear();foot.clear();smoke=emit=0}
   function repair(c){c.damage=null}
   return {step,get stamps(){
-    const pieces=fragments(),ribbons=tracks.mesh();
+    const prints=foot.mesh(),pieces=fragments(prints?[prints]:[]),ribbons=tracks.mesh();
     return ribbons?pieces.concat(ribbons):pieces;
   },hit,sprites,clear,repair,particle};
 }

@@ -6,7 +6,7 @@ const city=worldData();
 
 test('Every local city guide photo has a matching free roam destination and useful GPS route',()=>{
   const sim=game(city,{},()=>{}),s=sim.state;
-  assert.equal(outings.length,17);
+  assert.equal(outings.length,20);
   assert.equal(new Set(outings.map(q=>q.id)).size,outings.length);
   for(const q of outings){
     const image=postcards[q.id];
@@ -31,16 +31,17 @@ test('Each activity starts with the right seat, vehicle or event and leaves a wa
     if(q.visit)assert.equal(s.visit?.kind,q.visit,q.name);
     if(q.ride)assert.ok(s.ride);
     if(q.fish)assert.ok(s.fishing);
+    if(q.id==='mirage')assert.equal(s.inside?.kind,'lobby');
+    if(q.id==='walk')assert.ok(s.ped&&!s.inside);
+    if(q.id==='grove')assert.equal(s.inside?.shop?.id,'grove');
     if(q.dive)assert.equal(s.waypoint?.diveSite.id,0);
     if(q.target==='bike')assert.equal(sim.player().kind,'bike');
     if(q.target==='kestrel')assert.equal(sim.player().spec.name,'Kestrel 25');
     if(q.target==='plane')assert.equal(sim.player(),s.plane);
     if(q.target==='tern')assert.equal(sim.player(),s.tern);
-    const blocked=!!(s.visit||s.ride||s.fishing||s.race||s.service||q.approach);
+    const blocked=!!(s.visit||s.ride||s.fishing||s.service||q.approach);
     assert.equal(!!sim.guide.busy(),blocked,q.name);
-    if(q.event){
-      assert.equal(s.race.course.id,q.event);sim.endRun();
-    }else if(q.wash){
+    if(q.wash){
       assert.equal(s.service.car,player);sim.wash.finish();continue;
     }else{
       assert.equal(sim.guide.returning(),player,q.name);
@@ -64,7 +65,7 @@ test('Each activity starts with the right seat, vehicle or event and leaves a wa
 test('Guide travel respects a pursuit, an active trip, a rolling car and blocked arrivals',()=>{
   const sim=game(city,{},()=>{}),s=sim.state,p=sim.player();
   const q=outings.find(o=>o.id==='star');
-  for(const k of ['heat','trip','tour','rescue','practice','service','race']){
+  for(const k of ['heat','trip','rescue','practice','service']){
     const value=s[k];s[k]=1;
     assert.equal(sim.guide.go(q),false);assert.equal(sim.player(),p);s[k]=value;
   }
@@ -78,7 +79,7 @@ test('Guide travel respects a pursuit, an active trip, a rolling car and blocked
 test('Returning from the bike leaves the same painted car and damage in the same space',()=>{
   const sim=game(city,{},()=>{}),s=sim.state,car=sim.player(),initial=[car.x,car.z,car.yaw];
   const dent={engine:.144};car.damage=dent;car.soil=.543;
-  assert.ok(sim.guide.go(outings[0]));
+  assert.ok(sim.guide.go(outings.find(q=>q.id==='kite')));
   assert.equal(sim.player().kind,'bike');
   assert.equal(s.parked.vehicle,car);
   assert.ok(sim.guide.go({target:'return'}));

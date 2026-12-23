@@ -122,6 +122,7 @@ function marineDrive(p,dt,control,boats,impact,rain=0){
   p.lateral=side*Math.exp(-(small?3.92:3.21)*(1-.27*speedFraction)*dt*loading);
   p.yaw+=angle;
   const sn=sin(p.yaw),cs=cos(p.yaw);
+  bayCurrent(p);
   p.x+=(sn*p.speed+cs*p.lateral)*dt;p.z+=(-cs*p.speed+sn*p.lateral)*dt;
   for(let i=0;i<4;i++){
     const hit=hullContact(p,boats);

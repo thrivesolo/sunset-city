@@ -1,3 +1,15 @@
+# Streetwise · v9
+
+The new scenes, people, training equipment, city interactions, camera behavior and sound effects were made in this project. The run, conversations, sparring, beach and driving clips use the existing Coral Bay renderer and simulation. Earlier open-world gameplay references informed the pacing. The personality thresholds, response timings, camera speeds and sparring rules are design choices for Sunset Circuit. No outside game footage, models, sound samples or dialogue were incorporated.
+
+---
+
+# Street Life · v8
+
+The [reference gameplay](https://www.youtube.com/watch?v=NuuGDSumo8Y) was sampled across the video in a browser. The [shop counter](https://www.youtube.com/watch?v=NuuGDSumo8Y&t=2s) informed the separate shelf, payment and consumption actions. The [café and delivery truck](https://www.youtube.com/watch?v=NuuGDSumo8Y&t=517s) and [intersection activity](https://www.youtube.com/watch?v=NuuGDSumo8Y&t=620s) suggested linking parked traffic to walking passengers. The [hotel sequence](https://www.youtube.com/watch?v=NuuGDSumo8Y&t=667s) informed the walkable lobby, seating and check-in gestures. All preview footage and new scenery were rendered locally in Sunset Circuit. The witness, reporting and search rules are original gameplay choices.
+
+---
+
 # Design references · High Tide
 
 Reviewed December 22, 2026. These links explain the design research behind Sunset Circuit v7. The game runs offline. The pictures in the guide and gallery come from this project’s game, comparison tool and Blender scenes.

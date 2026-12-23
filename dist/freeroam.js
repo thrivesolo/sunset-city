@@ -2,18 +2,18 @@
 // Distance in metres. The profile contains only local play statistics.
 // Select known keys so older or malformed saves cannot change game logic.
 function driverHistory(saved){
-  const data={bestChain:0,bestDrift:0,bestJump:0,drive:0,walk:0,sail:0,fares:0,tips:0,rescues:0,rescuePay:0,cleanRescues:0,discs:0,deepest:0,flight:0,peakHeight:0,landings:0,softLandings:0,stripLandings:0,airTaxis:0,washes:0,breaks:0,surfBest:0,surfLong:0,surfRides:0,bestArrival:0,flyby:0,catches:0,species:0,bestFish:0,visits:0,lookouts:0,swims:0,bestSwim:0,pinBest:0,pinGames:0,duels:0,motorcycle:0,bestWheelie:0};
+  const data={cash:25,taken:0,loots:0,hits:0,stores:0,snacks:0,bestChain:0,bestDrift:0,bestJump:0,drive:0,walk:0,sail:0,fares:0,tips:0,rescues:0,rescuePay:0,cleanRescues:0,discs:0,deepest:0,flight:0,peakHeight:0,landings:0,softLandings:0,stripLandings:0,airTaxis:0,washes:0,breaks:0,surfBest:0,surfLong:0,surfRides:0,bestArrival:0,catches:0,species:0,bestFish:0,visits:0,lookouts:0,pinBest:0,pinGames:0,motorcycle:0,bestWheelie:0};
   for(let k of Object.keys(data)){
     const n=saved?.[k];
     if(Number.isFinite(n)&&n>=0&&n<=1e9)data[k]=n;
   }
+  data.cash=min(99999999,floor(data.cash));
+  for(const key of ['taken','loots','hits','stores','snacks'])data[key]=floor(data[key]);
   data.pinBest=min(9999999,floor(data.pinBest));data.pinGames=floor(data.pinGames);
-  data.duels=floor(data.duels);data.airTaxis=floor(data.airTaxis);data.washes=floor(data.washes);
+  data.airTaxis=floor(data.airTaxis);data.washes=floor(data.washes);
   data.stripLandings=floor(data.stripLandings);data.bestArrival=min(100,floor(data.bestArrival));
   data.breaks=floor(data.breaks)&31;
   data.surfRides=floor(data.surfRides);data.surfBest=floor(data.surfBest);
-  data.swims=floor(data.swims);
-  if(data.bestSwim<12)data.bestSwim=0;
   data.lookouts=floor(data.lookouts)&7;
   data.species=floor(data.species)&15;
   data.discs=floor(data.discs)&allDiscs;

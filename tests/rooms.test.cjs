@@ -15,24 +15,25 @@ test('Street doors open for a walker, stay clear of the camera and protect the r
   const {physics}=arrive();
   for(const r of city.rooms){
     const {x,z}=r.door;
-    assert.equal(roomAt(city,x,.15,z-1),r);
-    assert.equal(roomAt(city,x,r.ceiling+r.y+.1,z-1),undefined);
-    assert.equal(roomAt(city,x,.15,z+2),undefined);
+    assert(roomAt(city,x-r.sn,.15,z-r.cs)===r);
+    assert.equal(roomAt(city,x-r.sn,r.ceiling+r.y+.1,z-r.cs),undefined);
+    assert.equal(roomAt(city,x+2*r.sn,.15,z+2*r.cs),undefined);
     assert(physics.clear(x,z,.337,.15));
     for(const j of [-1,1]){
-      assert(!physics.clear(x+j*(r.opening+.171),z,.316,.15));
-      assert(!physics.clear(r.x+j*(r.u+.14),r.z+r.F-6,.316,.15));
+      const u=j*(r.opening+.171),side=r.point(j*(r.u+.14),r.F-6);
+      assert(!physics.clear(x+u*r.cs,z-u*r.sn,.316,.15));
+      assert(!physics.clear(side.x,side.z,.316,.15));
     }
-    for(const t of Object.values(chassis))assert(!physics.footprints(x,z,0,t.width*.962,.15));
-    const closed=r.panels.map(q=>q.panel.x);
+    for(const t of Object.values(chassis))assert(!physics.footprints(x,z,-r.a,t.width*.962,.15));
+    const closed=r.panels.map(q=>[q.panel.x,q.panel.z]);
     const out=[];
-    visibleDoors(out,[r],{x,y:.14,z:z-3.9},[x,1.57,z-.1]);
+    visibleDoors(out,[r],{x:x-3.9*r.sn,y:.14,z:z-3.9*r.cs},[x-.1*r.sn,1.57,z-.1*r.cs]);
     assert.equal(out.length,4);
     for(const [i,o] of out.entries()){
       assert(o.g.data.every(Number.isFinite));
-      assert(Math.abs(o.x-closed[i])>r.opening);
+      assert(Math.hypot(o.x-closed[i][0],o.z-closed[i][1])>r.opening);
     }
-    assert.deepEqual(closed,r.panels.map(q=>q.panel.x));
+    assert.deepEqual(closed,r.panels.map(q=>[q.panel.x,q.panel.z]));
   }
 });
 test('A continuous walk through Starling lets the player sit, drink, stand and walk back outside',()=>{

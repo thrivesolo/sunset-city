@@ -2,7 +2,7 @@
 // metres, seconds, radians. Keep steering, propulsion and tyre slip in the
 // simulation so the same inputs work at any display refresh rate.
 // Chassis dimensions in metres. Front and driven are the fractions of
-// static weight and engine torque at the front axle. The six cars have
+// static weight and engine torque at the front axle. The vehicles have
 // their own weight distribution, steering rack, gear spacing and tyres.
 const chassis={
   sport: {top:59,thrust:12.45,braking:14.5,grip:1.08,mass:1.29,width:1.041,axle:2.896,tyre:.363,response:12.8,spring:18,lean:.84,
@@ -15,6 +15,8 @@ const chassis={
     front:.577,driven:.78,cg:.549,lock:.648,inertia:2.13,corner:9.6,gears:[0,10.9,18.8,26.1,35,46.6]},
   suv:   {top:39,thrust:6.08,braking:10.85,grip:.908,mass:2.09,width:.993,axle:2.86,tyre:.396,response:8.6,spring:11.3,lean:1.58,
     front:.549,driven:.46,cg:.724,lock:.577,inertia:2.42,corner:8.8,gears:[0,10.1,17.7,24.8,31.5,37.4,43.2]},
+  van:   {top:36.4,thrust:5.71,braking:10.73,grip:.904,mass:2.36,width:1.011,axle:2.86,tyre:.396,response:8.49,spring:10.9,lean:1.66,
+    front:.527,driven:.32,cg:.779,lock:.586,inertia:2.82,corner:8.71,gears:[0,9.73,16.23,22.67,29.6,35.8,42.9]},
   police:{top:53,thrust:10.18,braking:13.7,grip:1.03,mass:1.69,width:.957,axle:2.82,tyre:.337,response:11.2,spring:16,lean:.97,
     front:.532,driven:.39,cg:.517,lock:.625,inertia:2.04,corner:10.8,gears:[0,14.1,21.6,30.7,39.2,48,57.7]}
 };
@@ -24,6 +26,8 @@ const bikeSpec={top:53,thrust:13.56,braking:11.35,grip:.936,mass:.279,width:.393
   half:1.074,axle:1.484,tyre:.326,front:.498,driven:0,cg:.643,lock:.564,
   response:13.2,spring:21,lean:1,gears:[0,15.8,23.9,31.9,40.1,48.8,57]};
 const roadVehicles={...chassis,bike:bikeSpec};
+const utilityBody=kind=>kind==='suv'||kind==='van';
+const vehicleRoof=c=>c.kind==='van'?2.425:c.kind==='suv'?1.86:c.kind==='bike'?1.024:c.kind==='sport'?1.31:1.49;
 // The fitted parts travel with one car. AI cars and stock vehicles use
 // the original, shared specification without an allocation at each hub.
 function roadSpec(c){
@@ -191,6 +195,12 @@ function createCollisionWorld(city){
   }
   function footprints(x,z,yaw,r,y,axle=1.294){
     const u=sin(yaw)*axle,v=cos(yaw)*axle;
+    // Sliding entrances admit pedestrians. The motorcycle is narrower
+    // than the opening, so check the leading tyre against the sill too.
+    if(r<.83&&city.rooms){
+      const scale=1+r/axle;
+      if(roomAt(city,x+u*scale,y,z-v*scale)||roomAt(city,x-u*scale,y,z+v*scale))return false;
+    }
     return clear(x,z,r,y)&&clear(x+u,z-v,r,y)&&clear(x-u,z+v,r,y);
   }
   function translate(p,dx,dz,r,yaw=p.yaw,vehicle=false,contact=null){
@@ -268,7 +278,7 @@ function createCollisionWorld(city){
     for(let k=.24;k<len;k+=.228){
       let X=x+dx*k,Z=z+dz*k,Y=y+dy*k;
       for(let b of near(X,Z)){
-        if(!active(b)||b.h<=Y-.13||Y<b.low||b.w+b.d<=.42||abs(b.x-X)>b.w+.226||abs(b.z-Z)>b.d+.226)continue;
+        if(!active(b)||b.h<=Y-.13||Y<b.low||(!b.parasol&&b.w+b.d<=.42)||abs(b.x-X)>b.w+.226||abs(b.z-Z)>b.d+.226)continue;
         if(!b.axes||boxGap(b,X,Z)<.226**2)return max(.26,k-.294);
       }
     }
@@ -383,7 +393,7 @@ function collisionImpulse(a,b,hit){
     c.spinRate=clamp((c.spinRate||0)+sign*inertia*(rn*jn+rt*jt),-5.8,5.8);
     c.pitchRate=clamp((c.pitchRate||0)+dv*.122,-3.15,3.15);
     c.rollRate=clamp((c.rollRate||0)+du*.16,-3.9,3.9);
-    if(c.kind!=='bike'&&!c.tumble&&!c.overturned&&!c.bar&&abs(du)>(c.kind==='suv'?14:18)){
+    if(c.kind!=='bike'&&!c.tumble&&!c.overturned&&!c.bar&&abs(du)>(c.kind==='van'?12.5:c.kind==='suv'?14:18)){
       startTumble(c,clamp(du*.286,-7.3,7.3),min(4.58,abs(du)*.175));
     }
     hit[c===a?'deltaA':'deltaB']=hypot(dv,du);
@@ -592,7 +602,7 @@ function startTumble(c,omega,lift){
 }
 function rollChassis(c,dt,{collision,impact,wet}){
   const cfg=roadSpec(c),t=c.tumble,invI=3/(cfg.width**2+.67**2);
-  const roof=c.kind==='suv'?1.84:c.kind==='sport'||c.kind==='classic'?1.31:1.49;
+  const roof=c.kind==='van'?2.409:c.kind==='suv'?1.84:c.kind==='sport'||c.kind==='classic'?1.31:1.49;
   const h=dt*.5;
   c.slip=0;c.braking=false;
   for(let i=0;i<2;i++){

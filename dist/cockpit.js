@@ -3,10 +3,10 @@
 // A single display texture feeds the two recessed screens, leaving the mirror
 // free to use its own render of the traffic behind the car.
 function cabinHeight(kind){
-  return kind==='sport'?1.135:kind==='suv'?1.535:kind==='classic'?1.173:1.307;
+  return kind==='sport'?1.135:utilityBody(kind)?1.535:kind==='classic'?1.173:1.307;
 }
 function bonnet(g,kind,paint,eye,side=.34){
-  const suv=kind==='suv',gt=kind==='sport',classic=kind==='classic';
+  const suv=utilityBody(kind),gt=kind==='sport',classic=kind==='classic';
   const y=(gt?.811:suv?1.112:classic?.856:.943)-eye;
   const co=kind==='taxi'?'#ffb821':kind==='police'?'#192439':paint;
   const colour='%'+co,black='#191c24';
@@ -56,7 +56,7 @@ function bonnet(g,kind,paint,eye,side=.34){
   function expLine(x,w){return Math.exp(-x*x/(w*w))}
 }
 function driverCabin(g,kind,paint){
-  const gt=kind==='sport',suv=kind==='suv',classic=kind==='classic';
+  const gt=kind==='sport',suv=utilityBody(kind),classic=kind==='classic';
   const trim=classic?',#e5bc76':gt?',#c38956':suv?'#876756':',#949ba4';
   const dash=classic?'#572f1d':'#1b2028',hide=classic?'#b76f3b':'#2a2e35',seam=classic?'#f4d397':'#646767',carbon='#10141a',rubber='#11141a';
   const silver=',#939ca8',black='#090d12',cloth='#222b31',lit='!#a7e6e0';

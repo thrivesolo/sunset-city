@@ -68,6 +68,7 @@ function cityChart(city,network){
 function createAtlas(city,sim,onPin){
   const s=sim.state,bg=cityChart(city,sim.network);
  const iconPaths={
+  shop:'M-9 -3H9L8 9H-8ZM-4 -2V-6A4 4 0 0 1 4 -6V-2M-3 2H3M0 0V5',
   diner:'M-10 -2H5V2Q5 8 -2 8Q-10 8 -10 2ZM5 -1H8Q13 1 9 4H5M-10 10H8M-6 -5Q-9 -7 -6 -10M0 -5Q-3 -7 0 -10',
   surf:'M-6 5Q-3 -8 7 -10Q9 -1 2 5M5 -7L-2 3M-10 8Q-8 5 -5 8T0 8T5 8T10 8',
   pool:'M-10 3Q-8 0 -5 3T0 3T5 3T10 3M-10 8Q-8 5 -5 8T0 8T5 8T10 8M-5 2V-7Q-5 -11 -1 -9M4 2V-7Q4 -11 8 -9M-5 -5H4M-5 -1H4',
@@ -101,8 +102,8 @@ function createAtlas(city,sim,onPin){
     map.x+=u*(1-1/amount)/scale;map.z+=v*(1-1/amount)/scale;
     map.zoom*=amount;paint(large);
   }
-  function paint(canvas,course=null){
-    const small=canvas===mini,full=canvas===large,p=sim.player(),run=s.race;
+  function paint(canvas){
+    const small=canvas===mini,full=canvas===large,p=sim.player();
     const W=canvas.clientWidth,H=canvas.clientHeight;
     if(!W||!H)return;
     const ratio=min(devicePixelRatio||1,2.5);
@@ -115,10 +116,6 @@ function createAtlas(city,sim,onPin){
       origin=p;yaw=s.camera.yaw??p.yaw;
       const target=W/(p.flight&&p.airborne?581:p.kind==='boat'?370:p.kind?245+abs(p.speed)*2.73:162);
       miniScale=approach(miniScale,target,8,.05);k=miniScale;
-    }else if(course){
-      const xs=course.nodes.map(n=>n.x),zs=course.nodes.map(n=>n.z);
-      origin={x:(max(...xs)+min(...xs))/2,z:(max(...zs)+min(...zs))/2};
-      k=min(W/(max(...xs)-min(...xs)+168),H/(max(...zs)-min(...zs)+149));
     }else{
       map.x=clamp(map.x,-946,296);map.z=clamp(map.z,-575,575);
       scale=k;
@@ -130,6 +127,12 @@ function createAtlas(city,sim,onPin){
     c.save();
     c.translate(cx,cy);c.rotate(-yaw);c.scale(k,k);c.translate(-origin.x,-origin.z);
     c.drawImage(bg,-970,-600,1300,1200);
+    const {west,east,north,south}=bayLimits;
+    c.save();
+    c.strokeStyle='#ffcd72d1';c.lineWidth=1.63/k;
+    c.setLineDash([4/k,5/k]);
+    c.strokeRect(west,north,east-west,south-north);
+    c.restore();
     const mark=(obj,draw)=>{
       c.save();c.translate(obj.x,obj.z);c.rotate(yaw);c.scale(1/k,1/k);draw();c.restore();
     };
@@ -167,7 +170,6 @@ function createAtlas(city,sim,onPin){
         }
       }
     }
-    if(!run&&!course){
       if(!s.practice&&(small||k>1.18))for(let car of s.roster){
         if(car===s.vehicle||abs(origin.x-car.x)*k>W||abs(origin.z-car.z)*k>H)continue;
         c.save();c.translate(car.x,car.z);c.rotate(car.yaw);
@@ -180,28 +182,20 @@ function createAtlas(city,sim,onPin){
         c.moveTo(0,-4.6);c.lineTo(2.59,.16);c.lineTo(2.22,3.5);c.lineTo(-2.22,3.5);c.lineTo(-2.59,.16);
         c.closePath();c.fill();c.strokeStyle='#20444c';c.lineWidth=1;c.stroke();
       });
-    }
-    if(s.trip&&!course&&!run&&full){
+    if(s.trip&&full){
       const trip=s.trip;
       if(trip.stage==='pickup'||trip.stage==='boarding'){
         line(sim.network.path(trip.from,trip.to),3,'#78f2d984');
         mark(trip.to,()=>{fillCircle(6.25,'#0f2435');fillCircle(4.65,'#7bf4d6');fillCircle(2.26,'#183548')});
       }
     }
-    const path=course?course.nodes:s.route?.path;
-    if(s.tour&&!course){
-      const gates=skyTrail.slice(s.tour.index);
-      c.save();c.setLineDash([5,5]);line(gates,2,'#92e3f6a3');c.restore();
-      for(const gate of gates.slice(1))mark(gate,()=>{
-        fillCircle(3.7,'#102536');fillCircle(2.6,'#89dfef');
-      });
-    }
+    const path=s.route?.path;
     if(path){
-      const color=course||run||s.trip||s.rescue?'#7df3d9':'#ffb649';
+      const color=s.trip||s.rescue?'#7df3d9':'#ffb649';
       line(path,small?6:7,'#0a1726e0');line(path,small?3.34:4.46,color);
-      if(full&&k>1&&!run?.rival)for(const joint of path.slice(1,-1))if(joint.parkway==null)mark(joint,()=>fillCircle(2.45,'#fff4c9'));
+      if(full&&k>1)for(const joint of path.slice(1,-1))if(joint.parkway==null)mark(joint,()=>fillCircle(2.45,'#fff4c9'));
     }
-    if(!course&&!run&&s.route?.leg){
+    if(s.route?.leg){
       c.save();
       c.setLineDash([2.23/k,4.7/k]);
       line(s.route.leg,5.2,'#0a1726de');line(s.route.leg,2.93,'#ffce7a');
@@ -242,7 +236,7 @@ function createAtlas(city,sim,onPin){
         label(item.name,u,v,size,'center',colour);return;
       }
     }
-    if(!run&&!course)for(let item of sights){
+    for(let item of sights){
       if(s.waypoint?.name===item.name||small&&range2D(item,p)*k<20)continue;
       mark(item,()=>{
         const r=small?9:radius;
@@ -252,7 +246,7 @@ function createAtlas(city,sim,onPin){
         if(full&&k>.375)caption(item,r);
       });
     }
-    if(!course&&!run&&!s.practice&&(full||p.swim||p.kind==='boat')){
+    if(!s.practice&&(full||p.swim||p.kind==='boat')){
       for(const d of sunDiscs){
         if(s.profile.discs&d.mask||small&&range2D(d,p)*k<8)continue;
         mark(d,()=>{
@@ -264,14 +258,22 @@ function createAtlas(city,sim,onPin){
         });
       }
     }
-    if(!course&&!run&&s.parked&&s.waypoint!==s.parked&&range2D(s.parked,p)*k>17){
+    if(s.parked&&s.waypoint!==s.parked&&range2D(s.parked,p)*k>17){
       mark(s.parked,()=>{
         const radius=small?9:12;
         fillCircle(radius+1.4,'#0d2231');fillCircle(radius,'#a7efdc');
         c.scale(radius/13,radius/13);c.strokeStyle='#122a34';c.lineWidth=2.13;c.stroke(marks.car);
       });
     }
-    if(!course&&s.heat){
+    if(s.call)mark(s.call.witness,()=>{
+      const k=clamp(s.call.elapsed/s.call.duration);
+      fillCircle(6.83,'#1a2028');fillCircle(3.56,'#ffc250');
+      c.beginPath();c.arc(0,0,6.45,-PI/2,TAU*k-PI/2);c.lineWidth=1.82;c.strokeStyle='#ffc250';c.stroke();
+    });
+    for(const car of s.roster)if(car.bar&&car.route&&range2D(p,car)<94)mark(car,()=>{
+      fillCircle(4.7,'#172a3a');fillCircle(3.3,'#82bce6');fillCircle(1.54,'#fff6e7');
+    });
+    if(s.heat){
       if(!s.seen&&s.report)mark(s.report,()=>{
         const r=clamp(16+5*(s.elapsed-s.report.when),16,65)*k;
         c.strokeStyle='#85ceffb8';c.lineWidth=1.25;c.setLineDash([4,3]);
@@ -296,34 +298,11 @@ function createAtlas(city,sim,onPin){
         });
       }
     }
-    if(course||run){
-      const track=course||run.course;
-      if(course||full)for(let i=course?0:run.index;i<track.gates.length;i++){
-        if(track.gates[i].finish)continue;
-        mark(track.gates[i],()=>{fillCircle(3.6,'#182535');fillCircle(2,'#e8fff9')});
-      }
-      if(!course&&run.rival)mark(run.rival,()=>{
-        c.rotate(run.rival.yaw-yaw);c.scale(.722,.722);c.fillStyle='#ffac40';
-        c.strokeStyle='#341d06';c.lineWidth=3.4;c.stroke(arrow);c.fill(arrow);
-      });
-      if(!course&&run.ghost)mark(run.ghost,()=>{
-        c.rotate(run.ghost.yaw-yaw);c.scale(.795,.795);c.fillStyle='#e0e1f5bf';
-        c.strokeStyle='#122137';c.lineWidth=2;c.stroke(arrow);c.fill(arrow);
-      });
-      if(!course&&!run.done)mark(track.gates[run.index],()=>{
-        fillCircle(6.25,'#101f27');fillCircle(4.75,'#7ff4dd');fillCircle(2.2,'#18222a');
-      });
-      const first=track.nodes[0],last=track.nodes.at(-1);
-      if(course&&range2D(first,last)>5)mark(first,()=>{fillCircle(7,'#152632');fillCircle(4.9,'#fff')});
-      mark(last,()=>{
-        fillCircle(11.9,'#121d25');
-        for(let i=-2;i<2;i++)for(let j=-2;j<2;j++)if((i+j)%2===0){c.fillStyle='#fff';c.fillRect(4*i,4*j,4,4)}
-      });
-    }else if(s.waypoint)mark(s.waypoint,()=>{
+    if(s.waypoint)mark(s.waypoint,()=>{
       c.translate(0,-9);c.fillStyle=s.trip||s.rescue?'#7bf4d6':'#ffb649';c.strokeStyle='#1a1c26';c.lineWidth=3.51;c.stroke(pinPath);c.fill(pinPath);
       fillCircle(2.87,'#172033',0,-3);
     });
-    if(!course)mark(p,()=>{
+    mark(p,()=>{
       c.rotate((p.kind?p.yaw:s.camera.yaw??p.yaw)-yaw);
       if(small)c.scale(.846,.846);
       const icon=p.rotor?marks.heli:p.flight?marks.plane:arrow;
@@ -341,13 +320,13 @@ function createAtlas(city,sim,onPin){
       };
       const [x,z]=edge(-yaw,10);
       fillCircle(8.65,'#0d1927ec',x,z);label('N',x,z+.44,9);
-      const target=run?run.course.gates[run.index]:s.waypoint;
+      const target=s.waypoint;
       if(target){
         const bearing=headingTo(p,target)-yaw;
         const [u,v,d]=edge(bearing,7.5);
         if(range2D(target,p)*k>d+3){
           c.save();c.translate(u,v);c.rotate(bearing);c.scale(.58,.58);
-          c.strokeStyle='#152031';c.lineWidth=4;c.stroke(arrow);c.fillStyle=run||s.trip||s.rescue?'#70ffe5':'#ffb649';c.fill(arrow);c.restore();
+          c.strokeStyle='#152031';c.lineWidth=4;c.stroke(arrow);c.fillStyle=s.trip||s.rescue?'#70ffe5':'#ffb649';c.fill(arrow);c.restore();
         }
       }
     }
@@ -381,7 +360,7 @@ function createAtlas(city,sim,onPin){
   large.onpointerup=large.onpointercancel=large.onlostpointercapture=e=>{
     if(!pointers.has(e.pointerId))return;
     pointers.delete(e.pointerId);previous=centroid();
-    if(e.type!=='pointerup'||pan||s.race||s.trip||s.rescue||s.tour)return;
+    if(e.type!=='pointerup'||pan||s.trip||s.rescue)return;
     const q=local(e),x=map.x+q.x/scale,z=map.z+q.z/scale;
     const text=labels.find(d=>abs(q.x-d.x)<=d.a&&abs(q.z-d.z)<=d.b);
     if(text){onPin(text.item.x,text.item.z,text.item);return}
@@ -390,5 +369,5 @@ function createAtlas(city,sim,onPin){
       sights.filter(v=>hypot(x-v.x,z-v.z)*scale<17).sort((a,b)=>hypot(a.x-x,a.z-z)-hypot(b.x-x,b.z-z))[0];
     onPin(x,z,site);
   };
-  return {overview,locate,zoom,refresh:()=>paint(large),radar:()=>paint(mini),course:trial=>paint($('course'),trial)};
+  return {overview,locate,zoom,refresh:()=>paint(large),radar:()=>paint(mini)};
 }

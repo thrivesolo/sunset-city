@@ -26,7 +26,7 @@ test('all four helipads have a curb, walking leg, open boarding point and rotor 
     assert.ok(!city.seats.some(o=>range2D(helipads[i],o)<7.38));
   }
   assert.deepEqual(p.body.g.parts.map(a=>a[2]),[51,52]);
-  assert.ok(!sim.practiceArrival()&&!sim.trail.start());
+  assert.ok(!sim.practiceArrival());
   assert.equal(sim.state.vehicle,p);
 });
 

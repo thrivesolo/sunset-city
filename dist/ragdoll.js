@@ -83,7 +83,20 @@ function newFall(p,hit,c){
   const action=p.airborne?'jump':p.crouch?'crouch':p.dodge>0?'dodge':'walk';
   const phase=p.airborne?clamp(.5-p.vy/11.66)*TAU:p.dodge>0?(1-p.dodge/.55)*TAU:(p.motion??p.phase??0);
   const pace=seed?(p.moving?1:0):p.gait*(1+p.run);
-  const q=captureFigure(seed,phase,pace,action).rig.points;
+  // Retain the raised arms and actual supporting leg on the first free
+  // frame. A walker’s normal cruising pace is not their velocity in a fight.
+  const fight=p.defending?.phase==='fight'?p.defending:p.stance;
+  const attack=p.counter||p.strike;
+  let pose;
+  if(attack){
+    const u=attack.t<attack.contact?.392*attack.t/attack.contact:
+      .392+.608*(attack.t-attack.contact)/(attack.duration-attack.contact);
+    pose=captureFigure(seed,TAU*clamp(u),attack.side,attack.hook?'hook':'cross');
+  }else if(fight){
+    const moving=fight.gait>.42;
+    pose=captureFigure(seed,fight.steps,moving?fight.direction||1:0,moving?'shuffle':fight.cover>.5?'cover':'guard');
+  }else pose=captureFigure(seed,phase,pace,action);
+  const q=pose.rig.points;
   const sn=sin(p.yaw),cs=cos(p.yaw),floorY=seed?ground(p.x,p.z):p.y;
   const speed=hit.closing,side=Math.sign(hit.u)||(seed%2?1:-1);
   const scoop=c&&hit.front&&speed>8.2&&abs(hit.u)<roadVehicles[c.kind].width*.94;
@@ -97,7 +110,8 @@ function newFall(p,hit,c){
     n.inv=part==='hips'||part==='chest'?.24:part==='hip'||part==='shoulder'?.47:part==='head'?.65:1;
     const factor=clamp(y/1.72),dv=c?min(29,speed)*(scoop?.98-.393*factor:.76-.39*factor):.19+factor*3.7;
     const lateral=c?(scoop?side*min(5.8,1.51+speed*.057):side*.91)*(1.43-.81*factor):x*1.6;
-    const vx=seed?sn*p.pace:p.vx,vz=seed?-cs*p.pace:p.vz;
+    const speedBefore=fight||attack?0:p.pace;
+    const vx=seed?sn*speedBefore:p.vx,vz=seed?-cs*speedBefore:p.vz;
     const lift=c?(scoop?1.32-3.43*factor:min(4.3,1.13+speed*.103)):hit.lift;
     n.v=[vx+hit.nx*dv-hit.nz*lateral,(p.vy||0)+lift,vz+hit.nz*dv+hit.nx*lateral];
     n.old=n.slice();
@@ -189,7 +203,7 @@ function stepFall(p,dt,physics,cars,sound){
   const vehicles=[];
   for(const c of cars)if(abs(c.x-p.x)<5.7&&abs(c.z-p.z)<5.7){
     vehicles.push({c,sn:sin(c.yaw),cs:cos(c.yaw),width:roadVehicles[c.kind].width,
-      roof:c.kind==='bike'?1.024:c.kind==='suv'?1.86:c.kind==='sport'?1.31:1.49,hood:hoodHeight(c)});
+      roof:vehicleRoof(c),hood:hoodHeight(c)});
   }
   if(!p.seed&&!land(p.x,p.z)&&p.y<.18){
     // Crossing the water line hands the actor back to the swim controller.

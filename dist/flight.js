@@ -290,106 +290,11 @@ function flightDynamics(plane,physics,state,sound,notify,bump,reset){
   return {step};
 }
 
-// A coastal route that starts and ends over the eastern bay. Each checkpoint
-// is an actual disc in space. A near miss cannot trigger the next checkpoint.
-const skyTrail=[
-  [68,43,254,'Coral Beach'],[35,57,369,'South Point'],[-112,71,382,'Sandbar'],
-  [-306,75,319,'Palms'],[-497,68,227,'Azure bridge'],[-633,59,53,'Airfield'],
-  [-603,77,-131,'Port Azure'],[-467,108,-257,'North channel'],[-291,127,-349,'Skyline'],
-  [-78,129,-371,'Heights'],[119,91,-287,'Blue shelf'],[167,66,-96,'Sundial'],
-  [145,46,108,'Home stretch']
-].map(([x,y,z,name],i,pts)=>{
-  const a=pts[i-1]||[petrelStart.x,0,petrelStart.z],b=pts[i+1]||pts[i];
-  const u=b[0]-a[0],v=b[2]-a[2],d=hypot(u,v);
-  return {x,y,z,name,dx:u/d,dz:v/d,angle:atan2(u,v),marine:true,gate:i};
-});
-const skyRadius=31.5;
-function gateScore(a,b,g){
-  const side=p=>(p.x-g.x)*g.dx+(p.z-g.z)*g.dz;
-  const before=side(a),after=side(b);
-  if(before*after>0||abs(after-before)<.000001)return Infinity;
-  const t=-before/(after-before);
-  return hypot(mix(a.x,b.x,t)-g.x,mix(a.z,b.z,t)-g.z,mix(a.y,b.y,t)-g.y);
-}
-function airRing(g,lit){
-  const n=80,hot=lit?'!#ffae2d':'*#3ec6eb',cold=lit?'!#fff4bd':'*#94e1ed';
-  const at=(a,r,z=0)=>[r*sin(a),r*cos(a),z];
-  for(let i=0;i<n;i++){
-    const a=i*TAU/n,b=(i+.892)*TAU/n;
-    if(!lit&&i%2)continue;
-    const r=skyRadius;
-    g.rod(at(a,r),at(b,r),lit?.422:.287,lit?.422:.287,i%5===0?cold:hot,5);
-    if(i%10===0){
-      const v=at(a,r-3.11),w=at(a-.062,r-.51),u=at(a+.062,r-.51);
-      g.tri(v,w,u,cold);
-      if(lit)(g.bulbs??=[]).push([...at(a,r),4.6,1,.767,.176,.91]);
-    }
-  }
-}
-function airTrial(state,setWaypoint,notify,sound){
-  const profile=state.profile;
-  let p;
-  function start(){
-    if(!state.vehicle?.flight||state.vehicle.rotor||state.tour||state.vehicle.flight.impact||state.heat)return false;
-    p=state.vehicle;p.flight.practice=false;
-    state.tour={index:0,time:0,backup:state.waypoint,close:false,marks:0,
-      from:{x:p.x,y:p.y,z:p.z},approach:0};
-    setWaypoint(skyTrail[0]);sound.cue?.('count');
-    notify('Sky Trail  ·  Enter the first ring to start');
-    return true;
-  }
-  function cancel(message='Sky Trail ended'){
-    if(!state.tour)return;
-    const previous=state.tour.backup;
-    state.tour=null;setWaypoint(previous);
-    if(message)notify(message);
-  }
-  function update(dt){
-    const run=state.tour;
-    if(!run)return;
-    if(state.vehicle!==p||p.flight.impact){cancel('');return}
-    const {from,index}=run,next=skyTrail[index];
-    if(index>0)run.time+=dt;
-    const gap=gateScore(from,p,next);
-    const distance=hypot(p.x-next.x,p.y-next.y,p.z-next.z);
-    if(p.airborne&&gap<=skyRadius){
-      run.marks+=+(gap<11);
-      run.index++;
-      if(run.index===skyTrail.length){
-        const best=!profile.flyby||run.time<profile.flyby,first=!profile.flyby;
-        if(best)profile.flyby=run.time;
-        state.skill.dirty=true;
-        sound.cue?.('best');
-        cancel('Sky Trail  ·  '+elapsedText(run.time)+(first?'  ·  Sunburst unlocked':best?'  ·  Best time':''));
-        return;
-      }
-      run.close=false;run.approach=0;
-      sound.cue?.('arrive');setWaypoint(skyTrail[run.index]);
-      notify(run.index===1?'Clock started':gap<11?'Centre pass  ·  '+run.marks:next.name+'  ·  Clear');
-    }else if(distance<75)run.close=true;
-    else if(run.close){
-      run.close=false;run.approach=5.1;notify('Missed ring  ·  Circle back');
-    }
-    run.approach=max(0,run.approach-dt);
-    from.x=p.x;from.y=p.y;from.z=p.z;
-  }
-  function draw(out,getG){
-    if(!state.tour)return;
-    for(let i=0;i<2;i++){
-      const target=skyTrail[state.tour.index+i];
-      if(!target)break;
-      const g=getG(i?'next air ring':'air ring',g=>airRing(g,!i));
-      const obj=baseObject(g,target.x,target.z,target.angle,target.y,36,471);
-      obj.flat=true;out.push(obj);
-    }
-  }
-  return {start,cancel,update,draw};
-}
 function airRoute(player,target){
   const path=[player,target];
   const meters=range2D(player,target),turn='finish';
   const bearing=headingTo(player,target),angle=nearAngle(player.yaw,bearing);
   const cue=abs(angle)>1.931?'Turn back':abs(angle)>.238?(angle>0?'Bank right':'Bank left'):
-    target.gate!==undefined&&abs(target.y-player.y)>15?(target.y>player.y?'Climb':'Descend'):'Straight ahead';
+    'Straight ahead';
   return {path,meters,distance:meters,street:cue,turn,angle};
 }

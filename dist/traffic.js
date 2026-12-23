@@ -20,7 +20,10 @@ function turnSignal(c,side,time,automatic=false){
 }
 function visibleSignal(c,time,active=false,route=null){
   let side=c.indicator||0;
-  if(c.route&&!c.recovering){
+  if(c.curb&&!c.recovering){
+    const phase=c.curb.phase;
+    side=phase==='pulling'?1:phase==='merging'||phase==='waiting'?-1:2;
+  }else if(c.route&&!c.recovering){
     const r=c.route;
     const remaining=r.inlet.l-r.along;
     side=r.pass?(r.along<r.pass.at-6?1:r.along>r.pass.at+4?-1:0):remaining<31?r.turn:0;
@@ -51,7 +54,7 @@ function updateSignal(c,s,sound){
 function cruiseControl(car,input,s,network,physics){
   const hold=car.cruiseHold;
   car.cruise='';car.cruiseHold=false;car.cruiseTarget=0;
-  if(!input.fast||input.brake>.01||input.handbrake||s.practice||s.race||
+  if(!input.fast||input.brake>.01||input.handbrake||s.practice||
      car.airborne||car.overturned||car.tumble||car.speed<-.18||s.heat)return;
   const speed=max(0,car.speed),sn=sin(car.yaw),cs=cos(car.yaw),cfg=roadSpec(car);
   const road=roadSurface(car.x,car.z),limit=road==='asphalt'?15.65:road==='sand'?6.2:7.8;
@@ -152,7 +155,43 @@ function cornerTime(t){
   const x=clamp(t)*64,i=min(63,floor(x));
   return mix(cornerTable[i],cornerTable[i+1],x-i);
 }
+// A simple broad phase shared by drivers and the people at a kerb.
+// Cells exceed the longest (39 m) sight test by more than any car can
+// travel during the step. Reuse the buckets instead of allocating a new
+// roster around each driver. The exact lane and bumper tests still run.
+function trafficGrid(roster,crowd){
+  const cells=new Map(),crossers=[];
+  let epoch=0;
+  const key=(x,z)=>floor(x/44)*128+floor(z/44);
+  function bucket(id){
+    let b=cells.get(id);
+    if(!b)cells.set(id,b={cars:[],around:[],epoch:-1});
+    return b;
+  }
+  function prepare(){
+    epoch++;crossers.length=0;
+    for(const b of cells.values())b.cars.length=0;
+    for(const c of roster)bucket(key(c.x,c.z)).cars.push(c);
+    for(const w of crowd)
+      if(w.requestWalk||w.crossing||w.reaction||w.flee>0||w.inRoad)crossers.push(w);
+  }
+  function near(x,z){
+    if(!epoch)return roster;
+    const id=key(x,z),b=bucket(id);
+    if(b.epoch!==epoch){
+      b.epoch=epoch;b.around.length=0;
+      for(let i=-128;i<=128;i+=128)for(let j=-1;j<=1;j++){
+        const slot=cells.get(id+i+j);
+        if(slot)for(const c of slot.cars)b.around.push(c);
+      }
+    }
+    return b.around;
+  }
+  return {prepare,near,get walkers(){return epoch?crossers:crowd}};
+}
+
 function trafficSystem(network,roster,crowd,random){
+  const grid=trafficGrid(roster,crowd);
   const lane=2.13,corner=9.45,locks=new Map();
   function laneInfo(a,b){
     const l=range2D(a,b),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;
@@ -169,11 +208,11 @@ function trafficSystem(network,roster,crowd,random){
     if(straight&&random()<.54)return straight;
     return options[floor(random()*options.length)]||a;
   }
-  function segment(route,a,b,start){
+  function segment(route,a,b,start,option=null){
     // A single curved link connects the two south entrances. Its tangents
     // at both junctions are straight, so other cars can reserve and merge
     // using exactly the same crossing rules as at every city intersection.
-    const c=choose(a,b),arc=opposite(a)===b;
+    const c=option||choose(a,b),arc=opposite(a)===b;
     const inlet=arc?{x:b.x+lane,z:b.z+keyway.total,dx:0,dz:-1,l:keyway.total}:laneInfo(a,b);
     const exit=opposite(b)===c?{x:b.x-lane,z:b.z,dx:0,dz:1}:laneInfo(b,c);
     route.parkway=arc?(a===east?1:-1):0;
@@ -201,6 +240,12 @@ function trafficSystem(network,roster,crowd,random){
     segment(route,a,b,i===0?24:i===1?34:i===2?57:19+random()*(range2D(a,b)-38));
     const {x,z,dx,dz}=route.inlet;
     return {route,x:x+dx*route.along,z:z+dz*route.along,yaw:atan2(dx,-dz)};
+  }
+  function arrival(a,b,t,v){
+    const route={v,style:clamp((v-8.2)/6.37),reaction:0};
+    segment(route,a,b,t);
+    const car={route};pose(car);
+    return car;
   }
   function coastal(i){
     const route={v:12.1+.6*(i%5),style:.48+.065*(i%5),reaction:0};
@@ -253,6 +298,9 @@ function trafficSystem(network,roster,crowd,random){
   }
   function pose(c){
     const r=c.route,{inlet:a,along:t,entry:p,control:q,end:k}=r;
+    if(c.curb&&!r.pass&&abs(t-c.curb.stop)<curbBend){
+      curbPose(c,r,t);return;
+    }
     if(r.parkway&&t<a.l-corner){
       const d=r.parkway,q=keyway.point(d>0?t:a.l-t,d*lane);
       c.x=q.x;c.z=q.z;c.y=q.y;c.yaw=q.yaw+(d>0?0:PI);
@@ -281,14 +329,31 @@ function trafficSystem(network,roster,crowd,random){
     let holder=locks.get(intersection);
     if(holder){holder.delete(c);if(!holder.size)locks.delete(intersection)}
   }
+  // Leave a full car length beyond the zebra crossing. Cars already in
+  // the turn each need a place too. A freely moving lane can keep going.
+  function exitAvailable(r,other){
+    let space=21.96;
+    if(other)for(const q of other)if(q.route?.c===r.c)space+=6.4;
+    for(const q of grid.near(r.b.x,r.b.z)){
+      const ahead=q.route;
+      if(ahead?.a!==r.b||ahead.b!==r.c||q.recovering||q.speed>4.75)continue;
+      if(q.curb&&abs(q.curb.stop-ahead.along)<3.81&&q.curb.phase!=='merging')continue;
+      if(ahead.along+q.speed*2.22<space)return false;
+    }
+    return true;
+  }
   function reserve(c){
     let r=c.route,other=locks.get(r.b);
-    if(other?.has(c)&&(r.inlet.l-r.along<15.71||c.speed>1.47))return true;
+    // The preferred stop is ~15.90 m from the centre. Once the leading
+    // driver has permission to move, keep that decision from the first
+    // few millimetres of acceleration. Otherwise the same walker and car
+    // can both give way, miss the green and repeat on the next cycle.
+    if(other?.has(c)&&(r.inlet.l-r.along<16.46||c.speed>1.47))return true;
     // Hold at the entry line, including when the occupied crosswalk is
     // around the bend at the far end of this car's turn.
     // A turn onto the near lane may start once the pedestrian is safely
     // across that lane. The far lane remains reserved for the full walk.
-    for(let w of crowd){
+    for(let w of grid.walkers){
       if(!(w.requestWalk||w.crossing)||!crossesWalk(r,w.column,w.junction,w.side))continue;
       const exiting=r.turn&&r.a.x===w.column;
       if(w.requestWalk&&exiting)return false;
@@ -309,16 +374,28 @@ function trafficSystem(network,roster,crowd,random){
       if(route.a===r.a||opposing&&r.turn>=0&&route.turn>=0)continue;
       return false;
     }
+    if(!exitAvailable(r,other))return false;
+    // Leave a gap in a steady stream at an unsignalled junction. The
+    // driver at the head of a side street should eventually get a turn.
+    if(!r.signal){
+      for(const q of grid.near(r.b.x,r.b.z)){
+        const t=q.route;
+        if(t?.b!==r.b||t.a===r.a||q.blocked<11.6||q.blocked<=c.blocked||q.committed)continue;
+        if(t.inlet.l-t.along>16.54||!exitAvailable(t,other))continue;
+        const opposed=t.inlet.dx*r.inlet.dx+t.inlet.dz*r.inlet.dz<-.995;
+        if(!opposed||t.turn<0||r.turn<0)return false;
+      }
+    }
     if(r.signal||c.blocked<18||r.turn>=0){
       // A vehicle that missed a full light cycle gets priority over a
       // newly arrived opposing turn, once the crosswalk is clear.
-      for(const q of roster){
+      for(const q of grid.near(r.b.x,r.b.z)){
         if(q===c||q.route?.b!==r.b||q.route.a===r.a)continue;
         if(q.route.turn<0){
           if(q.blocked<18||q.blocked+1<c.blocked||r.turn<0&&c.blocked>=18)continue;
         }else if(!r.signal||r.turn>=0||q.blocked<max(24,c.blocked+1.01))continue;
         const a=q.route.inlet;
-        if(a.l-q.route.along<16.5&&a.dx*r.inlet.dx+a.dz*r.inlet.dz<-.995)return false;
+        if(a.l-q.route.along<16.5&&a.dx*r.inlet.dx+a.dz*r.inlet.dz<-.995&&exitAvailable(q.route,other))return false;
       }
     }
     other.add(c);c.committed=r.b;return true;
@@ -335,6 +412,15 @@ function trafficSystem(network,roster,crowd,random){
       limit+=min(3.12,3.12*clamp((end-43)/36));
     }
     let gap=Infinity;
+    const curb=c.curb;
+    if(curb&&!route.pass){
+      if(curb.phase==='pulling'){
+        const space=max(0,curb.stop-route.along);
+        limit=min(limit,sqrt(6.51**2+max(0,space-curbBend)*brake*1.46));
+        gap=space;
+      }else if(curb.phase==='merging')limit=min(limit,7.15);
+      else gap=0;
+    }
     const left=route.inlet.l-route.along,stopLine=left-15.82;
     // The front bumper extends 2.302 m from the origin. Measure the
     // crossing at the painted line, with 27 cm of stopping clearance.
@@ -346,6 +432,26 @@ function trafficSystem(network,roster,crowd,random){
     }
     if(left>corner&&left<48){
       const phase=route.signal?signalState(route.signal,t):2;
+      // A local waiting to turn across traffic may decide to carry on
+      // down this street and take the next turn. Change the route only
+      // while stopped at red, never while committed or inside the bend.
+      if(route.turn&&phase===0&&c.blocked>13.5&&left<16.5&&!c.committed&&!route.parkway){
+        const {a,b,inlet}=route;
+        const straight=b.next.find(q=>q!==a&&abs(q.x-b.x-inlet.dx*96)<.1&&abs(q.z-b.z-inlet.dz*96)<.1);
+        if(straight)segment(route,a,b,route.along,straight);
+      }
+      // At a stop without signals, take an open side street if the
+      // current exit has stayed backed up for an entire queue cycle.
+      if(!route.signal&&!c.committed&&!route.parkway&&left<16.5&&c.blocked>19&&
+         !exitAvailable(route,locks.get(route.b))){
+        const {a,b}=route;
+        for(const next of b.next){
+          if(next===a||next===route.c||opposite(b)===next)continue;
+          if(exitAvailable({b,c:next},locks.get(b))){
+            segment(route,a,b,route.along,next);break;
+          }
+        }
+      }
       const stopRoom=c.speed*c.speed/(2*brake)+c.speed*.32;
       // Commit once, at the transition. Reconsidering every tick as the
       // car slows for a turn can switch a late go decision to a panic stop.
@@ -362,14 +468,14 @@ function trafficSystem(network,roster,crowd,random){
       const red=left>=atLine&&phase!==2&&!route.amber;
       const check=max(6.6,stopRoom+1.61);
       if(red||stopLine<check&&!reserve(c)){
-        gap=max(0,stopLine);
+        gap=min(gap,max(0,stopLine));
         if(red&&left>=atLine)unlock(c);
       }
     }
     const avoid=other=>{
       if(other===c||abs(other.z-c.z)>39||abs(other.x-c.x)>39)return;
       if(abs(other.y-c.y)>3.44)return;
-      if(!route.parkway&&stationaryWreck(other)){
+      if(!curb&&!route.parkway&&stationaryWreck(other)){
         if(route.pass?.wreck===other)return;
         if(!route.pass){
           const clearance=wreckClearance(c,other,ped,police);
@@ -379,6 +485,13 @@ function trafficSystem(network,roster,crowd,random){
       const following=other.recovering?null:other.route;
       if(following?.a===route.a&&following.b===route.b&&following.along>route.along){
         const g=following.along-route.along;
+        if(curb&&curb.phase!=='merging'&&abs(curb.stop-route.along)<3.81)return;
+        // Let following traffic pass when the entire vehicle has
+        // cleared the lane. Reserve headway when it signals to merge.
+        if(!curb&&other.curb){
+          if(other.curb.phase==='merging')gap=min(gap,max(0,g-6.51));
+          else if(abs(other.curb.stop-following.along)<3.81)return;
+        }
         if(g<8.82)gap=min(gap,max(0,g-6.24));
       }
       const x=other.x-c.x,z=other.z-c.z,long=x*dx+z*dz;
@@ -397,7 +510,7 @@ function trafficSystem(network,roster,crowd,random){
       }
       if(long<margin-.62)gap=0;
     };
-    for(const car of roster)avoid(car);
+    for(const car of grid.near(c.x,c.z))avoid(car);
     for(const car of police)avoid(car);
     if(route.pass){
       limit=min(limit,5.62);
@@ -425,7 +538,7 @@ function trafficSystem(network,roster,crowd,random){
         gap=min(gap,max(0,long-3.85));
     }
 
-    for(const w of crowd)if((w.crossing||w.reaction||w.flee>0)&&abs(w.x-c.x)<18&&abs(w.z-c.z)<18)pedestrian(w);
+    for(const w of grid.walkers)if((w.crossing||w.reaction||w.flee>0||w.inRoad)&&abs(w.x-c.x)<18&&abs(w.z-c.z)<18)pedestrian(w);
     for(const car of police)if(car.walker)pedestrian(car.walker);
     // A driver can brake for someone in the road but cannot stop in one
     // frame when a runner steps in front. Keep the hard limit for signals.
@@ -440,7 +553,7 @@ function trafficSystem(network,roster,crowd,random){
       route.reaction=max(0,route.reaction-dt);
       if(c.speed<.38)limit=0;
     }
-    c.blocked=limit<.1?c.blocked+dt:0;
+    c.blocked=limit<.1&&(!curb||curb.phase==='pulling'||curb.phase==='merging')?c.blocked+dt:0;
     const before=c.speed;
     const demand=clamp((limit-c.speed)/dt,-10.11*(1-.13*wet),accel);
     const rise=demand>0?9.72:21.3;
@@ -475,26 +588,30 @@ function trafficSystem(network,roster,crowd,random){
     // Give up a stale approach lock when e.g. a parked car blocks the road.
     if(c.blocked>2&&route.along<route.inlet.l-corner)unlock(c);
   }
-  return {spawn,coastal,update,unlock};
+  return {spawn,coastal,arrival,update,unlock,grid};
 }
 
 // Walkers keep to the sidewalk or the marked crossing and step aside for a
 // fast vehicle. Their path is independent of the player's viewing direction.
-function pedestrianSystem(crowd,roster,collision){
+function pedestrianSystem(crowd,roster,collision,grid){
   // Group neighbors by pavement, once. Opposite flows keep to their right.
-  const paths=crowd.map(w=>{
+  function path(w){
     const column=roadsX.reduce((a,b)=>abs(b-w.base)<abs(a-w.base)?b:a);
     const peers=crowd.filter(q=>q!==w&&abs(q.base-w.base)<4);
     w.side=Math.sign(w.base-column);w.column=column;
     return {w,column,peers,side:w.side};
-  });
-  return function moveCrowd(player,dt,time,horn){
+  }
+  const paths=crowd.map(path);
+  function moveCrowd(player,dt,time,horn){
     const incidents=[];
     for(const car of roster)if(stationaryWreck(car))incidents.push(car);
     for(const person of crowd)if(person.reaction?.action==='impact')incidents.push(person);
     if(player.reaction?.action==='impact')incidents.push(player);
     for(let {w,column,peers,side} of paths){
       if(w.reaction)continue;
+      if(w.calling||w.threat||w.defending||w.watching?.t>=0){
+        w.moving=false;w.gait=approach(w.gait??1,0,15,dt);continue;
+      }
       w.immune=max(0,(w.immune||0)-dt);
       w.flee=max(0,(w.flee||0)-dt);
       w.dodge=max(0,(w.dodge||0)-dt);
@@ -511,6 +628,7 @@ function pedestrianSystem(crowd,roster,collision){
       const crossing=w.loop===undefined&&abs(junction)<w.limit&&across<0&&across>-768&&(across<-576||across>-384||bridges.includes(junction));
       let stop=false;
       const atCurb=crossing&&offset>=9.72&&offset<10.94;
+      const waiting=crossing&&offset>=9.72&&offset<13.8;
       // Look once at a nearby crash or fall. People in a crosswalk finish
       // crossing before they stop. Stagger each witness's response slightly.
       let scene=null,nearest=9.4;
@@ -538,15 +656,20 @@ function pedestrianSystem(crowd,roster,collision){
           if(w.curbWait>4.24&&(!stop||signalState(lamp,time+.86)===2&&signalState(lamp,time)===0))
             w.requestWalk=true;
         }
-        for(const c of roster){
+        for(const c of grid?grid.near(column,junction):roster){
           const r=c.route;
+          // A driver from this side may queue *past* the stripes while
+          // waiting to finish a turn. Their junction lock still belongs
+          // to them, but the crosswalk behind the rear bumper is clear.
+          if(r&&!c.recovering&&r.b.x===column&&r.b.z===junction&&
+              r.inlet.dx*side<-.99&&(w.x-c.x)*side>3.14)continue;
           if(r&&crossesWalk(r,column,junction,side)){
             const approach=r.inlet.l-r.along;
             // If turns have missed a green phase, hold
             // fresh arrivals on the curb for the first seconds of green.
             // Never interrupt a pedestrian already in the crossing.
             if(signal&&r.turn&&r.a.x===column&&approach<16.42&&c.blocked>16.42&&
-               w.curbWait<18.81&&signalClock({x:column,z:junction},time+1.081)<3.62){
+               w.curbWait<9.91&&signalClock({x:column,z:junction},time+1.081)<3.62){
               w.requestWalk=false;stop=true;break;
             }
             // A car held just short of the painted stop bar can yield.
@@ -556,11 +679,15 @@ function pedestrianSystem(crowd,roster,collision){
           // Release the crosswalk after a turning car's rear bumper clears
           // it. Applying the full approach buffer to departing traffic can
           // consume the whole walk phase even after the crossing is clear.
+          // A vehicle travelling parallel to the crossing, one or two
+          // lanes away, cannot reach the stripes unless it turns. The
+          // route check above already covers a turn into this crossing.
+          if(r&&!c.recovering&&abs(r.inlet.dz)>.99&&abs(c.x-w.x)>5.4)continue;
           const passed=r&&!c.recovering&&(c.x-w.x)*side>3.04&&r.inlet.dx*side>.99;
           if(!passed&&abs(c.z-junction)<8.86&&abs(c.x-w.x)<(abs(c.speed)>1.47?10:2.89)){stop=true;break}
         }
       }
-      w.curbWait=stop?(w.curbWait||0)+dt:0;
+      w.curbWait=waiting&&!w.crossing?(w.curbWait||0)+dt:0;
       // Predict a sweep through this pedestrian's path. A passing car on
       // the roadway should not send everybody on the sidewalk running.
       const car=player.kind&&player.kind!=='boat',nearCar=car&&d<4.1;
@@ -578,7 +705,7 @@ function pedestrianSystem(crowd,roster,collision){
         }
       }
       const urgent=w.flee>0;
-      const pace=urgent?3.94:crossing&&inStreet?max(1.84,w.pace):w.pace;
+      const pace=urgent?3.94:crossing&&(inStreet||w.crossing||waiting&&!stop&&w.curbWait>2.1)?max(2.039,w.pace):w.pace;
       // Aim through the crosswalk itself. Staying on the sidewalk's center
       // line would take a pedestrian right through a waiting car's front bumper.
       // Turn onto Baywalk a few metres later. Its pair of light posts
@@ -587,7 +714,7 @@ function pedestrianSystem(crowd,roster,collision){
         clamp((16.38-abs(offset))/5.24):clamp((20-abs(offset))/8.45);
       // Both walking directions bend around the Mirage planters together.
       // Independently sidestepping here can trap two groups head-on.
-      const beds=column===0&&side<0?min(abs(w.z-55.18),abs(w.z-74.82)):Infinity;
+      const beds=column===0&&side<0?min(abs(w.z-52.692),abs(w.z-77.308)):Infinity;
       const lane=mix(w.base,column+side*11.24,scale)-w.dir*.416+.53*ease01(clamp((5.51-beds)/2.85));
       let vz=stop?0:w.dir*pace;
       let vx=clamp((lane-w.x)*2.13,-1.58,1.58);
@@ -648,7 +775,22 @@ function pedestrianSystem(crowd,roster,collision){
       if(w.talking&&!w.crossing&&!urgent&&!w.dodge&&!player.kind&&(!crossing||!inStreet&&!atCurb)){
         vx=vz=0;w.yaw=smoothTurn(w.yaw,headingTo(w,player),6.9,dt);
       }
-      if(d<18&&!player.kind&&d<.97)vx=Math.sign(w.x-player.x||1)*1.7;
+      // Read the person in the walking lane early. Pass on the usual
+      // side, leaving room for an oncoming neighbour to use the other.
+      // Respect a pause to talk, a confrontation or a deliberate sprint.
+      if(!player.kind&&!player.swim&&d<3.17&&!urgent&&!w.wait&&!w.talking&&
+         abs(player.y-ground(w.x,w.z))<1.06){
+        const along=(player.z-w.z)*w.dir,offset=w.x-player.x;
+        if(along>-.76&&abs(offset)<1.084&&player.speed<4.14){
+          const side=abs(offset)>.676?Math.sign(offset):-w.dir;
+          const ahead=clamp(along,-.12,.691)*w.dir;
+          const pick=k=>clear(player.x+.808*k,w.z+ahead,.289);
+          const aim=pick(side)?side:pick(-side)?-side:Math.sign(offset)||side;
+          const pull=ease01((3.17-d)/1.77);
+          vx=mix(vx,clamp((aim*.88-offset)*3.57,-2.04,2.04),pull);
+          if(along>0&&along<.84&&abs(offset)<.562)vz*=clamp((along-.418)/.424);
+        }else if(d<.911&&player.speed<4.14)vx=Math.sign(offset||-w.dir)*1.7;
+      }
       // A last-moment sidestep around a bench can override the normal
       // following speed. Keep the tangential motion and trim only the
       // component that would push this walker through a neighbour.
@@ -692,5 +834,11 @@ function pedestrianSystem(crowd,roster,collision){
       const focus=urgent||w.startle?player:scene&&w.attention>0?scene:d<4.8?player:null;
       w.look=approach(w.look||0,focus?clamp(nearAngle(w.yaw,headingTo(w,focus)),-.81,.81):0,7,dt);
     }
+  }
+  moveCrowd.add=w=>{
+    const entry=path(w);
+    for(const q of paths)if(entry.peers.includes(q.w))q.peers.push(w);
+    crowd.push(w);paths.push(entry);
   };
+  return moveCrowd;
 }

@@ -9,7 +9,7 @@ const source=scripts.map(read).join('\n;\n');
 function load(extra=''){
   return Function(source+'\nreturn {game,worldData,chassis,ground,land,createCollisionWorld,driveVehicle,'+
     'drivetrain,roadSurface,approachDistance,roadGrip,resetDynamics,cruiseControl,makeRoadNetwork,signalState,'+
-    'driverHistory,nearAngle,headingTo,clamp,runCatalog,garageModels,tyreTracks,range2D,'+extra+'};')();
+    'driverHistory,nearAngle,headingTo,clamp,garageModels,tyreTracks,range2D,'+extra+'};')();
 }
 const api=load(),dt=1/90;
 const street=api.createCollisionWorld({bounds:[],ramps:[]});

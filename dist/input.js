@@ -1,33 +1,33 @@
 'use strict';
 const controlGuide={
   keys:[
-    ['Drive or move','W A S D'],['Move or steer','Arrow keys'],['Brake, then reverse','S'],['Handbrake or jump','Space'],
-    ['Cruise, follow parkway bends','Shift'],['Kite 9 wheelie','W + Space'],['Motorcycle rear brake','Space'],['Crouch or stand','X'],['Sprint or swim fast','Shift'],['Dive beneath water, release to surface','Hold Space'],['Rent a surfboard','F'],['Paddle or pump','Hold or tap Space'],['Carve, retry','A / D, X'],['Collect sun disc','F'],['Fish at Sundial Pier','F'],['Sit or stand','F'],['Starling jukebox or play Riptide','F'],['Pinball flippers','A / D'],['Launch or replay','Hold Space'],['Nudge table','X'],['Pass time while seated','Hold Space'],['Sip at a café','X'],['Mirage rooftop pool','F then X'],['Swim a length or time a stroke','Hold or tap Space'],['Climb lighthouse','F then W'],['Skip to gallery','Space'],['Binoculars, aim','C, WASD'],['Hold to cast or reel','Space'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
-    ['Dive and recover','Z'],['Seaplane climb or descend','W / S'],['Bank left or right','A / D'],['Hold to land on water','Space'],['Seaplane boost','Shift'],['Tern rise, descend or auto-land','Shift / Shift + S / Space'],['Tern scenic flights','X'],['Wash and repair at Suds','F'],['Sky Trail in a seaplane','X or Y'],['Slow motion','N'],['Stunt practice','U'],
-    ['Turn signals',',  /  .'],['Hazard lights','X'],['Look behind','V'],['Look left or right','Q / E'],['Horn or ask a local on foot','H'],['Pin the local tip','H again'],['Radio','R'],
+    ['Drive or move','W A S D'],['Taunt someone nearby','U'],['Apologize after a warning','H'],['Punch or chain punches','Tap J'],['Guard in a fight','Hold Space'],['Spar at Coral Boxing','H to start or finish'],['Parry before impact, then counter','Space, then J'],['Break away','Shift + move'],['Rob a person or a till','Hold R'],['Loot or search a parked car','Hold R'],['Buy food or a drink','F'],['Move or steer','Arrow keys'],['Brake, then reverse','S'],['Handbrake or jump','Space'],
+    ['Cruise, follow parkway bends','Shift'],['Kite 9 wheelie','W + Space'],['Motorcycle rear brake','Space'],['Crouch or stand','X'],['Sprint or swim fast','Shift'],['Dive beneath water, release to surface','Hold Space'],['Rent a surfboard','F'],['Paddle or pump','Hold or tap Space'],['Carve, retry','A / D, X'],['Collect sun disc','F'],['Fish at Sundial Pier','F'],['Sit or stand','F'],['Starling jukebox or play Riptide','F'],['Pinball flippers','A / D'],['Launch or replay','Hold Space'],['Nudge table','X'],['Pass time while seated','Hold Space'],['Sip at a café','X'],['Mirage rooftop pool','F'],['Climb lighthouse','F then W'],['Skip to gallery','Space'],['Binoculars, aim','C, WASD'],['Hold to cast or reel','Space'],['Enter, exit or ride','F'],['Change camera','C'],['Look around','Drag'],
+    ['Dive and recover','Z'],['Seaplane climb or descend','W / S'],['Bank left or right','A / D'],['Hold to land on water','Space'],['Seaplane boost','Shift'],['Tern rise, descend or auto-land','Shift / Shift + S / Space'],['Tern scenic flights','X'],['Wash and repair at Suds','F'],['Flight school','X or Y'],['Slow motion','N'],['Stunt practice','U'],
+    ['Turn signals',',  /  .'],['Hazard lights','X'],['Look behind','V'],['Look left or right','Q / E'],['Horn or ask a local on foot','H'],['Pin the local tip','H again'],['Car radio','R'],
     ['Sound on or off','B'],['Time of day','L'],['Weather','G'],['City guide','Tab'],['City map','M'],
-    ['Races and trials','J'],['Bay Rides','Y'],['Coast Watch at sea','X or Y'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
+    ['Bay Rides','Y'],['Coast Watch at sea','X or Y'],['Garage','K'],['Driver log','I'],['Photo mode','O'],['Reset position','T'],
     ['Menu or resume','Esc / P'],['Controls','?']
   ],
   gamepad:[
-    ['Steer or move','Left stick'],['Look around','Right stick'],['Accelerate','RT'],['Brake or reverse','LT'],
+    ['Steer or move','Left stick'],['Taunt someone nearby','D-pad down'],['Apologize after a warning','X'],['Punch on foot','RT'],['Guard in a fight','Hold A'],['Spar at Coral Boxing','X to start or finish'],['Parry, then counter','A, then RT'],['Break away','LB + move'],['Rob, loot or search a car','Hold LT'],['Buy an item','Y'],['Look around','Right stick'],['Accelerate','RT'],['Brake or reverse','LT'],
     ['Handbrake, jump or hold to dive','A'],['Kite 9 wheelie','RT + A'],['Crouch, hazards or Coast Watch','B'],['Cruise, sprint or swim fast','LB'],['Enter, exit or ride','Y'],['Surf, carve or retry','A / Stick / B'],['Fish, then cast or reel','Y  /  A'],['Pinball flippers','LT / RT'],['Launch or nudge','A / B'],['Horn or ask a local','X'],['Pin the local tip','X again'],
     ['Change camera','RB'],['Look behind','Right stick click'],['Radio','D-pad left'],['Weather','D-pad right'],
-    ['Time of day','D-pad up'],['Races and trials','D-pad down'],['City map','View'],['Pause','Menu'],
-    ['Seaplane climb or descend','RT / LT'],['Bank or boost','Left stick / LB'],['Land on water','Hold A'],['Tern lift, descend or auto-land','LB / LB + LT / A'],['Tern scenic flights','B'],['Sit, pass time or sip','Y / A / B'],['Mirage 50 m and stroke','B / A'],['Sky Trail','B'],['Bay Rides and garage','Menu'],['Navigate menus','D-pad'],['Select or back','A / B']
+    ['Time of day','D-pad up'],['City map','View'],['Pause','Menu'],
+    ['Seaplane climb or descend','RT / LT'],['Bank or boost','Left stick / LB'],['Land on water','Hold A'],['Tern lift, descend or auto-land','LB / LB + LT / A'],['Tern scenic flights','B'],['Sit, pass time or sip','Y / A / B'],['Flight school','B'],['Bay Rides and garage','Menu'],['Navigate menus','D-pad'],['Select or back','A / B']
   ],
   touch:[
     ['Steer or move','Left thumb stick'],['Accelerate','Up pedal'],['Brake or reverse','Down pedal'],
-    ['Look around','Drag the scene'],['Handbrake','Slide'],['Enter, exit or ride','Tap the prompt'],['Fish at Sundial Pier','Cast / Reel'],
-    ['Kite 9 wheelie','Drive + Lift'],['Surf or carve','Paddle / Stick'],['Riptide at The Arcade','Play'],['While seated','Wait / Sip'],['Mirage 50 m and stroke','50 m / Pull'],['Cruise, sprint or swim fast','Cruise / Run / Fast'],['Change camera','Camera'],['Hazard lights','Hazards'],['Jump on foot','Jump'],['Dive on foot','Dive'],['Dive beneath water','Hold Dive'],['Crouch or stand','Crouch / Stand'],
-    ['Seaplane climb or descend','Up / down pedal'],['Bank','Left stick'],['Land on water','Hold Land'],['Sky Trail','Trail'],['Tern lift and guided landing','Rise / Land'],['Tern scenic flights','Pads'],['Ask a local for directions','Ask a local'],['City guide','Explore'],['Route to a place','Map, then tap street'],['Clock and weather','Menu · Settings'],['Coast Watch at sea','Rescue'],['Trials, rides and garage','Menu']
+    ['Look around','Drag the scene'],['Provoke or make peace','Taunt / Apologize'],['Punch on foot','Punch'],['Block during a fight','Hold Guard'],['Coral Boxing','Spar / Finish'],['Parry, then counter','Guard, then Punch'],['Rob, loot or search a car','Hold the prompt'],['Buy an item','Buy'],['Handbrake','Slide'],['Enter, exit or ride','Tap the prompt'],['Fish at Sundial Pier','Cast / Reel'],
+    ['Kite 9 wheelie','Drive + Lift'],['Surf or carve','Paddle / Stick'],['Riptide at The Arcade','Play'],['While seated','Wait / Sip'],['Cruise, sprint or swim fast','Cruise / Run / Fast'],['Change camera','Camera'],['Hazard lights','Hazards'],['Jump on foot','Jump'],['Dive on foot','Dive'],['Dive beneath water','Hold Dive'],['Crouch or stand','Crouch / Stand'],
+    ['Seaplane climb or descend','Up / down pedal'],['Bank','Left stick'],['Land on water','Hold Land'],['Flight school','School'],['Tern lift and guided landing','Rise / Land'],['Tern scenic flights','Pads'],['Ask a local for directions','Ask a local'],['City guide','Explore'],['Route to a place','Map, then tap street'],['Clock and weather','Menu · Settings'],['Coast Watch at sea','Rescue'],['Rides and garage','Menu']
   ]
 };
 const padKeys={0:'Space',1:'KeyX',2:'KeyH',3:'KeyF',4:'ShiftLeft',5:'KeyC',8:'KeyM',9:'Escape',
-  10:'KeyH',11:'KeyV',12:'KeyL',13:'KeyJ',14:'KeyR',15:'KeyG'};
+  10:'KeyH',11:'KeyV',12:'KeyL',14:'KeyR',15:'KeyG'};
 const continuousKeys=new Set(['Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowRight','ArrowLeft',
   'ArrowDown','KeyQ','KeyE','KeyV','ShiftLeft','ShiftRight']);
-const shortcutKeys=new Set(['Tab','Escape','KeyP','Slash','Comma','Period',...'FCHRTLGMBJKOIYXZNU'.split('').map(k=>'Key'+k)]);
+const shortcutKeys=new Set(['Tab','Escape','KeyP','Slash','Comma','Period',...'FCHRTLGMBKOIYXZNUJ'.split('').map(k=>'Key'+k)]);
 function analogAxes(rawX,rawY,dead=.15){
   const d=hypot(rawX,rawY);
   const scale=d>dead?clamp((d-dead)/(1-dead))/d:0;
@@ -63,7 +63,7 @@ function bindInput(canvas,sim,handlers){
     touchId=null;touchAxis.x=touchAxis.y=0;knob.style.transform='';
   }
   function clear(){
-    sim.key.clear();active.clear();drag=null;resetStick();
+    sim.key.clear();active.clear();drag=null;s.dragging=false;resetStick();
     Object.assign(s.analog,{x:0,y:0,throttle:0,brake:0});
     for(const b of document.querySelectorAll('#touch .held,#pinTouch .held'))b.classList.remove('held');
   }
@@ -85,10 +85,10 @@ function bindInput(canvas,sim,handlers){
       if(code==='KeyG'||code==='KeyL'){action(code);return true}
     }
     if(layer==='rides'&&code==='KeyY'||layer==='history'&&code==='KeyI'||layer==='map'&&code==='KeyM'||layer==='garage'&&code==='KeyK'||
-       layer==='runs'&&code==='KeyJ'||layer==='controls'&&code==='Slash'){
+       layer==='controls'&&code==='Slash'){
       action(code);return true;
     }
-    if(layer==='pause'&&['Tab','KeyY','KeyI','KeyM','KeyJ','KeyK','KeyO','Slash','KeyT','KeyN','KeyU'].includes(code)){
+    if(layer==='pause'&&['Tab','KeyY','KeyI','KeyM','KeyK','KeyO','Slash','KeyT','KeyN','KeyU'].includes(code)){
       action(code);return true;
     }
     if(document.activeElement.tagName==='INPUT')return false;
@@ -111,7 +111,7 @@ function bindInput(canvas,sim,handlers){
     e.preventDefault();
     if(e.repeat)return;
     unlock();s.started=true;
-    if(continuousKeys.has(code))hold('key'+code,code,true);
+    if(continuousKeys.has(code)||code==='KeyR'&&s.ped)hold('key'+code,code,true);
     else action(code);
   });
   window.addEventListener('keyup',e=>hold('key'+e.code,e.code,false));
@@ -131,7 +131,7 @@ function bindInput(canvas,sim,handlers){
   canvas.onpointerdown=e=>{
     if(drag||e.button!==0)return;
     canvas.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,amount:0};
+    s.dragging=true;drag={id:e.pointerId,x:e.clientX,y:e.clientY,amount:0};
   };
   canvas.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId)return;
@@ -143,10 +143,10 @@ function bindInput(canvas,sim,handlers){
   canvas.onpointerup=e=>{
     if(drag&&drag.id===e.pointerId){
       if(!drag.amount&&panel()==='photo'&&$('photo').classList.contains('clean'))action('hide');
-      drag=null;
+      drag=null;s.dragging=false;
     }
   };
-  canvas.onlostpointercapture=canvas.onpointercancel=()=>{drag=null};
+  canvas.onlostpointercapture=canvas.onpointercancel=()=>{drag=null;s.dragging=false};
   canvas.addEventListener('wheel',e=>{
     if(photo()){e.preventDefault();zoom(clamp(e.deltaY,-173,173)*.0074)}
   },{passive:false});
@@ -219,6 +219,12 @@ function bindInput(canvas,sim,handlers){
           const el=document.activeElement;
           i===14?el.stepDown():el.stepUp();el.dispatchEvent(new Event('input'));
         }else if(i>=12&&i<=15)traverse(i===12||i===14?-1:1);
+      }else if(i===13&&s.ped&&!s.visit&&!s.ride&&!s.fishing){
+        unlock();s.started=true;action('KeyU');
+      }else if(s.ped&&!s.visit&&!s.ride&&!s.fishing&&(i===6||i===7)){
+        unlock();s.started=true;
+        if(i===6)hold('pad'+i,'KeyR',true);
+        else action('KeyJ');
       }else if(padKeys[i]){
         unlock();s.started=true;
         const code=padKeys[i];

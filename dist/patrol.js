@@ -12,34 +12,75 @@ function sightDistance(world,from,yaw,length,goalY=null){
   }
   return length;
 }
+// A dispatched description of a person is harder to match across an
+// intersection than a whole vehicle. The radar uses these same ranges.
+function identificationRange(s,p){
+  const report=s.report;
+  const searching=report&&(report.source==='witness'||s.elapsed-report.when>2.61);
+  const factor=searching?(p.kind?.786:.474):1;
+  return patrolRange(s)*factor*(!p.kind&&p.low>.54?.58:1);
+}
 function patrolCanSee(world,c,p,s){
   if(p.swim||p.kind==='boat'||c.overturned)return false;
   const distance=range2D(c,p);
-  const limit=patrolRange(s)*(!p.kind&&p.low>.54?.58:1);
+  const limit=identificationRange(s,p);
   if(distance>limit)return false;
   const angle=headingTo(c,p);
-  if(distance>14.5&&abs(nearAngle(c.yaw,angle))>patrolAngle)return false;
-  const eye=p.y+(p.kind?1.12:1.54-.66*(p.low||0));
-  return sightDistance(world,c,angle,distance,eye)>=distance;
+  if(distance>3.7&&abs(nearAngle(c.yaw,angle))>patrolAngle)return false;
+  return streetSight(world,s,c,p);
 }
 function patrolLights(t,id=0){
   // Two quick flashes on one side, a short gap, then the opposite side.
   const u=floor((t+id*.147)*12)%10;
   return u%5===0||u%5===2?(u<5?1:-1):0;
 }
-function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,city){
+function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,city,traffic){
   const {roster,crowd,pursuit}=s;
-  let nextUnit=0,serial=0;
+  let nextUnit=0,serial=0,promote=null,footKnown=false;
+  let carsKnown=new WeakSet(),lookoutAt=0;
+  function identify(vehicle){
+    if(vehicle)carsKnown.add(vehicle);else footKnown=true;
+  }
+  function recognize(p,c){
+    // Seeing a transfer updates the description. A vehicle entered
+    // out of sight is not treated as a tracking beacon for the driver.
+    if(p.kind?carsKnown.has(p):footKnown)return true;
+    const recent=s.report&&s.elapsed-s.report.when<.46&&range2D(s.report,p)<6.64;
+    return c.sight&&recent;
+  }
   const onFoot={physics,roster,pursuit,boats:[],underPier:()=>false,overlapsHull:()=>false,sound:{},notify(){},time:0};
   const drive={collision:physics,assist:1,wet:0,wetAt:fixtures.wetAt,impact(){}};
   const point=(p,d,yaw)=>({x:p.x+d*sin(yaw),z:p.z-d*cos(yaw)});
   function report(p){
     const v=p.kind?velocityAt(p,p.x,p.z):{x:p.vx||0,z:p.vz||0};
-    s.report={x:p.x,z:p.z,vx:v.x,vz:v.z,foot:!p.kind,when:s.elapsed};
+    identify(p.kind?p:null);
+    s.report={x:p.x,z:p.z,vx:v.x,vz:v.z,foot:!p.kind,when:s.elapsed,observed:s.elapsed,source:'patrol'};
     for(const c of pursuit)c.search=null;
   }
+  function dispatch(note,unit,repeated=false){
+    const before=s.heat,up=repeated&&before?0:note.value;
+    s.heat=min(5,before+up);
+    s.heatTime=16+s.heat*3;
+    s.heatDecay=unit?1.23:1;
+    s.charge=note.name;
+    identify(note.vehicle);
+    // A late call cannot overwrite a newer positive sighting.
+    if(!s.report||note.time>=s.report.observed){
+      s.report={x:note.x,z:note.z,vx:0,vz:0,foot:note.foot,when:s.elapsed,
+        observed:note.time,source:unit?'patrol':'witness'};
+      for(const c of pursuit){c.search=null;c.planTime=0}
+    }
+    if(unit){
+      s.seen=true;promote=unit;unit.match=1;
+    }else if(!before)nextUnit=s.elapsed+.93;
+    if(!before||before!==s.heat){
+      sound.radioCall?.(!!unit);
+      notify((unit?'Seen by patrol':'Reported')+'  ·  '+note.name);
+    }
+  }
   function clear(instant=false){
-    s.seen=false;s.heat=s.heatTime=s.pinned=nextUnit=0;s.report=null;
+    carsKnown=new WeakSet();footKnown=false;promote=null;
+    s.charge=null;s.heatDecay=1.55;s.seen=false;s.heat=s.heatTime=s.pinned=nextUnit=0;s.report=null;
     if(instant){pursuit.length=0;return}
     // Lights off, then continue down the road. Keep the solid car in view.
     for(const c of pursuit){
@@ -54,10 +95,35 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
     }
     return true;
   }
+  function engage(c){
+    if(!c||c.responding)return;
+    // Transfer the real traffic car to the response team, including its
+    // current wheel speeds, driver, coordinates and any collision damage.
+    const i=roster.indexOf(c);
+    if(i>=0){traffic.unlock(c);roster.splice(i,1);c.route=null}
+    Object.assign(c,{serial:serial++,responding:true,planTime:0,visionTime:0,search:null,
+      backup:0,blocked:0,holdTurn:0,ord:pursuit.length,delay:0});
+    if(!pursuit.includes(c))pursuit.push(c);
+    nextUnit=s.elapsed+2.67;
+  }
   function send(p){
     nextUnit=s.elapsed+.418;
     let best,cost=Infinity;
     const angle=s.camera.yaw??p.yaw,goal=s.report;
+    for(const list of [roster,pursuit])for(const c of list){
+      if(!c.bar||c.responding||c.recovering||c.overturned||c.walker)continue;
+      const d=range2D(c,goal);
+      const score=d+22*(1-cos(c.yaw-headingTo(c,goal)));
+      if(score>168||score>=cost)continue;
+      best=c;cost=score;
+    }
+    // Prefer a marked car already on the local streets. A unit on
+    // the far side of a bridge can be much slower than nearby backup.
+    if(best&&cost<108){engage(best);return}
+    const patrol=best;
+    cost=Infinity;best=null;
+    // Backup enters on a free, off-camera street by the last known
+    // location, even if the driver is now on a different island.
     for(const e of network.edges){
       for(const i of [.29,.68]){
         const x=e.a.x+e.dx*e.length*i,z=e.a.z+e.dz*e.length*i;
@@ -65,7 +131,7 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
         const yaw=atan2(e.dx*forward,-e.dz*forward);
         const q={x:x-e.dz*forward*1.83,z:z+e.dx*forward*1.83,yaw};
         const d=range2D(q,p),r=range2D(q,goal);
-        if(d<51||r>184||d>221)continue;
+        if(d<51||r>184)continue;
         const facing=cos(headingTo(p,q)-angle);
         if(facing>.19&&d<145)continue;
         const alignment=cos(headingTo(q,goal)-yaw);
@@ -75,12 +141,14 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
         best=q;cost=score;
       }
     }
-    if(!best)return;
+    if(!best){if(patrol)engage(patrol);return}
+    if(patrol&&range2D(patrol,goal)+8<cost){engage(patrol);return}
     const c=create('police','#172544',best.x,best.z,best.yaw);
-    Object.assign(c,{speed:10.25,serial:serial++,responding:true,planTime:0,visionTime:0,
-      backup:0,blocked:0,holdTurn:0,ord:pursuit.length,delay:0});
-    pursuit.push(c);
-    nextUnit=s.elapsed+2.67;
+    c.speed=10.25;engage(c);
+  }
+  function address(q){
+    if(!q?.foot)return null;
+    return roomAt(city,q.x,ground(q.x,q.z),q.z);
   }
   function target(c){
     const q=s.report;
@@ -97,6 +165,18 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
       return c.search;
     }
     const age=s.elapsed-q.when,d=range2D(c,q);
+    const room=address(q);
+    if(room){
+      // Park outside the reported building. An officer on foot must
+      // actually find the front door and look inside before a pursuit.
+      const curb=network.project(room.door);
+      return {x:curb.x,z:curb.z,tracked:true,foot:true,curb:true};
+    }
+    if(!s.seen&&q.foot&&age<14.3&&d<29.4){
+      // Stop on the street and check a reported shop or pavement on
+      // foot, even if the suspect has already slipped around the corner.
+      return {...q,tracked:true};
+    }
     if(!s.seen&&age>1.57&&(c.search||d<19)){
       // Check side streets around the last report. Adjacent units split up.
       if(!c.search||range2D(c,c.search)<12){
@@ -145,7 +225,7 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
     if(d>look)aim=point(c,look,headingTo(c,first));
     if(list.length===1){
       const h=headingTo(c,goal),along=(goal.vx||0)*sin(h)-(goal.vz||0)*cos(h);
-      const distance=goal.tracked&&s.seen?range2D(c,s.report):d;
+      const distance=goal.tracked&&s.seen&&!goal.curb?range2D(c,s.report):d;
       const clear=goal.foot?3.48:5.12;
       const follow=max(0,along);
       const room=distance-clear-.21*speed;
@@ -200,14 +280,20 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
     return {x:c.x+1.88*side*cos(c.yaw),z:c.z+1.88*side*sin(c.yaw)};
   }
   function dismount(c,p){
-    if(c.walker||!c.responding||!c.sight||c.recovering||c.airborne||c.overturned||roadSpeed(c)>.48)return;
-    if(p.kind||p.swim||range2D(c,p)>19)return;
+    if(c.walker||!c.responding||c.recovering||c.airborne||c.overturned||roadSpeed(c)>.48)return;
+    const point=c.sight?p:s.report;
+    if(!point||!s.report.foot)return;
+    const room=address(s.report);
+    if(!c.sight&&s.elapsed-s.report.when>(room?17.6:13.7)||range2D(c,point)>(room?38.2:27.8))return;
+    // Avoid two officers squeezing through the same door. The second
+    // driver covers the road while the first checks inside.
+    if(room&&pursuit.some(v=>v!==c&&v.walker&&!v.walker.back&&!v.walker.reaction))return;
     for(const side of [-1,1]){
       const spot=beside(c,side);
       if(!physics.clear(spot.x,spot.z,.41,c.y+.18)||roster.some(o=>bodyContact(spot,o,.464))||
          pursuit.some(o=>o!==c&&bodyContact(spot,o,.464))||range2D(p,spot)<1.04)continue;
       const w=c.walker={...spot,y:physics.elevation(spot.x,spot.z),yaw:c.yaw,seed:80+c.serial%4,
-        side,exit:0,planTime:0,lastGlance:s.elapsed};
+        side,exit:0,planTime:0,lastGlance:s.elapsed,investigateUntil:s.elapsed+(room?11.63:6.7)};
       resetWalker(w);
       c.planTime=0;c.backup=0;
       if(range2D(c,p)<23)sound.door?.();
@@ -219,7 +305,8 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
     if(w.reaction)return;
     if(c.sight)w.lastGlance=s.elapsed;
     const goal=s.report;
-    const back=!c.responding||!goal||!goal.foot||s.elapsed-w.lastGlance>4.91||range2D(w,c)>64;
+    const back=!c.responding||!goal||!goal.foot||
+      s.elapsed>max(w.investigateUntil||0,w.lastGlance+4.91)||range2D(w,c)>64;
     const finish=back?beside(c,w.side):goal;
     const distance=range2D(finish,w);
     // Use the staged door motion in both directions. If the car has been
@@ -248,6 +335,19 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
     onFoot.time=s.elapsed;
     stepWalker(w,dt,{gas,brake:0,steer:0,fast,handbrake:false},yaw,onFoot);
     w.motion=w.phase;
+    // Officers converging on the same point keep separate stances,
+    // including when one has to squeeze past a stopped vehicle.
+    for(const unit of pursuit){
+      const other=unit.walker;
+      if(other===w||!other||other.exit<1||other.reaction)continue;
+      const dx=w.x-other.x,dz=w.z-other.z,d=hypot(dx,dz);
+      if(d>=.836)continue;
+      const nx=d?dx/d:c.serial<unit.serial?-1:1,nz=d?dz/d:0;
+      const gap=min(dt*2.15,.836-d);
+      const candidate={x:w.x+nx*gap,z:w.z+nz*gap};
+      if(!pursuit.some(car=>bodyContact(candidate,car,.304))&&!roster.some(car=>bodyContact(candidate,car,.304)))
+        physics.translate(w,nx*gap,nz*gap,.31);
+    }
     if(!gas)w.yaw=smoothTurn(w.yaw,headingTo(w,finish),8,dt);
   }
   function driveUnit(c,p,dt){
@@ -313,13 +413,45 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
     for(let i=0;i<fan.length;i++){
       const from=c.walker||c;
       const a=from.yaw+patrolAngle*(i/12-1);
-      fan[i]=sightDistance(physics,from,a,patrolRange(s));
+      fan[i]=sightDistance(physics,from,a,identificationRange(s,p));
+    }
+  }
+  function matches(c,p,dt){
+    const watcher=c.walker||c;
+    if(!c.responding||watcher.reaction||!recognize(p,c)||!patrolCanSee(physics,watcher,p,s)){
+      c.match=0;return false;
+    }
+    // An eyewitness has a positive identification. Backup only has a
+    // description and needs a sustained look, especially at distance.
+    const d=range2D(watcher,p);
+    if(c.sight||s.report.source!=='witness'||d<4.13)return true;
+    const needed=.177+min(.476,d*.0113);
+    c.match=min(1,(c.match||0)+dt/needed);
+    return c.match>=1;
+  }
+  function lookout(p){
+    // Once dispatch has circulated a description, a passing patrol
+    // can also see that specific suspect. Never scan for unreported acts.
+    if(!s.heat||s.seen||s.elapsed<lookoutAt||s.elapsed<s.report.when+1.74)return;
+    lookoutAt=s.elapsed+.217;
+    for(const c of roster){
+      if(!c.bar||!c.route||c.recovering||c.overturned||range2D(c,p)>46)continue;
+      if(!recognize(p,c)||!observesCrime(physics,s,c,p,true)||!patrolCanSee(physics,c,p,s))continue;
+      const active=pursuit.filter(u=>u.responding);
+      if(active.length>=min(4,s.heat)){
+        const far=active.find(u=>!u.walker&&!u.sight&&range2D(u,p)>116);
+        if(!far)continue;
+        far.responding=false;far.vision=null;far.search=null;far.planTime=0;
+      }
+      engage(c);break;
     }
   }
   function step(p,dt){
     if(!s.heat&&!pursuit.length)return;
-    if(s.heat&&!s.report)report(p);
-    if(s.heat&&s.elapsed>=nextUnit&&s.elapsed-s.report.when<2.85&&
+    if(s.heat&&!s.report)return;
+    if(promote){engage(promote);promote=null}
+    lookout(p);
+    if(s.heat&&s.elapsed>=nextUnit&&s.elapsed-s.report.when<(s.heat>1?5.21:2.85)&&
        pursuit.filter(c=>c.responding).length<min(4,s.heat))send(p);
     drive.wet=s.wet;
     let seen=false,pinned=false;
@@ -327,9 +459,9 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
       const c=pursuit[i],dist=range2D(c,p);
       if(!c.responding&&dist>148){pursuit.splice(i,1);continue}
       const watcher=c.walker||c;
-      c.sight=c.responding&&!watcher.reaction&&patrolCanSee(physics,watcher,p,s);
+      c.sight=matches(c,p,dt);
       if(c.responding)vision(c,p,dt);
-      if(!c.sight)continue;
+      if(!c.sight){if(c.responding)dismount(c,p);continue}
       seen=true;
       if(p.kind&&dist<6.53&&abs(c.speed)<3.8&&roadSpeed(p)<2.33)pinned=true;
       if(!p.kind&&c.walker&&watcher.exit>=1&&range2D(watcher,p)<2.13&&p.speed<3.64)pinned=true;
@@ -341,8 +473,8 @@ function patrolSystem(s,network,physics,create,fixtures,sound,fx,notify,caught,c
     if(!s.heat)return;
     s.pinned=pinned?s.pinned+dt:max(0,s.pinned-2*dt);
     if(s.pinned>4.5){caught();return}
-    s.heatTime=min(16+s.heat*3,s.heatTime+(seen?3.2:-1.55)*dt);
+    s.heatTime=min(16+s.heat*3,s.heatTime+(seen?3.2:-(s.heatDecay||1.55))*dt);
     if(s.heatTime<=0){clear();notify('Pursuit evaded')}
   }
-  return {step,report,clear};
+  return {step,report,dispatch,clear};
 }

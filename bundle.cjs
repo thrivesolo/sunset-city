@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const src=path.join(__dirname,'dist');
 const get=f=>fs.readFileSync(path.join(src,f),'utf8');
-const target=path.resolve(process.argv[2]||path.join(__dirname,'Play','SunsetCircuit-v7.html'));
+const target=path.resolve(process.argv[2]||path.join(__dirname,'Play','SunsetCircuit-v9.html'));
 if(!/\.html$/i.test(target)||target===path.join(src,'index.html'))
   throw Error('Choose an HTML output separate from the game source.');
 if(fs.existsSync(target)&&!fs.lstatSync(target).isFile())

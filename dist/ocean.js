@@ -341,7 +341,10 @@ function oceanDrive(objects,place,geo,furniture,guests){
       place(stock,x,z,hotel.a,hotel.y,4.92,64);
       const front=loc(0,.738);
       block(front.x,front.z,abs(c)*7.26+abs(s)*1.456,abs(s)*7.26+abs(c)*1.456,1.15);
-      guests.push({...loc(.221,.741),y:hotel.y+.067,yaw:PI-hotel.a,pose:'idle',seed:shop.staff});
+      const stand={title:shop.brand,a:hotel.a,till:{...loc(-.473,1.234),y:hotel.y+1.047},
+        front:{...loc(0,1.549),y:hotel.y},bag:{...loc(.374,2.066),y:hotel.y}};
+      guests.push({...loc(.221,.741),y:hotel.y+.067,yaw:PI-hotel.a,pose:'idle',seed:shop.staff,
+        merchant:shop.brand,stand});
     }
   }
 
